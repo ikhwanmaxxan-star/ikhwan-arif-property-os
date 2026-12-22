@@ -100,6 +100,21 @@ begin
   raise notice 'deal queue, new listings only: % ms for % requirements, % left', round(ms), jsonb_array_length(q -> 'items'), q ->> 'left';
   if ms > 6000 then raise exception 'FAILED: deal queue'; end if;
 end $$;
+do $$
+declare t timestamptz; ms numeric; r jsonb;
+begin
+  insert into market_records (source, source_name, source_key, category, scheme, area, state, tenure, land_sqft, built_up_sqft, price, dated)
+    select case when n % 4 = 0 then 'Asking' else 'Transaction' end, 'perf', 'p' || n, coalesce(m.category, 'Condominium'), m.project_name, m.area, m.state, m.tenure, m.land_sqft, m.built_up_sqft, greatest(10000, coalesce(m.asking_price, 500000) * 1.2), current_date - (n % 900)::int
+    from (select *, row_number() over () as n from master_listings limit 50000) m where m.state in ('Kuala Lumpur','Selangor','Negeri Sembilan');
+  analyze market_records;
+  t := clock_timestamp(); r := value_listings(); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'radar: % ms for % listings, % left', round(ms), r ->> 'checked', r ->> 'left';
+  if ms > 6000 or (r ->> 'checked')::int < 100 then raise exception 'FAILED: radar estimates'; end if;
+  insert into valuations (listing_id, source, value, n, discount, confidence) select id, 'Transaction', asking_price * 1.2, 5, 16, 'High' from radar_listings on conflict do nothing;
+  t := clock_timestamp(); r := radar_page('shortlist', 15, 1450000, '{}', ''); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'radar page: % ms, %', round(ms), r -> 'counts';
+  if ms > 3000 then raise exception 'FAILED: radar page'; end if;
+end $$;
 \timing on
 select master_stats();
 select length(duplicate_queue(20, 0)::text);

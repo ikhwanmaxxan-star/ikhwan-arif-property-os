@@ -17,7 +17,7 @@ export default async function ImportPage() {
   );
   const [options, jobs] = await Promise.all([
     supabase.rpc("master_filter_options"),
-    supabase.from("import_jobs").select("*").neq("kind", "Telegram").order("created_at", { ascending: false }).limit(30),
+    supabase.from("import_jobs").select("*").not("kind", "in", "(Telegram,Submission,\"Market Data\")").order("created_at", { ascending: false }).limit(30),
   ]);
   if (jobs.error) throw new Error(jobs.error.message);
   return (

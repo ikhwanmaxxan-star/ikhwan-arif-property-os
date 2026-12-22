@@ -250,6 +250,41 @@ select pg_temp.must_be('its listing stays under the second', $$select (select so
 select pg_temp.must_be('removing the second', $$select undo_import('40000000-0000-4000-8000-000000000012')::text$$, '1');
 select pg_temp.must_be('takes the listing', $$select (select count(*) from master_listings where title = 'Export terrace') || '/' || (select count(*) from deals)$$, '0/0');
 
+-- BMV radar and agent submissions
+insert into import_jobs (id, file_name, kind, source_channel) values ('40000000-0000-4000-8000-000000000021', 'napic.csv', 'Market Data', 'NAPIC');
+create function pg_temp.sale(key text, price numeric, src text default 'Transaction', d int default 60, x jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('source', src, 'source_name', 'Test', 'source_key', key, 'category', 'Double Storey Terrace', 'scheme', 'Taman Radar Uji', 'area', 'Rawang', 'state', 'Selangor', 'tenure', 'Freehold', 'land_sqft', 1400, 'price', price, 'dated', current_date - d) || x $$;
+insert into master_listings (id, title, transaction_type, category, project_name, area, state, tenure, land_sqft, asking_price, source_url) values
+  ('70000000-0000-4000-8000-000000000001', 'Radar cheap', 'For Sale', 'Terrace House', 'Tmn Radar Uji', 'Rawang', 'Selangor', 'Freehold', 1400, 400000, 'https://x.test/own'),
+  ('70000000-0000-4000-8000-000000000002', 'Radar farm', 'For Sale', 'Agricultural Land', 'Taman Radar Uji', 'Rawang', 'Selangor', 'Freehold', 1400, 100000, null),
+  ('70000000-0000-4000-8000-000000000003', 'Radar Johor', 'For Sale', 'Double Storey Terrace', 'Taman Radar Uji', 'Rawang', 'Johor', 'Freehold', 1400, 100000, null),
+  ('70000000-0000-4000-8000-000000000004', 'Radar rent', 'For Rent', 'Double Storey Terrace', 'Taman Radar Uji', 'Rawang', 'Selangor', 'Freehold', 1400, null, null);
+update master_listings set storeys = 2 where title = 'Radar cheap';
+select pg_temp.must_be('market data is imported once', $$select import_market('40000000-0000-4000-8000-000000000021', (select jsonb_agg(pg_temp.sale('t' || n, 498000 + n * 1000)) from generate_series(1, 5) n), 0) || '/' || import_market('40000000-0000-4000-8000-000000000021', (select jsonb_agg(pg_temp.sale('t' || n, 498000 + n * 1000)) from generate_series(1, 5) n), 0)$$, '5/0');
+select import_market('40000000-0000-4000-8000-000000000021', jsonb_build_array(pg_temp.sale('a1', 900000, 'Asking'), pg_temp.sale('a2', 900000, 'Asking'), pg_temp.sale('a3', 900000, 'Asking'), pg_temp.sale('a4', 1, 'Asking') || '{"price":10000,"source_url":"https://x.test/own"}',
+  pg_temp.sale('old', 100000, 'Transaction', 1200), pg_temp.sale('lh', 100000, 'Transaction', 60, '{"tenure":"Leasehold"}'), pg_temp.sale('big', 100000, 'Transaction', 60, '{"land_sqft":4000}'), pg_temp.sale('sst', 100000, 'Transaction', 60, '{"category":"Single Storey Terrace"}'), pg_temp.sale('kl', 100000, 'Transaction', 60, '{"state":"Kuala Lumpur"}')), 0);
+do $$ declare r jsonb; begin loop r := value_listings(); exit when (r ->> 'left')::int = 0 or (r ->> 'checked')::int = 0; end loop; end $$;
+select pg_temp.must_be('completed sales and asking prices are estimated apart; other types, sizes, tenures and old sales are left out', $$select string_agg(source || ':' || n || ':' || value || ':' || discount || ':' || confidence, ' ' order by source) from valuations where listing_id = '70000000-0000-4000-8000-000000000001'$$, 'Asking:3:900000.00:55.6:Medium Transaction:5:501000.00:20.2:High');
+select pg_temp.must_be('farm land, other states and rentals are not valued', $$select count(*)::text from valuations v join master_listings m on m.id = v.listing_id where m.title like 'Radar%' and m.title <> 'Radar cheap'$$, '0');
+create function pg_temp.short(d numeric, p numeric, s text[], g text) returns text language sql as $$ select (radar_page('shortlist', d, p, s, g) -> 'counts' ->> 'shortlist') $$;
+select pg_temp.must_be('the shortlist keeps to the percentage, price, state and type', $$select pg_temp.short(15, 1450000, '{}', '') || pg_temp.short(21, 1450000, '{}', '') || pg_temp.short(15, 399999, '{}', '') || pg_temp.short(15, 1450000, '{Kuala Lumpur}', '') || pg_temp.short(15, 1450000, '{}', 'Flat') || pg_temp.short(15, 1450000, '{Selangor}', 'Double storey terrace')$$, '100001');
+update master_listings set asking_price = 450000 where title = 'Radar cheap';
+select pg_temp.must_be('a new price throws the estimate away', $$select count(*)::text from valuations where listing_id = '70000000-0000-4000-8000-000000000001'$$, '0');
+select value_listings();
+select pg_temp.must_be('and works it out again', $$select discount::text from valuations where listing_id = '70000000-0000-4000-8000-000000000001' and source = 'Transaction'$$, '10.2');
+insert into submission_links (token) values ('tokentokentokentokentoken1');
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
+select pg_temp.must_be('B sees no market data, estimates, link or submissions', $$select (select count(*) from market_records) || '/' || (select count(*) from valuations) || '/' || (select count(*) from submission_links) || '/' || (select count(*) from comparables('70000000-0000-4000-8000-000000000001', 'Transaction')) || '/' || jsonb_array_length(radar_page('shortlist', 0, 1e9, '{}', '') -> 'rows')$$, '0/0/0/0/0');
+select pg_temp.must_fail('B imports into A''s market file', $$select import_market('40000000-0000-4000-8000-000000000021', '[]', 0)$$);
+select pg_temp.must_fail('B values A''s listing', $$insert into valuations (listing_id, source) values ('70000000-0000-4000-8000-000000000001', 'Asking')$$);
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
+update users set demo_mode = true where id = auth.uid();
+select pg_temp.must_be('demo mode hides real market data', 'select count(*)::text from market_records', '0');
+update users set demo_mode = false where id = auth.uid();
+delete from import_jobs where id = '40000000-0000-4000-8000-000000000021';
+select pg_temp.must_be('deleting a file removes its prices and every estimate', 'select (select count(*) from market_records) + (select count(*) from valuations)', '0');
+delete from master_listings where title like 'Radar%';
+
 -- Signed-out visitors
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -267,6 +302,29 @@ select pg_temp.must_fail('anon reads WTB posts', 'select * from wanted_posts');
 select pg_temp.must_fail('anon reads deals', 'select * from deals_open');
 select pg_temp.must_fail('anon reads deal pages', $$select deal_page('all', 20, 0)$$);
 select pg_temp.must_fail('anon imports an export', $$select import_telegram('40000000-0000-4000-8000-000000000011', '[]', '[]', 0)$$);
+select pg_temp.must_fail('anon reads market data', 'select * from market_records');
+select pg_temp.must_fail('anon reads estimates', 'select * from valuations');
+select pg_temp.must_fail('anon opens the radar', $$select radar_page('shortlist', 15, 1, '{}', '')$$);
+select pg_temp.must_fail('anon reads submissions', 'select * from submissions');
+select pg_temp.must_fail('anon reads submission links', 'select * from submission_links');
+select pg_temp.must_fail('anon writes a submission directly', $$insert into submissions (user_id, agent_name, agent_phone, message) values ('00000000-0000-4000-8000-00000000000a', 'xx', '0123456789', 'long enough text')$$);
+select pg_temp.must_be('a wrong link shows nothing', $$select coalesce(submission_open('wrongwrongwrongwrongwrong'), 'none')$$, 'none');
+create function pg_temp.sub(t text, m text) returns text language sql as $$ select submit_listing(t, jsonb_build_object('agent_name', 'Agent X', 'agent_phone', '012-345 6789', 'message', m, 'ads_ok', true, 'status', 'Accepted', 'user_id', '00000000-0000-4000-8000-00000000000b')) $$;
+select pg_temp.must_fail('sending through a wrong link', $$select pg_temp.sub('wrongwrongwrongwrongwrong', 'WTS condo Bangsar RM500k')$$);
+select set_config('test.folder', pg_temp.sub('tokentokentokentokentoken1', 'WTS condo Bangsar RM500k'), true);
+select pg_temp.must_fail('sending the same listing twice', $$select pg_temp.sub('tokentokentokentokentoken1', 'WTS condo Bangsar RM500k')$$);
+create function pg_temp.up(n text) returns void language sql as $$ insert into storage.objects (bucket_id, name) values ('property-images', n) $$;
+select pg_temp.up(current_setting('test.folder') || '/0.jpg');
+select pg_temp.must_fail('a photo with another name', $$select pg_temp.up(current_setting('test.folder') || '/evil.html')$$);
+select pg_temp.must_fail('a photo in the owner''s own folder', $$select pg_temp.up(split_part(current_setting('test.folder'), '/', 1) || '/70000000-0000-4000-8000-000000000001/0.jpg')$$);
+select pg_temp.must_fail('a photo for an unknown submission', $$select pg_temp.up(split_part(current_setting('test.folder'), '/', 1) || '/submissions/70000000-0000-4000-8000-000000000001/0.jpg')$$);
+select pg_temp.must_be('anon cannot list photos', $$select count(*)::text from storage.objects$$, '0');
+reset role;
+select pg_temp.must_be('the submission waits for the owner, whatever it claims', $$select status || user_id || ads_ok || photos_ok from submissions$$, 'New00000000-0000-4000-8000-00000000000atruefalse');
+update submissions set status = 'Accepted'; set local role anon;
+select pg_temp.must_fail('photos after the owner decided', $$select pg_temp.up(current_setting('test.folder') || '/1.jpg')$$);
+reset role; update submission_links set active = false; set local role anon;
+select pg_temp.must_fail('sending through a closed link', $$select pg_temp.sub('tokentokentokentokentoken1', 'WTS condo KLCC RM900k')$$);
 select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
 select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');
 create function pg_temp.tg(secret text, event text) returns text language sql as $$ select telegram_receive('50000000-0000-4000-8000-000000000001', secret, event::jsonb) ->> 'result' $$;

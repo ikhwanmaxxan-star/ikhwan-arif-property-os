@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the ten files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`).
+2. Open **SQL Editor** and run the twelve files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -109,6 +109,19 @@ demo rows while the mode is on and only real rows while it is off, so the two ar
 `wanted_posts` holds WTB posts by other agents, apart from the owner's own `leads`. `deal_queue()` hands out requirements that have not seen the newest
 listings, `src/lib/actions/deals.ts` scores them with the same rules as Buyer Matching, and `save_deals()` stores them. It runs after an import and when
 the dashboard or Deal Matcher opens. Co-agency is always shown as something to confirm.
+
+## BMV Radar
+
+`market_records` holds completed sales (NAPIC files the owner downloads and imports) and portal asking prices (typed in, or from a file the owner may use).
+Nothing is collected from a portal automatically. `comparables()` picks similar records of one source: same project within 25% of the size, or, when there are
+fewer than three, same area within 20%. Sales go back three years, asking prices one. `value_listings()` stores the median, adjusted for size, in `valuations`,
+separately for each source, and rows are dropped when the listing or the market data changes. Fewer than three records give no estimate.
+The file reader is `src/lib/market.ts`; flipping costs and tax rates are in `src/lib/flip.ts` and need checking when a Budget changes them.
+
+## Agent submissions
+
+`/submit/<token>` is the only public page. `submit_listing()` checks the link and a limit of 200 a day; photos go to a folder that accepts at most ten files for
+one hour. The owner accepts each one before it becomes a listing, with only the permissions the agent ticked.
 
 ## Telegram
 

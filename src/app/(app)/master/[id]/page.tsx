@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
-import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone } from "lucide-react";
+import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone, Radar } from "lucide-react";
 import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
 import { MATCH_COLUMNS, MatchCard, type MatchRow } from "@/components/master/match-card";
 import { AskLink, MatchButtons, MatchByCode, SeparateButton, StillAvailable } from "@/components/master/matches";
@@ -58,6 +58,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       }>
         <MasterFavourite id={l.id} propertyId={null} value={l.is_favourite} />
         <CopyButton text={listingFacts(l)} />
+        {l.asking_price && l.transaction_type !== "For Rent" && <Button asChild variant="outline" className="bg-card"><Link href={`/radar/${l.id}`}><Radar />Compare price</Link></Button>}
         <Button asChild variant="outline" className="bg-card"><Link href={`/master/${l.id}/advertise`}><Megaphone />Advertise</Link></Button>
         <Button asChild><Link href={`/master/${l.id}/edit`}><Pencil />Edit</Link></Button>
         <ArchiveButton id={l.id} archived={l.archived} />

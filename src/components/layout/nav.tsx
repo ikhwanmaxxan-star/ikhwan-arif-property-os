@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Bell, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Megaphone, Menu, MessagesSquare, PanelLeft, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Inbox, Megaphone, Menu, MessagesSquare, PanelLeft, Radar, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -11,14 +11,14 @@ import { cn } from "@/lib/utils";
 const GROUPS = [
   { title: "Main", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }, { href: "/master", label: "Smart Search", icon: Search }, { href: "/matching", label: "Buyer Matching", icon: Sparkles },
-    { href: "/deals", label: "Deal Matcher", icon: Handshake }, { href: "/wanted", label: "WTB Posts", icon: MessagesSquare },
+    { href: "/deals", label: "Deal Matcher", icon: Handshake }, { href: "/radar", label: "BMV Radar", icon: Radar }, { href: "/wanted", label: "WTB Posts", icon: MessagesSquare },
     { href: "/leads", label: "WTB Leads", icon: Users }, { href: "/master?tab=fav", label: "Favourites", icon: Heart }, { href: "/alerts", label: "Alerts", icon: Bell },
   ] },
   { title: "My work", items: [
     { href: "/properties", label: "My Listings", icon: Building2 }, { href: "/advertising", label: "Advertising", icon: Megaphone }, { href: "/tasks", label: "Follow-Up Tasks", icon: CheckSquare }, { href: "/calendar", label: "Calendar", icon: CalendarDays },
   ] },
   { title: "Management", items: [
-    { href: "/master/telegram", label: "Telegram Sources", icon: Send }, { href: "/master/import", label: "Import Listings", icon: Upload }, { href: "/reports", label: "Reports", icon: BarChart3 }, { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/master/telegram", label: "Telegram Sources", icon: Send }, { href: "/master/submissions", label: "Agent Submissions", icon: Inbox }, { href: "/master/import", label: "Import Listings", icon: Upload }, { href: "/reports", label: "Reports", icon: BarChart3 }, { href: "/settings", label: "Settings", icon: Settings },
   ] },
 ];
 const ALL = GROUPS.flatMap((g) => g.items.map((i) => i.href));

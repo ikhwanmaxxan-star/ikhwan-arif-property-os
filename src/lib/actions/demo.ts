@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { leadFields } from "@/lib/buyer";
 import { CATEGORIES } from "@/lib/constants";
-import { demoBuyers, demoListings, demoPosts } from "@/lib/demo";
+import { demoBuyers, demoListings, demoMarket, demoPosts } from "@/lib/demo";
 import { requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { dbFail } from "./helpers";
@@ -39,6 +39,8 @@ async function fillDemo(supabase: Awaited<ReturnType<typeof requireUser>>["supab
   if (saved.error) return saved.error;
   const posts = await supabase.from("wanted_posts").insert(demoPosts());
   if (posts.error) return posts.error;
+  const market = await supabase.from("market_records").insert(demoMarket());
+  if (market.error) return market.error;
   const task = await supabase.from("follow_up_tasks").insert({ lead_id: leads.data[0].id, title: "Hantar pilihan rumah kepada pembeli", due_at: new Date(Date.now() + 864e5).toISOString() });
   return task.error;
 }

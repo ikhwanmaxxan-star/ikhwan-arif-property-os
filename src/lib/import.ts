@@ -57,20 +57,20 @@ export const IMPORT_FIELDS: { key: string; label: string; also: string }[] = [
   { key: "ref", label: "Your reference number", also: "ref|reference|ref no|listing id|property id|id|code|kod|no rujukan" },
 ];
 const LABEL = Object.fromEntries(IMPORT_FIELDS.map((f) => [f.key, f.label]));
-const norm = (s: string) => s.toLowerCase().replace(/\((.*?)\)/g, " $1 ").replace(/[^a-z0-9/]+/g, " ").trim();
+export const norm = (s: string) => s.toLowerCase().replace(/\((.*?)\)/g, " $1 ").replace(/[^a-z0-9/]+/g, " ").trim();
 
 /** Which field each column goes to. "" means the column is left out. Each field is used once. */
-export function guessMapping(headers: string[]): string[] {
+export function guessMapping(headers: string[], known: { key: string; label: string; also: string }[] = IMPORT_FIELDS): string[] {
   const used = new Set<string>();
   const out = headers.map(() => "");
-  const claim = (test: (h: string, f: (typeof IMPORT_FIELDS)[number]) => boolean) => headers.forEach((raw, i) => {
+  const claim = (test: (h: string, f: (typeof known)[number]) => boolean) => headers.forEach((raw, i) => {
     const h = norm(raw);
     if (out[i] || !h) return;
-    const f = IMPORT_FIELDS.find((x) => !used.has(x.key) && test(h, x));
+    const f = known.find((x) => !used.has(x.key) && test(h, x));
     if (f) { out[i] = f.key; used.add(f.key); }
   });
   claim((h, f) => h === norm(f.label) || h === norm(f.key));
-  claim((h, f) => f.also.split("|").includes(h));
+  claim((h, f) => { const also = f.also.split("|"); return also.includes(h) || also.includes(h.replace(/\//g, " ").replace(/ +/g, " ").trim()); });
   return out;
 }
 
@@ -127,14 +127,14 @@ export function sheetFromJson(name: string, text: string): Sheet {
 
 // ---------------------------------------------------------------- reading values
 const UNIT: Record<string, number> = { k: 1e3, ribu: 1e3, rb: 1e3, m: 1e6, mil: 1e6, million: 1e6, juta: 1e6, jt: 1e6 };
-function amount(v: Cell): number | null {
+export function amount(v: Cell): number | null {
   if (typeof v === "number") return v;
   const s = String(v).toLowerCase().replace(/,(?=\d{3}(?!\d))/g, "").replace(/\s+/g, " ").trim();
   const m = /^(?:rm|myr)?\s*(\d+(?:\.\d+)?)\s*(k|ribu|rb|million|mil|m|juta|jt)?\s*(?:\/?-)?\s*(?:(?:nego\w*|nett?|only|(?:\/|per )\s*(?:month|mth|bulan)|sq\.? ?ft|sqft|sf|kps)\.?\s*)*$/.exec(s);
   return m ? Math.round(Number(m[1]) * (UNIT[m[2] ?? ""] ?? 1) * 100) / 100 : null;
 }
 const YES = /^(y|yes|ya|true|1|boleh|ok|okay|allowed|open|can|✓|✔|ada)$/i, NO = /^(n|no|tidak|tak|false|0|tak boleh|tidak boleh|not allowed|closed|x|tiada)$/i;
-const EMPTY = /^(|-+|–|n\/?a|nil|null|none|unknown|tbc|tba|\?+)$/i;
+export const EMPTY = /^(|-+|–|n\/?a|nil|null|none|unknown|tbc|tba|\?+)$/i;
 const MONEY = ["asking_price", "rental_price", "maintenance_fee", "advertised_market_value", "estimated_market_value"];
 const LIMIT: Record<string, number> = { title: 200, project_name: 200, subtype: 100, full_address: 500, street: 200, area: 120, district: 120, city: 120, land_dimensions: 40, floor_level: 30, facing: 60, agent_name: 160, agency_name: 160, agent_ren: 40, commission: 200, source_channel: 160, description: 8000, ref: 100 };
 const CHOICES: Record<string, readonly string[]> = {
@@ -142,7 +142,7 @@ const CHOICES: Record<string, readonly string[]> = {
   lot_position: C.LOT_POSITIONS, tenure: C.TENURES, bumi_status: C.BUMI_STATUSES, title_type: C.TITLE_TYPES, coa_status: C.COA_STATUSES, ad_permission: C.AD_PERMISSIONS, availability: C.AVAILABILITIES,
 };
 const pad = (n: number | string) => String(n).padStart(2, "0");
-function readDate(v: Cell): string | null {
+export function readDate(v: Cell): string | null {
   if (v instanceof Date) return Number.isNaN(v.getTime()) ? null : v.toISOString().slice(0, 10);
   const s = String(v).trim();
   let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
@@ -296,7 +296,7 @@ export function draftsFromMessage(raw: string, d: Defaults = {}): Draft[] {
 }
 
 /** 53-bit string hash: enough to tell one person's listings apart. */
-function hash(s: string) {
+export function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;
   for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); }
   a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);

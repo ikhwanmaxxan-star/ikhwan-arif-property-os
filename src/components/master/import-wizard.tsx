@@ -15,36 +15,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { importBatch, startImport, undoImport, type BatchResult } from "@/lib/actions/import";
 import { formatRM } from "@/lib/format";
-import { isTelegramExport } from "@/lib/telegram-export";
-import { draftsFromSheet, draftsFromText, guessMapping, IMPORT_FIELDS, MAX_ROWS, parseCsv, sheetFromJson, TEMPLATE, toSheet, type Draft, type Sheet } from "@/lib/import";
+import { readSheets, type Loaded } from "@/lib/read-sheets";
+import { draftsFromSheet, draftsFromText, guessMapping, IMPORT_FIELDS, MAX_ROWS, TEMPLATE, type Draft } from "@/lib/import";
 
-type Kind = "CSV" | "Excel" | "JSON" | "Text";
-type Loaded = { file: string; kind: Kind; sheets: Sheet[] };
 type Done = Omit<BatchResult, "rejected"> & { job: string; skipped: { row: number; reason: string }[] };
-const MAX_BYTES = 10 * 1024 * 1024;
-
-async function readFile(file: File): Promise<Loaded> {
-  if (file.size > MAX_BYTES) throw new Error("The file is over 10 MB. Split it into smaller files.");
-  const ext = file.name.toLowerCase().split(".").pop();
-  let sheets: Sheet[], kind: Kind;
-  if (ext === "xlsx") {
-    kind = "Excel";
-    const { default: readXlsx } = await import("read-excel-file/browser");
-    const data = await readXlsx(file).catch(() => { throw new Error("This Excel file could not be opened. If it has a password, remove it and save again."); });
-    sheets = data.flatMap((s) => toSheet(s.sheet, s.data) ?? []);
-  } else if (ext === "json") {
-    const text = await file.text();
-    let json: unknown = null;
-    try { json = JSON.parse(text); } catch { /* sheetFromJson explains what is wrong */ }
-    if (isTelegramExport(json)) throw new Error("This is a Telegram Desktop export. Import it under Telegram Sources instead.");
-    kind = "JSON"; sheets = [sheetFromJson(file.name, text)];
-  }
-  else if (ext === "csv" || ext === "tsv" || ext === "txt") { kind = "CSV"; const s = toSheet(file.name, parseCsv(await file.text())); sheets = s ? [s] : []; }
-  else throw new Error(ext === "xls" ? "This is an old Excel format. Open it in Excel and save it as .xlsx." : "Choose an Excel (.xlsx), CSV or JSON file.");
-  sheets = sheets.filter((s) => s.rows.length);
-  if (!sheets.length) throw new Error("No rows were found in this file.");
-  return { file: file.name.slice(0, 200), kind, sheets: sheets.sort((a, b) => b.rows.length - a.rows.length) };
-}
 
 function downloadTemplate() {
   const url = URL.createObjectURL(new Blob([`\uFEFF${TEMPLATE.join(",")}\r\n`], { type: "text/csv" }));
@@ -96,7 +70,7 @@ export function ImportWizard({ sources }: { sources: string[] }) {
     if (!file) return;
     setReading(true); setError(""); setDone(null); setLoaded(null);
     try {
-      const l = await readFile(file);
+      const l = await readSheets(file);
       setLoaded(l); setSheet(0); setMapping(guessMapping(l.sheets[0].headers));
     } catch (e) { setError(e instanceof Error ? e.message : "This file could not be read."); }
     setReading(false);

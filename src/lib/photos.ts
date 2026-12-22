@@ -47,3 +47,18 @@ export async function uploadPhotos(propertyId: string, files: File[], onProgress
   }
   return failed;
 }
+
+/** Photos an agent attaches to a submission. Numbered names, because the storage rules only accept those. Returns how many failed. */
+export async function uploadSubmissionPhotos(folder: string, files: File[]) {
+  const bucket = createClient().storage.from(IMAGE_BUCKET);
+  let failed = 0;
+  for (const [i, file] of files.slice(0, 10).entries()) {
+    try {
+      const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+      const blobs = [await toJpeg(bitmap, 1920, 0.85), await toJpeg(bitmap, 560, 0.8)];
+      bitmap.close();
+      for (const [n, name] of [`${i}.jpg`, `${i}.thumb.jpg`].entries()) { const { error } = await bucket.upload(`${folder}/${name}`, blobs[n], { contentType: "image/jpeg" }); if (error) throw error; }
+    } catch (e) { console.error("Photo upload failed", e); failed++; }
+  }
+  return failed;
+}

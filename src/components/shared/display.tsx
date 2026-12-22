@@ -58,7 +58,7 @@ const TONE_OF: Record<string, keyof typeof TONES> = {
   New: "blue", Contacted: "blue", Qualified: "blue", "Viewing Arranged": "blue", Negotiation: "blue",
   Sold: "navy", Rented: "navy", Published: "green", "Ready to Advertise": "blue",
   "COA Allowed": "green", Allowed: "green", "No COA": "red", "Not Allowed": "red",
-  "Subject to Discussion": "amber", "Pending Approval": "amber", Connected: "green", "Waiting for you": "amber", Saved: "blue", Closed: "navy", Auction: "amber", "New Project": "blue", "Recheck Required": "amber",
+  "Subject to Discussion": "amber", "Pending Approval": "amber", Connected: "green", "Waiting for you": "amber", Saved: "blue", Closed: "navy", Auction: "amber", "New Project": "blue", "Recheck Required": "amber", "High confidence": "green", "Medium confidence": "blue", "Low confidence": "amber", Accepted: "green",
 };
 export function StatusBadge({ value, className }: { value: string; className?: string }) {
   return (

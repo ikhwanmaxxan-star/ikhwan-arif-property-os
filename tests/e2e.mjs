@@ -950,12 +950,109 @@ await page.waitForURL(/from=/);
 await page.getByText("0 of 0 leads converted").waitFor();
 ok("reports and date range");
 
+// ------------------------------------------------------------ BMV radar and listings sent by agents
+async function radarFlow() {
+  const p = await newPage(state), up = p.getByLabel("Market data file");
+  await p.goto("/radar");
+  await p.getByText("Add market data to start").waitFor();
+  await p.getByRole("link", { name: "Add market data" }).click();
+  await p.waitForLoadState("networkidle");
+  const head = "Property Type,District,Mukim,Scheme Name/Area,Road Name,\"Month, Year of Transaction Date\",Tenure,Land/Parcel Area,Main Floor Area,Unit Level,Transaction Price";
+  const lines = [0, 1, 2, 3, 4, 5].map((n) => `2 - 2 1/2 Storey Terraced,Gombak,Rawang,TAMAN UJI RADAR,JALAN ${n},${klDay(-40 - n * 30)},Freehold,130,150,,"RM ${598 + n},000"`);
+  await up.setInputFiles({ name: "napic.csv", mimeType: "text/csv", buffer: Buffer.from([head, ...lines, "Cluster House,Gombak,,X,,2026-01-01,Freehold,130,150,,500000", "Detached,Johor Bahru,,X,,2026-01-01,Freehold,130,150,,500000"].join("\n")) });
+  assert.match(await p.getByTestId("market-summary").innerText(), /6 ready to import\. 2 left out/);
+  await p.getByText("Type not compared: Cluster House: 1").waitFor();
+  const go = p.getByRole("button", { name: "Import 6 prices" });
+  await p.getByLabel(/I am allowed to use this data/).check();
+  assert.equal(await go.isDisabled(), true, "the size unit is asked first");
+  await p.getByLabel("Sizes in this file are in").selectOption("sqm");
+  await shot(p, "radar-import");
+  await go.click();
+  await p.getByText("6 prices added, 0 already recorded.").waitFor();
+  ok("market data: columns matched, unusable rows explained, size unit asked for");
+  for (const price of ["700,000", "710,000", "720,000"]) {
+    await p.getByLabel("Where it comes from").fill("Ujian Portal"); await p.locator('select[name="category"]').selectOption("Double Storey Terrace"); await p.getByLabel("Project or taman").fill("Taman Uji Radar"); await p.locator('input[name="area"]').fill("Rawang"); await p.locator('select[name="state"]').selectOption("Selangor");
+    await p.locator('input[name="price"]').fill(price); await p.locator('input[name="land_sqft"]').fill("1,400");
+    await p.getByRole("button", { name: "Add price" }).click();
+    await p.waitForFunction(() => document.querySelector('input[name="price"]').value === "");
+  }
+  await p.goto("/master/new");
+  await p.getByLabel("Property name").or(p.getByLabel("Property title")).first().fill("Teres Radar murah");
+  const set = async (n, v) => { const f = p.locator(`[name="${n}"]`).first(); if (await f.evaluate((x) => x.tagName) === "SELECT") await f.selectOption(v); else await f.fill(v); };
+  for (const d of await p.locator("details:not([open]) > summary").all()) await d.click();
+  for (const [n, v] of [["category", "Double Storey Terrace"], ["project_name", "Tmn Uji Radar"], ["area", "Rawang"], ["state", "Selangor"], ["tenure", "Freehold"], ["land_sqft", "1400"], ["asking_price", "450000"]]) await set(n, v);
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.waitForURL(/\/master\/[0-9a-f-]{36}$/);
+  await p.goto("/radar");
+  const card = p.locator("[data-radar]").filter({ hasText: "Teres Radar murah" });
+  await card.waitFor();
+  const text = await card.innerText();
+  assert.match(text, /High confidence/); assert.match(text, /RM 601,000/); assert.match(text, /25% below/); assert.match(text, /RM 710,000/); assert.match(text, /37% below/);
+  await shot(p, "radar");
+  await p.goto("/radar?min=40"); await p.getByText("Nothing here").waitFor();
+  await p.goto("/radar?max=400000"); await p.getByText("Nothing here").waitFor();
+  await p.goto("/radar"); await card.getByRole("link", { name: "See the comparables and costs" }).click();
+  await p.getByRole("heading", { name: "NAPIC completed sales" }).waitFor();
+  assert.equal(await p.locator("table").nth(0).locator("tbody tr").count(), 6); assert.equal(await p.locator("table").nth(1).locator("tbody tr").count(), 3);
+  const profit = p.getByTestId("flip-profit"), before = await profit.innerText();
+  await p.getByLabel("Renovation").fill("10,000");
+  assert.notEqual(await profit.innerText(), before);
+  await p.getByRole("button", { name: "Use these costs for every property" }).click();
+  await toast(p, "Costs saved for every property");
+  await p.reload();
+  assert.equal(await p.getByLabel("Renovation").inputValue(), "10000");
+  await shot(p, "radar-detail");
+  ok("radar: sales and asking prices compared separately, shortlist limits hold, comparables shown, flip costs saved");
+  radarListing = p.url();
+  await p.context().close();
+}
+async function submissionFlow() {
+  const p = await newPage(state);
+  await p.goto("/master/submissions", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Create my link" }).click();
+  submitLink = await p.getByLabel("Your submission link").inputValue();
+  const a = await newPage(undefined);
+  await a.goto(submitLink.replace(/.$/, (c) => (c === "A" ? "B" : "A")));
+  await a.getByText("This link is no longer open").waitFor();
+  await a.goto(submitLink, { waitUntil: "networkidle" });
+  await a.getByRole("button", { name: "Send listing" }).click();
+  await a.getByText("Paste the listing details").waitFor();
+  const png = Buffer.from((await a.evaluate(() => { const k = document.createElement("canvas"); k.width = 800; k.height = 600; const x = k.getContext("2d"); x.fillStyle = "#3a6"; x.fillRect(0, 0, 800, 600); return k.toDataURL("image/png"); })).split(",")[1], "base64");
+  await a.getByLabel("Choose photos").setInputFiles([1, 2].map((n) => ({ name: `rumah${n}.png`, mimeType: "image/png", buffer: png })));
+  await a.getByLabel("Listing details").fill("WTS Semi-D Hantaran Hills, Semenyih\nRM890k nego\nFreehold 4R3B 40x80");
+  await a.getByLabel("Your name").fill("Ejen Luar"); await a.getByLabel("Your phone").fill("013-555 6666");
+  await a.getByLabel("May advertise this listing").check(); await a.getByLabel(/May use these photos/).check(); await a.getByLabel(/I may share this listing/).check();
+  await shot(a, "submit");
+  await a.getByRole("button", { name: "Send listing" }).click();
+  await a.getByText("Listing sent. Terima kasih!").waitFor();
+  assert.equal(await a.getByText(/could not be sent/).count(), 0);
+  await a.context().close();
+  await p.reload();
+  assert.equal(await p.getByAltText(/from Ejen Luar/).count(), 2);
+  await shot(p, "submissions");
+  await p.getByRole("button", { name: "Add to my listings" }).click();
+  await p.getByRole("link", { name: "View listing" }).click();
+  await p.getByRole("link", { name: /Hantaran Hills/ }).locator("visible=true").first().click();
+  await p.getByRole("heading", { name: /Hantaran Hills/ }).waitFor();
+  await p.getByAltText("Listing photo 2").waitFor();
+  assert.equal(await p.getByLabel("Advertising permission").inputValue(), "Allowed"); assert.equal(await p.getByLabel("Photo permission").inputValue(), "Allowed"); assert.equal(await p.getByLabel("Co-agency").inputValue(), "Unknown");
+  ok("agent submission: wrong link refused, photos arrive, owner accepts, permissions carried over");
+  await p.goto("/master/submissions", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Close link" }).click();
+  await toast(p, "Link closed");
+  const b = await newPage(undefined); await b.goto(submitLink); await b.getByText("This link is no longer open").waitFor(); await b.context().close();
+  await p.getByRole("button", { name: "Open link" }).click(); await toast(p, "Link open");
+  await p.context().close();
+}
+let radarListing, submitLink;
+await Promise.all([radarFlow(), submissionFlow()]);
+
 // ------------------------------------------------------------ small screens
 const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

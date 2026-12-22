@@ -60,3 +60,16 @@ export const demoBuyers = () => BUYERS.map(([full_name, classification, status, 
 const POSTS = ["WTB Double Storey Shah Alam\nBudget RM600,000\nNon Bumi\nMinimum 4 bedrooms", "WTB condo Subang Jaya, budget 500k, 3 bilik, dekat LRT", "Buyer cash cari teres Klang bawah RM580k freehold", "WTB corner lot Bangi budget 620k 4 bilik",
   "Mencari condo Kajang bajet 350k 3 bilik dekat MRT", "WTB Semi-D Kota Kemuning max 1.5 juta freehold", "WTR condo Cyberjaya budget 1600 fully furnished", "WTB apartment Klang below 250k"];
 export const demoPosts = () => POSTS.map((message, i) => ({ source_key: `demo:${i}`, message: `[DEMO] ${message}`, criteria: { ...parseBuyer(message).criteria }, agent_phone: `010-000 02${String(i + 1).padStart(2, "0")}`, source_channel: SOURCES[i % 3], posted_on: new Date(Date.now() - i * 864e5).toISOString().slice(0, 10) }));
+
+/** Fictional completed sales and asking prices around some of the demo projects, so the radar has something to compare. */
+export function demoMarket(now = Date.now()) {
+  const above = [1.22, 1.05, 1.3, 0.97, 1.12, 1.19];
+  return SEEDS.filter(([, area, , price, , , bu, land]) => area && price != null && price >= 10 && (bu || land)).slice(0, 18).flatMap(([scheme, area, category, price, , , bu, land, tenure], i) => [0, 1, 2, 3, 4, 5, 6].map((n) => {
+    const asking = n > 3, size = 0.94 + ((n * 5 + i) % 7) * 0.02;
+    return {
+      source: asking ? "Asking" : "Transaction", source_name: asking ? "Demo portal" : "Demo sales data", source_key: `demo:${i}:${n}`, category, scheme, area, state: ["Bukit Jalil", "Wangsa Maju", "Cheras"].includes(area) ? "Kuala Lumpur" : "Selangor", tenure,
+      land_sqft: land ? Math.round(land * size) : null, built_up_sqft: bu ? Math.round(bu * size) : null, price: Math.round(price! * above[i % 6] * size * (asking ? 1.06 : 1) * (0.98 + (n % 3) * 0.02)) * 1000,
+      dated: new Date(now - (asking ? n * 9 : 40 + n * 55) * 864e5).toISOString().slice(0, 10),
+    };
+  }));
+}
