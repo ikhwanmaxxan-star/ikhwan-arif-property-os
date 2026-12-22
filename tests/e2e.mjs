@@ -32,7 +32,7 @@ const EMAIL = "owner@example.com";
 let page = await newPage();
 await page.goto("/leads?status=New");
 assert.match(page.url(), /\/login\?next=/);
-await page.getByLabel("Full name").fill("Ikhwan Arif");
+await page.getByLabel("Full name").fill("Ahmad Ikhwan Arif");
 await page.getByLabel("Email").fill(EMAIL);
 await page.getByLabel("Password").fill("short");
 await page.getByRole("button", { name: "Create account" }).click();

@@ -60,3 +60,10 @@ export function monthlyInstallment(price: number, marginPct: number, ratePct: nu
   const r = ratePct / 100 / 12;
   return r === 0 ? principal / n : (principal * r) / (1 - (1 + r) ** -n);
 }
+
+/** The name a person goes by: "Ahmad Ikhwan Arif" is greeted as Ikhwan, not Ahmad. */
+export function callName(fullName: string) {
+  const parts = fullName.trim().split(/\s+/);
+  const lead = /^(ahmad|mohd\.?|mohamm?[ae]d|muhamm?[ae]d|muhd\.?|md\.?|nurul?|siti|wan|nik|syed|sharifah)$/i;
+  return parts.find((w, i) => !lead.test(w) || i === parts.length - 1) ?? "";
+}

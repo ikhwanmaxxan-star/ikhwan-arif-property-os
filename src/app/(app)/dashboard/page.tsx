@@ -8,7 +8,7 @@ import { EmptyState, PageHeader, Panel, PanelLink, StatusBadge } from "@/compone
 import { TaskDialog } from "@/components/tasks/task-dialog";
 import { TaskItem } from "@/components/tasks/task-item";
 import { Button } from "@/components/ui/button";
-import { formatDate, isoDay } from "@/lib/format";
+import { callName, formatDate, isoDay } from "@/lib/format";
 import { getSearches } from "@/lib/master";
 import { asTasks, signThumbs } from "@/lib/queries";
 import { priceLabel } from "@/lib/share";
@@ -51,7 +51,7 @@ export default async function DashboardPage() {
   const { properties: p, leads: l, tasks: t } = stats.data as unknown as Stats;
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
   const due = [t.today && `${t.today} due today`, t.overdue && `${t.overdue} overdue`].filter(Boolean).join(", ");
-  const first = profile.full_name.split(" ")[0];
+  const first = callName(profile.full_name);
   return (
     <>
       <PageHeader title={first ? `Welcome back, ${first}` : "Dashboard"} description={`${formatDate(isoDay())}. ${due ? `Follow-ups: ${due}.` : "No follow-ups due today."}`}>
