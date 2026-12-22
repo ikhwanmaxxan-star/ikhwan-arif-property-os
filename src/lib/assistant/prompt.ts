@@ -52,7 +52,7 @@ export function messagesFor(lines: Line[], facts: Facts, fix: string[] = []): Pr
   if (last >= 0) chat.push(...chat.splice(last, 1));
   const known = Object.fromEntries(Object.entries(facts).filter(([k, v]) => v !== null && v !== "unknown" && k !== "phone"));
   const notes = [`Already known: ${JSON.stringify(known)}. A phone number is ${facts.phone ? "" : "not "}known.`];
-  if (!lines.some((l) => l.author !== "Client")) notes.push("This is your first message to the client.");
+  if (!lines.some((l) => l.author === "AI")) notes.push("This is your first message to the client.");
   if (fix.length) notes.push(`Your last attempt was not sent. Write the reply again and correct this: ${fix.join(" ")}`);
   return [...chat.map((l): Prompted => ({ role: l.author === "Client" ? "user" : "assistant", content: l.author === "Ikhwan" ? `[Ikhwan] ${l.body}` : l.body })), { role: "system", content: notes.join("\n") }];
 }

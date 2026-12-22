@@ -8,7 +8,7 @@ export type Ask = (lines: Line[], facts: Facts, services: string, fix?: string[]
 export type Answer = { reply: string | null; facts: Facts; score: Score | null; step: Step; problems: string[]; cost: number };
 
 export async function answer(ask: Ask, lines: Line[], known: Facts, services: string): Promise<Answer> {
-  const said = lines.filter((l) => l.author === "Client").map((l) => l.body), first = !lines.some((l) => l.author !== "Client");
+  const said = lines.filter((l) => l.author === "Client").map((l) => l.body), first = !lines.some((l) => l.author === "AI");
   let facts = known, problems: string[] = [], cost = 0;
   for (let attempt = 0; attempt < 2; attempt++) {
     const turn = await ask(lines, known, services, problems.length ? problems : undefined);

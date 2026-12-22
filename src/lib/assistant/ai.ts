@@ -23,7 +23,7 @@ const PRICE = { input: 4, write: 5, read: 0.2, output: 20 };
 /** One call, one checked answer. Failures are logged without any of the conversation. */
 export const askClaude: Ask = async (lines, facts, services, fix) => {
   try {
-    const client = new Anthropic({ timeout: 40_000, maxRetries: 1 });
+    const client = new Anthropic({ timeout: 25_000, maxRetries: 1 });
     const r = await client.beta.messages.parse({
       model: MODEL, max_tokens: 16000, betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
       system: [{ type: "text", text: systemPrompt(services), cache_control: { type: "ephemeral" } }],

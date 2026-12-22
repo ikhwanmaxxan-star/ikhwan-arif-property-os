@@ -24,7 +24,17 @@ async function tell(deps: Deps, chatId: string | null, reasons: string[]) {
   try { if (!(await deps.alert(chatId, reasons))) console.error("[assistant] alert not delivered"); } catch { console.error("[assistant] alert not delivered"); }
 }
 
+/** If anything breaks, the chat goes to Ikhwan: a client is never left waiting in silence. */
 export async function runTurn(deps: Deps, chatId: string, messageId: string) {
+  const at = { reason: "Could not write a reply" };
+  try { await turn(deps, chatId, messageId, () => { at.reason = "A reply may not have been sent"; }); } catch (e) {
+    console.error("[assistant] turn failed:", e instanceof Error ? e.message : "unknown");
+    try { await deps.rpc("assistant_trouble", { p_chat: chatId, p_reason: at.reason }); } catch { console.error("[assistant] chat not handed over"); }
+    await tell(deps, chatId, [at.reason]);
+  }
+}
+
+async function turn(deps: Deps, chatId: string, messageId: string, sending: () => void) {
   await deps.wait(PAUSE);
   const at = { p_chat: chatId, p_message: messageId };
   const c = (await deps.rpc("assistant_claim", { ...at, p_version: APP_VERSION })) as Claim | null;
@@ -36,6 +46,7 @@ export async function runTurn(deps: Deps, chatId: string, messageId: string) {
   const saved = (await deps.rpc("assistant_save_turn", { ...at, p_turn: { reply: a.reply, facts, score: a.score, stop: a.step.stop, opt_out: a.step.optOut, alerts: a.step.alerts } })) as Saved;
   const told = saved.stale ? undefined : tell(deps, chatId, a.step.alerts);
   if (saved.send && saved.message_id && a.reply) {
+    sending();
     const r = await deps.send(c.number_id, c.contact, c.phone, a.reply);
     await deps.rpc("assistant_mark", { p_message: saved.message_id, p_state: r.ok ? "Sent" : r.unknown ? "Unknown" : "Failed", p_wa_id: r.ok ? r.wa_id : null });
     if (!r.ok) await tell(deps, chatId, ["A reply may not have been sent"]);

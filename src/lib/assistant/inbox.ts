@@ -10,10 +10,10 @@ export function needsYou(chat: Chat, messages: Message[], now = Date.now()): str
   if (messages.some((m) => m.state === "Draft")) return "Reply to approve";
   const last = messages.filter((m) => m.state !== "Rejected").sort((a, b) => a.at.localeCompare(b.at)).at(-1);
   if (last && last.author !== "Client" && (last.state === "Unknown" || last.state === "Failed")) return "A reply may not have been sent";
-  if (last?.author === "Client") {
-    if (chat.handler === "Human") return chat.handler_reason ?? "Waiting for your reply";
-    if (now - Date.parse(last.at) > 120_000) return "Waiting for a reply";
-  }
+  if (last?.state === "Sending" && now - Date.parse(last.at) > 300_000) return "A reply may not have been sent"; // the server stopped half-way
+  // Handed over: only Ikhwan's own words settle it, not the assistant's "he will contact you"
+  if (chat.handler === "Human" && last && last.author !== "Ikhwan") return !chat.handler_reason || chat.handler_reason.startsWith("You ") ? "Waiting for your reply" : chat.handler_reason;
+  if (last?.author === "Client" && now - Date.parse(last.at) > 120_000) return "Waiting for a reply";
   return chat.appointment === "Proposed" ? "Meeting to confirm" : null;
 }
 

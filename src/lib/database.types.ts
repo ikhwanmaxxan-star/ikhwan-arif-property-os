@@ -1326,6 +1326,9 @@ isOneToOne: false
 "assistant_save_turn":
 { Args: { "p_chat": string,"p_message": string,"p_secret": string,"p_turn": Json }; Returns: Json
                            },
+"assistant_trouble":
+{ Args: { "p_chat": string,"p_reason": string,"p_secret": string }; Returns: undefined
+                           },
 "assistant_write":
 { Args: { "p_body": string,"p_chat": string }; Returns: Json
                            },

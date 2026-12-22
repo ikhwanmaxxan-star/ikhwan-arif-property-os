@@ -176,6 +176,10 @@ test("what needs Ikhwan, and what does not", () => {
     [chat({ handler: "Human", handler_reason: "Has a complaint" }), [msg("Client", 5), msg("Ikhwan", 1, "Sent")], null],
     [chat({ handler: "Human" }), [msg("Client", 5), msg("AI", 1, "Unknown")], "A reply may not have been sent"],
     [chat({ handler: "Opted Out" }), [msg("Client", 5)], null],
+    [chat({ handler: "Human", handler_reason: "Asked for you" }), [msg("Client", 5), msg("AI", 4, "Sent")], "Asked for you"],
+    [chat({ handler: "Human", handler_reason: "You took over" }), [msg("Client", 5), msg("AI", 4, "Sent")], "Waiting for your reply"],
+    [chat(), [msg("Client", 60), msg("AI", 59, "Sending")], "A reply may not have been sent"],
+    [chat(), [msg("Client", 1), msg("AI", 0, "Sending")], null],
   ]) assert.equal(needsYou(c, m, now), expected, JSON.stringify([c, m]));
 });
 test("the score is explained", () => {
@@ -186,4 +190,25 @@ test("the score is explained", () => {
 test("the meeting confirmation follows the client's language", () => {
   assert.match(confirmText("22 Dec 2026, 3:00 pm", ["Boleh jumpa esok?"]), /^Baik.*22 Dec 2026, 3:00 pm/);
   assert.match(confirmText("22 Dec 2026, 3:00 pm", ["Can we meet tomorrow?"]), /^Your meeting.*22 Dec 2026, 3:00 pm/);
+});
+
+// ---------------------------------------------------------------- found by the final review
+test("after Ikhwan wrote first, the assistant still introduces itself", async () => {
+  const { ask, calls } = asked(turn("Baik, rumah di mana ya?"), turn(INTRO)), lines = [client("a"), { author: "Ikhwan", body: "Hi" }, client("b")];
+  assert.equal((await answer(ask, lines, EMPTY_FACTS, "x")).reply, INTRO);
+  assert.equal(calls.length, 2);
+  assert.match(messagesFor(lines, EMPTY_FACTS).at(-1).content, /first message/);
+});
+test("a crash anywhere calls Ikhwan in", async () => {
+  for (const [broken, reason] of [["assistant_claim", "Could not write a reply"], ["assistant_save_turn", "Could not write a reply"], ["assistant_mark", "A reply may not have been sent"]]) {
+    const w = world(), rpc = w.deps.rpc;
+    w.deps.rpc = async (fn, args) => { const r = await rpc(fn, args); if (fn === broken) throw new Error("down"); return r; };
+    await runTurn(w.deps, "c1", "m1");
+    assert.equal(w.of("assistant_trouble")[0]?.[1].p_reason, reason, broken);
+    assert.deepEqual(w.of("alert").map((x) => x[1][1]), [[reason]], broken);
+    assert.ok(w.of("send").length <= 1);
+  }
+  const w = world(); w.deps.rpc = async () => { throw new Error("database down"); };
+  await runTurn(w.deps, "c1", "m1");
+  assert.equal(w.of("alert").length, 1);
 });

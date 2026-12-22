@@ -70,3 +70,24 @@ test("a new Hot lead or proposed time alerts once and the chat goes on", () => {
   assert.deepEqual(nextStep(timed, timed, quiet), { stop: false, optOut: false, alerts: [] });
 });
 test("an opt-out in other words ends the chat quietly", () => assert.deepEqual(nextStep(owner, owner, { ...quiet, opt_out: true }), { stop: true, optOut: true, alerts: [] }));
+
+// ---------------------------------------------------------------- found by the final review
+test("values in any spelling are caught", () => {
+  for (const t of ["Boleh dapat sekitar 500,000", "Rasanya 480000", "Dalam lima ratus ribu ringgit", "Around half a million", "Lebih kurang setengah juta", "Komisen dua peratus", "About five hundred thousand", "Boleh cecah sejuta"]) assert.equal(p(t), 1, t);
+  for (const [t, said] of [["Noted, harga RM500k ya", ["lima ratus ribu"]], ["Noted, sekitar 480,000 ya", ["480k"]], ["Noted, half a million", ["500k"]], ["REN 35921, call 0120000000", []], ["Rumah dua tingkat, satu unit di 43000 Kajang", []], ["Tanah 12,000 sqft, noted", []]]) assert.equal(p(t, said), 0, t);
+});
+test("promises in other words are caught", () => {
+  for (const t of ["Kami akan jamin rumah anda terjual", "Ikhwan akan pastikan rumah terjual", "I promise you the best price", "Ikhwan can sell your house within 30 days", "Rumah ni confirm laku", "Kami janji harga terbaik", "It will definitely be sold"]) assert.equal(p(t), 1, t);
+  for (const t of ["Tiada siapa boleh jamin rumah terjual", "Nobody can guarantee a sale", "No one can guarantee that", "Ikhwan is unable to guarantee a price", "Sure, nak jual bila ya?", "Boleh confirm nak jual tahun ni?", "Boleh kita atur temu janji dengan Ikhwan?", "Noted, nak jual dalam 3 bulan", "Are you sure you want to sell?"]) assert.equal(p(t), 0, t);
+});
+test("a fixed time is caught, passing the wish on is not", () => {
+  for (const t of ["Ikhwan will meet you tomorrow at 3pm", "Temu janji dah confirm esok 3 petang", "Your appointment is set for Saturday", "Ikhwan akan jumpa anda hari Sabtu"]) assert.equal(p(t), 1, t);
+  for (const t of ["Baik, saya catat nak jumpa esok pukul 3 petang. Ikhwan akan sahkan masa tu nanti.", "Noted, you would like to meet tomorrow at 3pm. Ikhwan will confirm the time with you.", "Boleh jumpa esok pukul 3?"]) assert.equal(p(t), 0, t);
+});
+test("it never signs as Ikhwan or as a human", () => {
+  for (const t of ["Saya Ikhwan", "I'm a real human", "Hi, this is Ikhwan", "Saya orang sebenar"]) assert.equal(p(t), 1, t);
+  for (const t of ["Saya pembantu AI Ikhwan Arif", "I'm Ikhwan's AI assistant"]) assert.equal(p(t), 0, t);
+});
+test("everyday ways to opt out", () => {
+  for (const t of ["stop la", "tak berminat lah", "dont message me again", "jgn mesej", "tak berminat dah tq"]) assert.ok(isOptOut(t), t);
+});

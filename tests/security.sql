@@ -322,7 +322,7 @@ select pg_temp.must_fail('a photo in the owner''s own folder', $$select pg_temp.
 select pg_temp.must_fail('a photo for an unknown submission', $$select pg_temp.up(split_part(current_setting('test.folder'), '/', 1) || '/submissions/70000000-0000-4000-8000-000000000001/0.jpg')$$);
 select pg_temp.must_be('anon cannot list photos', $$select count(*)::text from storage.objects$$, '0');
 reset role;
-select pg_temp.must_be('the submission waits for the owner, whatever it claims', $$select status || user_id || ads_ok || photos_ok from submissions$$, 'New00000000-0000-4000-8000-00000000000atruefalse');
+select pg_temp.must_be('the submission waits for the owner, whatever it claims', $$select status || user_id || ads_ok || photos_ok from submissions where user_id = '00000000-0000-4000-8000-00000000000a'$$, 'New00000000-0000-4000-8000-00000000000atruefalse');
 update submissions set status = 'Accepted'; set local role anon;
 select pg_temp.must_fail('photos after the owner decided', $$select pg_temp.up(current_setting('test.folder') || '/1.jpg')$$);
 reset role; update submission_links set active = false; set local role anon;
@@ -344,6 +344,7 @@ select pg_temp.must_fail('anon runs reports', 'select report_data()');
 reset role;
 -- Owner Assistant: only owner-ad chats get in, and the database has the last word on every reply
 reset role;
+delete from assistant_chats; delete from assistant_ads; delete from assistant_blocked; delete from assistant_settings;
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 set local role authenticated;
 insert into assistant_settings (secret_hash, services, prompt_version) values (encode(sha256('wa-secret'), 'hex'), 'x', 'v1');
@@ -422,7 +423,7 @@ select pg_temp.wa('h1', 'MY.hidden', pg_temp.ad('A1') || '{"phone":null}'), pg_t
 select pg_temp.must_be('no number, no lead', $$select coalesce(pg_temp.turn('MY.hidden', '{"ownership":"owner"}') ->> 'lead_id', 'none')$$, 'none');
 select pg_temp.wa('h2', 'MY.hidden', '{"phone":null}'), pg_temp.claim('MY.hidden');
 select pg_temp.must_be('a number given in the chat is enough', $$select (pg_temp.turn('MY.hidden', '{"ownership":"owner","phone":"013-777 0003"}') ->> 'lead_id' is not null)::text$$, 'true');
-select pg_temp.must_be('a phone reply finds a chat opened under a hidden number', $$select pg_temp.res(public.assistant_receive('wa-secret', '{"kind":"echo","number_id":"777","message_id":"e0","contact":"60137770003","phone":"60137770003","at":"2026-12-22T00:00:00Z","text":"Hi"}'))$$, 'human');
+select pg_temp.must_be('a number typed in a chat never lets that person in', $$select pg_temp.res(pg_temp.wa('x1', '60137770003')) || pg_temp.res(public.assistant_receive('wa-secret', '{"kind":"echo","number_id":"777","message_id":"e0","contact":"60137770003","phone":"60137770003","at":"2026-12-22T00:00:00Z","text":"Hi"}')) || pg_temp.look('select coalesce(phone, ''none'') from assistant_chats where contact = ''MY.hidden''')$$, 'ignoredignorednone');
 
 select pg_temp.wa('m5', '60137770002'), pg_temp.claim('60137770002');
 select pg_temp.must_be('a reply from the phone takes over', $$select pg_temp.res(public.assistant_receive('wa-secret', jsonb_build_object('kind','echo','number_id','777','message_id','e1','contact','60137770002','phone','60137770002','at',now(),'text','Saya call')))$$, 'human');
@@ -433,6 +434,8 @@ select pg_temp.must_be('an echo to a personal chat is ignored', $$select pg_temp
 select pg_temp.wa('o1', '60137770005', pg_temp.ad('A1')), pg_temp.claim('60137770005');
 select pg_temp.must_be('an opt-out ends the chat', $$select pg_temp.res(pg_temp.wa('o2', '60137770005', '{"text":"stop","opt_out":true}'))$$, 'opted_out');
 select pg_temp.must_be('nothing is sent after it', $$select pg_temp.turn('60137770005') ->> 'send'$$, 'false');
+select pg_temp.must_be('a late older message does not undo an opt-out', $$select pg_temp.res(pg_temp.wa('o0', '60137770005', '{}', '1 minute')) || pg_temp.look('select handler from assistant_chats where contact = ''60137770005''')$$, 'opted_outOpted Out');
+select pg_temp.look('update assistant_chats set last_in_at = last_in_at - interval ''1 second'' where contact = ''60137770005'' returning ''1''');
 select pg_temp.must_be('writing again brings Ikhwan, not the assistant', $$select r ->> 'result' || (r ->> 'alert' is not null) from pg_temp.wa('o3', '60137770005') r$$, 'humantrue');
 select pg_temp.wa('v1', '60137770006', pg_temp.ad('A1'));
 select pg_temp.must_be('a voice note goes to Ikhwan with a task', $$select pg_temp.res(pg_temp.wa('v2', '60137770006', '{"text":null,"media":"audio"}')) || pg_temp.look('select priority || demo from follow_up_tasks where title like ''Owner Assistant%voice note%''')$$, 'humanHighfalse');
@@ -440,7 +443,9 @@ select pg_temp.wa('s1', '60137770007', pg_temp.ad('A1'), '40 days');
 select pg_temp.must_be('after 30 quiet days Ikhwan answers', $$select pg_temp.res(pg_temp.wa('s2', '60137770007'))$$, 'human');
 select pg_temp.wa('s3', '60137770008', pg_temp.ad('A1'), '40 days');
 select pg_temp.must_be('unless the owner ad brought them back', $$select pg_temp.res(pg_temp.wa('s4', '60137770008', pg_temp.ad('A1')))$$, 'stored');
-select pg_temp.must_be('an owner who writes from the restaurant ad is not answered', $$select pg_temp.res(pg_temp.wa('s5', '60137770008', pg_temp.ad('FOOD'))) || pg_temp.claim('60137770008')$$, 'ignoredfalse');
+select pg_temp.must_be('an owner who writes from the restaurant ad is not answered', $$select pg_temp.res(pg_temp.wa('s5', '60137770008', pg_temp.ad('FOOD'))) || pg_temp.claim('60137770008') || pg_temp.look('select count(*) from follow_up_tasks where title like ''%another ad%''')$$, 'humanfalse1');
+select pg_temp.must_be('stop is respected whichever ad it comes from', $$select pg_temp.res(pg_temp.wa('s6', '60137770008', pg_temp.ad('FOOD') || '{"text":"stop","opt_out":true}'))$$, 'opted_out');
+select pg_temp.look('update assistant_chats set handler = ''Human'' where contact = ''60137770008'' returning ''1''');
 select pg_temp.wa('t1', '60137770009', pg_temp.ad('A1')), pg_temp.claim('60137770009');
 select pg_temp.must_be('a failed turn calls Ikhwan and sends nothing', $$select pg_temp.turn('60137770009', '{}', '{"reply":null,"stop":true,"alerts":["Could not write a reply"]}') ->> 'send' || pg_temp.look('select handler || handler_reason from assistant_chats where contact = ''60137770009''')$$, 'falseHumanCould not write a reply');
 select pg_temp.wa('u1', '60137770010', pg_temp.ad('A1')), pg_temp.claim('60137770010');
@@ -458,6 +463,10 @@ select pg_temp.must_be('the app''s own message echoed back does not stop it', $$
 select pg_temp.look('insert into assistant_messages (user_id, chat_id, author, body, state) select user_id, id, ''AI'', ''x'', ''Sent'' from assistant_chats, generate_series(1, 25) where contact = ''60137770011'' returning ''1''');
 select pg_temp.wa('b2', '60137770011');
 select pg_temp.must_be('an endless chat goes to Ikhwan', $$select (assistant_claim('wa-secret', pg_temp.chat('60137770011'), pg_temp.last_msg('60137770011'), 'v1') ->> 'alert') || pg_temp.look('select handler from assistant_chats where contact = ''60137770011''')$$, 'The chat became very longHuman');
+select pg_temp.wa('c1', '60137770013', pg_temp.ad('A1')), pg_temp.claim('60137770013'), pg_temp.turn('60137770013');
+select assistant_trouble('wa-secret', pg_temp.chat('60137770013'), 'A reply may not have been sent');
+select pg_temp.must_be('a crash hands the chat over', $$select pg_temp.look('select c.handler || m.state from assistant_chats c join assistant_messages m on m.chat_id = c.id and m.author = ''AI'' where c.contact = ''60137770013''')$$, 'HumanUnknown');
+select pg_temp.must_fail('trouble with a wrong secret', $$select assistant_trouble('wrong', gen_random_uuid(), 'x')$$);
 select pg_temp.must_be('an alert knows the name only', $$select string_agg(k, ',' order by k) from jsonb_object_keys(assistant_alert_info('wa-secret', pg_temp.chat('60137770011'))) k$$, 'name,score,telegram');
 select pg_temp.must_fail('alert details with a wrong secret', $$select assistant_alert_info('wrong', null)$$);
 
@@ -479,6 +488,10 @@ select assistant_forget(pg_temp.chat('60137770008'));
 select pg_temp.must_be('a personal chat is deleted', $$select (select count(*) from assistant_chats where contact = '60137770008') || '/' || (select count(*) from assistant_messages where wa_id = 's3')$$, '0/0');
 reset role; set local role anon;
 select pg_temp.must_be('and never comes back, not even from an owner ad', $$select pg_temp.res(pg_temp.wa('s9', '60137770008', pg_temp.ad('A1')))$$, 'ignored');
+select pg_temp.owner_sql($$update public.assistant_settings set tested_version = prompt_version, mode = 'Live'$$);
+select pg_temp.wa('w1', '60137770014', pg_temp.ad('A1'));
+select pg_temp.owner_sql($$update public.assistant_ads set use = 'Ignore'$$);
+select pg_temp.must_be('without an owner ad Live ends, and stop still arrives', $$select pg_temp.look('select mode from assistant_settings') || pg_temp.res(pg_temp.wa('w2', '60137770014', '{"text":"stop","opt_out":true}'))$$, 'Draftopted_out');
 reset role;
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 set local role authenticated;

@@ -100,12 +100,22 @@ begin
     if tg_op = 'UPDATE' and old.mode = 'Live' then new.mode := 'Draft';
     else raise exception 'Run the test conversations first' using errcode = '23514'; end if;
   end if;
-  if new.mode = 'Live' and not exists (select 1 from public.assistant_ads where user_id = new.user_id and use = 'Owner') then
+  if new.mode = 'Live' and (tg_op = 'INSERT' or old.mode <> 'Live') and not exists (select 1 from public.assistant_ads where user_id = new.user_id and use = 'Owner') then
     raise exception 'Mark an owner ad first' using errcode = '23514';
   end if;
   return new;
 end $$;
 create trigger assistant_settings_mode before insert or update on public.assistant_settings for each row execute function public.guard_assistant_mode();
+
+-- Without an owner ad there is nobody to answer, so Live ends; messages of running chats still arrive
+create function public.guard_assistant_ads() returns trigger language plpgsql set search_path = '' as $$
+begin
+  if not exists (select 1 from public.assistant_ads where user_id = old.user_id and use = 'Owner') then
+    update public.assistant_settings set mode = 'Draft' where user_id = old.user_id and mode = 'Live';
+  end if;
+  return null;
+end $$;
+create trigger assistant_ads_live after update of use or delete on public.assistant_ads for each row when (old.use = 'Owner') execute function public.guard_assistant_ads();
 
 create function public.guard_assistant_handler() returns trigger language plpgsql set search_path = '' as $$
 begin
@@ -167,8 +177,9 @@ begin
   -- Two deliveries for one client are handled one after the other
   perform pg_advisory_xact_lock(hashtextextended(s.user_id::text || coalesce(tel, who), 0));
   if exists (select 1 from public.assistant_blocked where user_id = s.user_id and (contact = who or phone = tel)) then return '{"result":"ignored"}'; end if;
+  -- Only by what WhatsApp itself says. A number typed in a chat may be somebody else's, whose messages are private.
   select * into c from public.assistant_chats where user_id = s.user_id
-    and (contact = who or phone = tel or public.normalize_phone(facts ->> 'phone') = tel) order by (contact = who) desc, last_in_at desc limit 1 for update;
+    and (contact = who or phone = tel) order by (contact = who) desc, last_in_at desc limit 1 for update;
 
   if kind = 'echo' then
     if c.id is null then return '{"result":"ignored"}'; end if;
@@ -188,9 +199,13 @@ begin
     insert into public.assistant_ads (user_id, ad_id, headline, chats) values (s.user_id, left(ad ->> 'id', 200), left(ad ->> 'headline', 300), 1)
       on conflict (user_id, ad_id) do update set headline = coalesce(excluded.headline, public.assistant_ads.headline), chats = public.assistant_ads.chats + 1 returning * into a;
     fresh := a.chats = 1;
-    if a.use <> 'Owner' then
-      -- A known owner who now writes about something else
-      update public.assistant_chats set handler = 'Human', handler_reason = 'Wrote from another ad' where id = c.id and handler = 'AI';
+    if a.use <> 'Owner' and (c.id is null or (p_event ->> 'opt_out')::boolean is not true) then
+      if c.handler = 'AI' then -- a known owner who may now be writing about something else
+        update public.assistant_messages set state = 'Rejected' where chat_id = c.id and state = 'Draft';
+        update public.assistant_chats set handler = 'Human', handler_reason = 'Wrote from another ad' where id = c.id;
+        perform public.assistant_call_in(c.id, array['Wrote from another ad']);
+        return jsonb_build_object('result', 'human', 'chat_id', c.id, 'alert', 'Wrote from another ad');
+      end if;
       return case when a.use = 'New' then jsonb_build_object('result', 'new_ad', 'first', fresh) else '{"result":"ignored"}'::jsonb end;
     end if;
   end if;
@@ -212,6 +227,7 @@ begin
     update public.assistant_chats set handler = 'Opted Out', handler_reason = 'Asked not to be messaged', last_in_at = greatest(last_in_at, stamp), last_in_id = m where id = c.id;
     return jsonb_build_object('result', 'opted_out', 'chat_id', c.id, 'message_id', m);
   end if;
+  if c.handler = 'Opted Out' and stamp <= c.last_in_at then return jsonb_build_object('result', 'opted_out', 'chat_id', c.id, 'message_id', m); end if; -- sent before the opt-out, delivered after it
   if c.handler = 'Opted Out' then why := 'Wrote again after opting out';
   elsif c.handler = 'AI' and p_event ->> 'text' is null then
     why := 'Sent ' || case p_event ->> 'media' when 'audio' then 'a voice note' when 'image' then 'a picture' when 'video' then 'a video' when 'document' then 'a file' when 'location' then 'a location' else 'something the assistant cannot read' end;
@@ -320,6 +336,18 @@ begin
   end if;
 end $$;
 
+-- Something broke on the way: the chat goes to the owner, and a message that may have left is not sent again
+create function public.assistant_trouble(p_secret text, p_chat uuid, p_reason text) returns void language plpgsql security definer set search_path = '' as $$
+declare s public.assistant_settings; c public.assistant_chats;
+begin
+  s := public.assistant_enter(p_secret);
+  select * into c from public.assistant_chats where id = p_chat and user_id = s.user_id for update;
+  if c.id is null then return; end if;
+  update public.assistant_messages set state = 'Unknown' where chat_id = c.id and author = 'AI' and state = 'Sending';
+  update public.assistant_chats set handler = 'Human', handler_reason = left(p_reason, 300) where id = c.id and handler = 'AI';
+  perform public.assistant_call_in(c.id, array[left(p_reason, 300)]);
+end $$;
+
 -- Where an alert goes and whom it is about; never what was said
 create function public.assistant_alert_info(p_secret text, p_chat uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
 declare s public.assistant_settings; c public.assistant_chats;
@@ -356,12 +384,12 @@ end $$;
 
 create function public.assistant_forget(p_chat uuid) returns void language plpgsql set search_path = '' as $$
 begin
-  insert into public.assistant_blocked (contact, phone) select contact, coalesce(phone, public.normalize_phone(facts ->> 'phone')) from public.assistant_chats where id = p_chat on conflict do nothing;
+  insert into public.assistant_blocked (contact, phone) select contact, phone from public.assistant_chats where id = p_chat on conflict do nothing;
   delete from public.assistant_chats where id = p_chat;
 end $$;
 
-revoke execute on function public.guard_assistant_mode(), public.guard_assistant_handler(), public.assistant_enter(text), public.assistant_call_in(uuid, text[]), public.assistant_receive(text, jsonb),
-  public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid),
+revoke execute on function public.guard_assistant_mode(), public.guard_assistant_ads(), public.guard_assistant_handler(), public.assistant_enter(text), public.assistant_call_in(uuid, text[]), public.assistant_receive(text, jsonb),
+  public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid), public.assistant_trouble(text, uuid, text),
   public.assistant_begin_send(uuid, text), public.assistant_write(uuid, text), public.assistant_forget(uuid) from public, anon, authenticated;
-grant execute on function public.assistant_receive(text, jsonb), public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid) to anon;
+grant execute on function public.assistant_receive(text, jsonb), public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid), public.assistant_trouble(text, uuid, text) to anon;
 grant execute on function public.assistant_begin_send(uuid, text), public.assistant_write(uuid, text), public.assistant_forget(uuid) to authenticated;
