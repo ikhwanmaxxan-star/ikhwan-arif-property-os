@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ListPlus, SearchX, Upload } from "lucide-react";
+import { ListPlus, SearchX, Send, Upload } from "lucide-react";
 import { MasterFilters, type MasterOptions } from "@/components/master/master-filters";
 import { MasterCards, MasterCompact, MasterTable } from "@/components/master/master-results";
 import { MasterSearchBar, SaveSearchButton, SearchShortcuts } from "@/components/master/search-bar";
@@ -28,6 +28,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
   const add = (
     <>
       <Button asChild variant="outline" className="bg-card"><Link href="/master/import"><Upload />Import</Link></Button>
+      <Button asChild variant="outline" className="bg-card"><Link href="/master/telegram"><Send />Telegram</Link></Button>
       <Button asChild><Link href="/master/new"><ListPlus />Add listing</Link></Button>
     </>
   );

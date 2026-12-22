@@ -2,9 +2,10 @@
 
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
+import { checkRows } from "@/lib/import-check";
 import { requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
-import { masterSchema, uuid } from "@/lib/validation";
+import { uuid } from "@/lib/validation";
 import { dbFail, fail } from "./helpers";
 
 const jobSchema = z.object({ file_name: z.string().trim().min(1).max(200), kind: z.enum(["CSV", "Excel", "JSON", "Text"]), source_channel: z.string().trim().max(160).nullable() });
@@ -23,16 +24,9 @@ export type BatchResult = { added: number; updated: number; repeated: number; re
 export async function importBatch(job: string, rows: unknown, last: boolean): Promise<Result<BatchResult>> {
   const b = batchSchema.safeParse(rows);
   if (!uuid.safeParse(job).success || !b.success) return fail("This part of the file could not be read.");
-  const good: Record<string, unknown>[] = [];
-  const rejected: BatchResult["rejected"] = [];
-  for (const { row, fields, review } of b.data) {
-    const p = masterSchema.safeParse({ coa_status: "Unknown", ad_permission: "Unknown", availability: "Unverified", ...fields });
-    const key = fields.source_key;
-    if (p.success && key && key.length <= 600) good.push({ ...p.data, source_key: key, review_note: review.trim().slice(0, 2000) || null });
-    else rejected.push({ row, reason: p.success ? "The row could not be identified" : `${p.error.issues[0].path.join(" ").replace(/_/g, " ")}: ${p.error.issues[0].message}` });
-  }
+  const { good, rejected } = checkRows(b.data);
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.rpc("import_master", { p_job: job, p_rows: good as never, p_failed: rejected.length });
+  const { data, error } = await supabase.rpc("import_master", { p_job: job, p_rows: good, p_failed: rejected.length });
   if (error) return dbFail("importBatch", error);
   if (last) revalidatePath("/", "layout");
   return { ok: true, data: { ...(data as Omit<BatchResult, "rejected">), rejected } };

@@ -1228,6 +1228,116 @@ export type Database = {
           },
         ];
       };
+      telegram_bots: {
+        Row: {
+          created_at: string;
+          id: string;
+          import_id: string | null;
+          last_received_at: string | null;
+          link_code: string | null;
+          owner_chat_id: number | null;
+          secret_hash: string;
+          user_id: string;
+          username: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          last_received_at?: string | null;
+          link_code?: string | null;
+          owner_chat_id?: number | null;
+          secret_hash: string;
+          user_id?: string;
+          username: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          last_received_at?: string | null;
+          link_code?: string | null;
+          owner_chat_id?: number | null;
+          secret_hash?: string;
+          user_id?: string;
+          username?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "telegram_bots_import_id_user_id_fkey";
+            columns: ["import_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_jobs";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "telegram_bots_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: true;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      telegram_channels: {
+        Row: {
+          allowed_by: string | null;
+          allowed_on: string | null;
+          chat_id: number;
+          created_at: string;
+          id: string;
+          import_id: string | null;
+          last_post_at: string | null;
+          status: string;
+          title: string;
+          user_id: string;
+          username: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          allowed_by?: string | null;
+          allowed_on?: string | null;
+          chat_id: number;
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          last_post_at?: string | null;
+          status?: string;
+          title: string;
+          user_id?: string;
+          username?: string | null;
+        };
+        Update: {
+          allowed_by?: string | null;
+          allowed_on?: string | null;
+          chat_id?: number;
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          last_post_at?: string | null;
+          status?: string;
+          title?: string;
+          user_id?: string;
+          username?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "telegram_channels_import_id_user_id_fkey";
+            columns: ["import_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_jobs";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "telegram_channels_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       users: {
         Row: {
           agency_name: string | null;
@@ -1609,6 +1719,7 @@ export type Database = {
       search_master: { Args: { p: Json }; Returns: Json };
       set_main_image: { Args: { p_image: string }; Returns: undefined };
       task_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      telegram_receive: { Args: { p_bot: string; p_event: Json; p_secret: string }; Returns: Json };
       undo_import: { Args: { p_job: string }; Returns: number };
     };
     Enums: {

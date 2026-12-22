@@ -1,7 +1,9 @@
+// Start the app with TELEGRAM_API_URL=http://127.0.0.1:3999: this file plays the part of Telegram.
 // End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { createServer } from "node:http";
 import { createRequire } from "node:module";
 
 const { chromium } = createRequire(import.meta.url)("playwright");
@@ -398,8 +400,93 @@ async function importFlow() {
   ok("imports undone");
   await p.context().close();
 }
+async function telegramFlow() {
+  const calls = [], TOKEN = `123456789:${"A".repeat(35)}`;
+  const api = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", () => {
+      const [, token, method] = /^\/bot([^/]+)\/(\w+)$/.exec(req.url);
+      calls.push({ method, body: JSON.parse(body || "{}") });
+      res.setHeader("Content-Type", "application/json");
+      res.end(JSON.stringify(token === TOKEN ? { ok: true, result: method === "getMe" ? { username: "contoh_bot" } : true } : { ok: false }));
+    });
+  }).listen(3999);
+  const p = await newPage(state);
+  const connect = async (token) => { await p.getByLabel("Bot token").fill(token); await p.getByRole("button", { name: "Connect bot" }).click(); };
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  await connect("hello");
+  await p.getByText("This is not a bot token").waitFor();
+  await connect(TOKEN.replace("A", "B"));
+  await toast(p, "Telegram did not accept this token");
+  await connect(TOKEN);
+  await p.getByText("Link @contoh_bot to you").waitFor();
+  await shot(p, "telegram-link");
+  const hook = calls.find((c) => c.method === "setWebhook").body;
+  const code = (await p.getByRole("link", { name: "Open the bot" }).getAttribute("href")).split("start=")[1];
+  const send = async (update, secret = hook.secret_token) => {
+    const r = await fetch(hook.url, { method: "POST", redirect: "manual", headers: { "Content-Type": "application/json", "X-Telegram-Bot-Api-Secret-Token": secret }, body: JSON.stringify(update) });
+    return { status: r.status, text: r.status === 200 ? ((await r.json()).text ?? "") : "" };
+  };
+  const chat = { id: -1005, type: "channel", title: "Contoh Agen", username: "contohagen" }, date = Math.floor(Date.now() / 1000);
+  const dm = (text, x = {}) => ({ message: { message_id: 1, date, chat: { id: 77, type: "private" }, from: { id: 77 }, text, ...x } });
+  const post = (id, text, kind = "channel_post") => ({ [kind]: { message_id: id, date, chat, text } });
+  assert.equal((await send(dm("x"), "wrong")).status, 401);
+  assert.match((await send(dm("Condo Sentul RM400k"))).text, /private bot/);
+  assert.match((await send(dm(`/start ${code}`))).text, /^Linked/);
+  await p.getByRole("button", { name: "I pressed Start" }).click();
+  await p.getByRole("heading", { name: "Forward a listing" }).waitFor();
+  const origin = { forward_origin: { type: "channel", chat, message_id: 3, date } };
+  const saved = (await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text;
+  assert.match(saved, /^1 saved\n\nML-\d+ Tele Contoh/);
+  assert.match((await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text, /1 already in your list/);
+  assert.match((await send(dm("Tele Contoh condo Sentul\nRM395k 3R2B", origin))).text, /1 price updated/);
+  assert.match((await send(dm("ok"))).text, /not saved/);
+  await p.goto(saved.match(/http\S+/)[0]);
+  await p.getByRole("heading", { name: /Tele Contoh/ }).waitFor();
+  assert.equal(await p.locator('a[href="https://t.me/contohagen/3"]').count() > 0, true, "original link kept");
+  ok("Telegram: token checked, bot linked, forwarded listing saved once, price updated, strangers refused");
+
+  await send({ my_chat_member: { chat, new_chat_member: { status: "administrator" } } });
+  await send(post(10, "Saluran Contoh teres Nilai RM390k"));
+  await p.goto("/master?q=saluran");
+  await p.getByText("0 listings found").waitFor();
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  await p.getByText("Waiting for your approval").waitFor();
+  await p.getByRole("button", { name: "Allow", exact: true }).click();
+  await p.getByLabel("Which admin agreed?").fill("Ali, WhatsApp");
+  await p.getByRole("button", { name: "Allow channel" }).click();
+  await p.getByText("Tick this first").waitFor();
+  await p.getByRole("checkbox").check();
+  await p.getByRole("button", { name: "Allow channel" }).click();
+  await toast(p, "Channel allowed");
+  await send(post(11, "Saluran Contoh teres Nilai RM390k"));
+  await send(post(11, "Saluran Contoh teres Nilai RM370k", "edited_channel_post"));
+  await send(post(12, "Selamat pagi semua"));
+  await p.goto("/master?q=saluran");
+  await p.getByText("1 listing found").waitFor();
+  await p.getByText("RM 370,000").locator("visible=true").first().waitFor();
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  await p.getByText("Allowed by Ali, WhatsApp").waitFor();
+  await shot(p, "telegram");
+  await p.getByRole("button", { name: "Pause" }).click();
+  await toast(p, "Channel paused");
+  await send(post(13, "Saluran Contoh dua Nilai RM300k"));
+  await p.getByRole("button", { name: "Remove" }).click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+  await toast(p, "Channel removed");
+  await p.goto("/master?q=saluran");
+  await p.getByText("0 listings found").waitFor();
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Disconnect" }).click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Disconnect" }).click();
+  await p.getByLabel("Bot token").waitFor();
+  assert.equal((await send(dm("Condo Sentul RM400k"))).status, 401);
+  ok("Telegram channels: nothing saved before approval, edits, pause, removal, disconnect");
+  api.close();
+  await p.context().close();
+}
 const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
-await importFlow();
+await Promise.all([importFlow(), telegramFlow()]);
 
 await page.goto("/master?q=harmoni");
 await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
@@ -493,7 +580,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

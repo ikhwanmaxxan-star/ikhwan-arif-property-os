@@ -79,6 +79,11 @@ select pg_temp.must_be('new price updates', $$select pg_temp.import('40000000-00
 select pg_temp.must_be('imported price drop is recorded', $$select previous_price::int || '>' || asking_price::int from master_listings where title = 'Imported'$$, '500000>480000');
 select pg_temp.must_be('undoing the second import keeps the first', $$select undo_import('40000000-0000-4000-8000-000000000002')::text || (select count(*) from master_listings where title = 'Imported')$$, '01');
 
+-- Telegram
+insert into telegram_bots (id, username, secret_hash, link_code) values ('50000000-0000-4000-8000-000000000001', 'test_bot', encode(sha256('sekret'), 'hex'), 'codecodecodecode');
+select pg_temp.must_fail('signed-in account calls the webhook function', $$select telegram_receive('50000000-0000-4000-8000-000000000001', 'sekret', '{}')$$);
+select pg_temp.must_fail('channel allowed without naming who agreed', $$insert into telegram_channels (chat_id, title, status) values (1, 'x', 'Allowed')$$);
+
 -- Account B sees and changes nothing
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 do $$
@@ -86,7 +91,7 @@ declare t text; n int;
 begin
   foreach t in array array['properties','property_images','leads','lead_notes','lead_activities','follow_up_tasks',
     'calendar_events','property_lead_relationships',
-    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','properties_view','leads_view','follow_up_tasks_view'] loop
+    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','properties_view','leads_view','follow_up_tasks_view'] loop
     execute format('select count(*) from %I', t) into n;
     if n <> 0 then raise exception 'FAILED: B reads % rows of %', n, t; end if;
     if t not like '%_view' then
@@ -122,6 +127,19 @@ select pg_temp.must_fail('anon reads properties_view', 'select * from properties
 select pg_temp.must_fail('anon searches', $$select search_master('{}')$$);
 select pg_temp.must_fail('anon imports', $$select import_master('40000000-0000-4000-8000-000000000001', '[]', 0)$$);
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
+select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
+select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');
+create function pg_temp.tg(secret text, event text) returns text language sql as $$ select telegram_receive('50000000-0000-4000-8000-000000000001', secret, event::jsonb) ->> 'result' $$;
+select pg_temp.must_fail('webhook with a wrong secret', $$select pg_temp.tg('wrong', '{"type":"start"}')$$);
+select pg_temp.must_be('a stranger cannot link', $$select pg_temp.tg('sekret', '{"type":"start","chat_id":9,"code":"nope"}')$$, 'stranger');
+select pg_temp.must_be('owner links with the code', $$select pg_temp.tg('sekret', '{"type":"start","chat_id":5,"code":"codecodecodecode"}')$$, 'linked');
+select pg_temp.must_be('the code works once', $$select pg_temp.tg('sekret', '{"type":"start","chat_id":9,"code":"codecodecodecode"}')$$, 'stranger');
+select pg_temp.must_be('a stranger cannot forward', $$select pg_temp.tg('sekret', '{"type":"forward","chat_id":9,"rows":[{"source_key":"tg:1","title":"Stranger","transaction_type":"For Sale"}]}')$$, 'stranger');
+select pg_temp.must_be('an unapproved channel saves nothing', $$select pg_temp.tg('sekret', '{"type":"post","chat_id":-100,"title":"C","rows":[{"source_key":"tg:2","title":"Stranger","transaction_type":"For Sale"}]}')$$, 'waiting');
+select pg_temp.must_be('the owner forwards', $$select pg_temp.tg('sekret', '{"type":"forward","chat_id":5,"rows":[{"source_key":"tg:3","title":"From owner","transaction_type":"For Sale"}]}')$$, 'saved');
+reset role;
+select pg_temp.must_be('only the owner''s listing was saved, under the owner', $$select string_agg(title || user_id, ',') from master_listings where source_key like 'tg:%'$$, 'From owner00000000-0000-4000-8000-00000000000a');
+set local role anon;
 select pg_temp.must_fail('anon runs reports', 'select report_data()');
 reset role;
 select pg_temp.must_fail('second account registration', $$insert into auth.users (id, email) values (gen_random_uuid(), 'c@test.local')$$);

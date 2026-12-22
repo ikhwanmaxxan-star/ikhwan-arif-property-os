@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the five files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`).
+2. Open **SQL Editor** and run the six files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -84,6 +84,15 @@ Behaviour worth knowing
 - The same phone number can be saved once per category, whatever format it is typed in.
 - Record IDs never repeat, but a number can be skipped if a save is rejected.
 - Photos are resized in the browser, which also strips GPS data, and are only reachable through links that expire after an hour.
+
+## Telegram
+
+Master List > Telegram connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin
+added the bot and whose permission was recorded. The app never signs in to a Telegram account, reads channel history, or saves
+protected or re-shared posts, and message text is read by fixed rules only. Telegram's terms (content licensing, API and bot
+developer terms, read December 2026) forbid scraping channels and any AI use of the data without each user's consent; keep it out
+of any AI module added later. The bot token is used once and never stored. The end-to-end test needs the app started with
+`TELEGRAM_API_URL=http://127.0.0.1:3999`.
 
 ## Adding modules later
 

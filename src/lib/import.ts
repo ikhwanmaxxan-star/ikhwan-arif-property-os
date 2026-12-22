@@ -114,7 +114,7 @@ export function sheetFromJson(name: string, text: string): Sheet {
   try { data = JSON.parse(text.replace(/^\uFEFF/, "")); } catch { throw new Error("This JSON file is damaged or incomplete."); }
   const o = data as Record<string, unknown>;
   if (o && !Array.isArray(o) && (Array.isArray(o.messages) || (o.chats && typeof o.chats === "object")))
-    throw new Error("This is a Telegram chat export. It is not supported yet, because Telegram's rules on reusing channel content have to be checked first.");
+    throw new Error("This is a Telegram chat export. Telegram does not allow copying whole channels. Forward listings to your bot, or ask the channel's admin for an Excel or CSV list.");
   const list = Array.isArray(data) ? data : o && typeof o === "object" ? Object.values(o).find(Array.isArray) : undefined;
   const items = (list as unknown[] | undefined)?.filter((x): x is Record<string, unknown> => !!x && typeof x === "object" && !Array.isArray(x));
   if (!items?.length) throw new Error("No list of listings was found in this JSON file.");
