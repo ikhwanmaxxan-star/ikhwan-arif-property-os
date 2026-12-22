@@ -440,7 +440,7 @@ async function telegramFlow() {
   const saved = (await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text;
   assert.match(saved, /^1 saved\n\nML-\d+ Tele Contoh/);
   assert.match((await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text, /1 already in your list/);
-  assert.match((await send(dm("Tele Contoh condo Sentul\nRM395k 3R2B", origin))).text, /1 price updated/);
+  assert.match((await send(dm("Tele Contoh condo Sentul\nRM395k 3R2B", origin))).text, /1 price or status updated/);
   assert.match((await send(dm("ok"))).text, /not saved/);
   await p.goto(saved.match(/http\S+/)[0]);
   await p.getByRole("heading", { name: /Tele Contoh/ }).waitFor();
@@ -462,10 +462,12 @@ async function telegramFlow() {
   await toast(p, "Channel allowed");
   await send(post(11, "Saluran Contoh teres Nilai RM390k"));
   await send(post(11, "Saluran Contoh teres Nilai RM370k", "edited_channel_post"));
+  await send(post(11, "BOOKED ❌❌❌\nSaluran Contoh teres Nilai RM370k", "edited_channel_post"));
   await send(post(12, "Selamat pagi semua"));
   await p.goto("/master?q=saluran");
   await p.getByText("1 listing found").waitFor();
   await p.getByText("RM 370,000").locator("visible=true").first().waitFor();
+  await p.getByText("Reserved", { exact: true }).locator("visible=true").first().waitFor();
   await p.goto("/master/telegram", { waitUntil: "networkidle" });
   await p.getByText("Allowed by Ali, WhatsApp").waitFor();
   await shot(p, "telegram");

@@ -43,6 +43,6 @@ export async function POST(request: NextRequest, { params }: { params: Promise<{
   if (r.result === "linked") return reply("Linked. Forward a listing to me and it goes into your Master List.\n\nOnly forward listings you are allowed to keep.");
   if (event.type === "forward" && !event.drafts.length) return event.album ? Response.json({}) : reply("There is no listing text in this message. Forward the one with the property details.");
   const lines = (r.listings ?? []).slice(0, 10).map((l) => `${l.code} ${l.title}\n${request.nextUrl.origin}/master/${l.id}`);
-  const count = [r.added && `${r.added} saved`, r.updated && `${r.updated} price updated`, r.repeated && `${r.repeated} already in your list`, reasons.length && `${reasons.length} not saved: ${[...new Set(reasons)].slice(0, 3).join(", ")}`].filter(Boolean).join("\n");
+  const count = [r.added && `${r.added} saved`, r.updated && `${r.updated} price or status updated`, r.repeated && `${r.repeated} already in your list`, reasons.length && `${reasons.length} not saved: ${[...new Set(reasons)].slice(0, 3).join(", ")}`].filter(Boolean).join("\n");
   return reply([count, ...lines].join("\n\n"));
 }
