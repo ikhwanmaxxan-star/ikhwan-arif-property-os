@@ -1,4 +1,4 @@
-# Ikhwan Arif Property OS
+# HartaOS
 
 Manage Smarter. Close Better. Grow Faster.
 
@@ -90,7 +90,23 @@ Behaviour worth knowing
 - Record IDs never repeat, but a number can be skipped if a save is rejected.
 - Photos are resized in the browser, which also strips GPS data, and are only reachable through links that expire after an hour.
 
+## Buyer matching
+
+`src/lib/buyer.ts` reads a WTB message with fixed rules (no AI) and scores listings. `match_buyer()` in the database does the filtering:
+
+- A listing that breaks a mandatory requirement is never shown as a match. If it breaks exactly one, by a little, it is an Alternative Option that names what differs.
+- A mandatory fact the listing does not state puts it under Needs Verification.
+- Weights: location 30, budget 25, type 15, rooms 10, tenure and lot 10, size 5, extras 5, scaled to what was asked. Budget flexibility is off unless the user picks it.
+- A test added to `buyer_test()` in the database must be added to `testReq()` in `buyer.ts` too.
+
+## Demo Mode
+
+Settings > Demo Mode fills the account with fictional listings and buyers (`src/lib/demo.ts`). Each row has a `demo` flag and row level security shows only
+demo rows while the mode is on and only real rows while it is off, so the two are never mixed. File import works in Live Mode only.
+
 ## Telegram
+
+Reading channels through a personal account (Telethon or another MTProto client) is deliberately not built: Telegram's terms do not allow collecting channel content that way.
 
 Master List > Telegram connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin
 added the bot and whose permission was recorded. The app never signs in to a Telegram account, reads channel history, or saves

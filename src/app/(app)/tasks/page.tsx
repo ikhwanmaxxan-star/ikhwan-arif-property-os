@@ -34,7 +34,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
       <nav aria-label="Task lists" className="mb-4 flex gap-1 overflow-x-auto border-b">
         {VIEWS.map(([v, label]) => (
           <Link key={v} href={`/tasks?view=${v}`} aria-current={view[0] === v ? "page" : undefined} className={cn("-mb-px flex items-center gap-2 border-b-2 border-transparent px-3 py-2.5 text-sm whitespace-nowrap text-muted-foreground hover:text-foreground", view[0] === v && "border-primary font-medium text-foreground")}>
-            {label}<span className={cn("rounded bg-secondary px-1.5 text-xs tabular-nums", v === "overdue" && c.overdue > 0 && "bg-[#fdecea] text-[#9f1f15]")}>{c[v]}</span>
+            {label}<span className={cn("rounded bg-secondary px-1.5 text-xs tabular-nums", v === "overdue" && c.overdue > 0 && "bg-bad-soft text-bad")}>{c[v]}</span>
           </Link>
         ))}
       </nav>

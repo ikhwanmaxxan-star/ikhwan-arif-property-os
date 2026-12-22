@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
 import { NewPasswordForm } from "@/components/auth/password-forms";
+import { DemoButton } from "@/components/layout/top-bar";
+import { ClearDemo } from "@/components/settings/clear-demo";
 import { AliasManager } from "@/components/master/controls";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { DetailList, PageHeader, Panel } from "@/components/shared/display";
@@ -17,6 +19,10 @@ export default async function SettingsPage() {
       <div className="max-w-3xl space-y-5">
         <Panel title="Profile"><ProfileForm profile={profile} /></Panel>
         <Panel title="Search short forms"><AliasManager aliases={aliases.data ?? []} /></Panel>
+        <Panel title="Demo Mode">
+          <p className="mb-4 text-sm text-muted-foreground">Practise with fictional Malaysian listings and buyers. They are kept apart from your real records, which stay hidden until you return to Live Mode.</p>
+          <div className="flex flex-wrap gap-2"><DemoButton on={!profile.demo_mode} label={profile.demo_mode ? "Switch to Live Mode" : "Turn on Demo Mode"} />{profile.demo_mode && <ClearDemo />}</div>
+        </Panel>
         <Panel title="Account"><DetailList items={[["Email", profile.email], ["Owner since", formatDate(profile.created_at)]]} /></Panel>
         <Panel title="Password"><div className="max-w-sm"><NewPasswordForm /></div></Panel>
       </div>

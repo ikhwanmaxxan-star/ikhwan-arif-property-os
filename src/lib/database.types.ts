@@ -138,9 +138,114 @@ export type Database = {
           },
         ];
       };
+      buyer_searches: {
+        Row: {
+          alerts: boolean;
+          criteria: NonNullable<Json>;
+          lead_id: string;
+          message: string | null;
+          seen_at: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alerts?: boolean;
+          criteria: NonNullable<Json>;
+          lead_id: string;
+          message?: string | null;
+          seen_at?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          alerts?: boolean;
+          criteria?: NonNullable<Json>;
+          lead_id?: string;
+          message?: string | null;
+          seen_at?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "buyer_searches_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "buyer_searches_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "buyer_searches_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      buyer_shortlist: {
+        Row: {
+          created_at: string;
+          lead_id: string;
+          listing_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          lead_id: string;
+          listing_id: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          lead_id?: string;
+          listing_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "buyer_shortlist_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "buyer_shortlist_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "buyer_shortlist_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "buyer_shortlist_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       calendar_events: {
         Row: {
           created_at: string;
+          demo: boolean;
           ends_at: string;
           event_type: string;
           id: string;
@@ -156,6 +261,7 @@ export type Database = {
         ComputedFields: never;
         Insert: {
           created_at?: string;
+          demo?: boolean;
           ends_at: string;
           event_type: string;
           id?: string;
@@ -170,6 +276,7 @@ export type Database = {
         };
         Update: {
           created_at?: string;
+          demo?: boolean;
           ends_at?: string;
           event_type?: string;
           id?: string;
@@ -225,6 +332,7 @@ export type Database = {
           code: string;
           completed_at: string | null;
           created_at: string;
+          demo: boolean;
           description: string | null;
           due_at: string;
           id: string;
@@ -241,6 +349,7 @@ export type Database = {
           code?: string;
           completed_at?: string | null;
           created_at?: string;
+          demo?: boolean;
           description?: string | null;
           due_at: string;
           id?: string;
@@ -256,6 +365,7 @@ export type Database = {
           code?: string;
           completed_at?: string | null;
           created_at?: string;
+          demo?: boolean;
           description?: string | null;
           due_at?: string;
           id?: string;
@@ -491,6 +601,7 @@ export type Database = {
           code: string;
           converted_at: string | null;
           created_at: string;
+          demo: boolean;
           email: string | null;
           financing_status: string | null;
           full_name: string;
@@ -533,6 +644,7 @@ export type Database = {
           code?: string;
           converted_at?: string | null;
           created_at?: string;
+          demo?: boolean;
           email?: string | null;
           financing_status?: string | null;
           full_name: string;
@@ -574,6 +686,7 @@ export type Database = {
           code?: string;
           converted_at?: string | null;
           created_at?: string;
+          demo?: boolean;
           email?: string | null;
           financing_status?: string | null;
           full_name?: string;
@@ -682,6 +795,7 @@ export type Database = {
           commission: string | null;
           condition: string | null;
           created_at: string;
+          demo: boolean;
           description: string | null;
           district: string | null;
           estimated_market_value: number | null;
@@ -759,6 +873,7 @@ export type Database = {
           commission?: string | null;
           condition?: string | null;
           created_at?: string;
+          demo?: boolean;
           description?: string | null;
           district?: string | null;
           estimated_market_value?: number | null;
@@ -834,6 +949,7 @@ export type Database = {
           commission?: string | null;
           condition?: string | null;
           created_at?: string;
+          demo?: boolean;
           description?: string | null;
           district?: string | null;
           estimated_market_value?: number | null;
@@ -1106,6 +1222,7 @@ export type Database = {
           condition: string | null;
           created_at: string;
           date_added: string;
+          demo: boolean;
           description: string | null;
           expected_price: number | null;
           expiry_date: string | null;
@@ -1159,6 +1276,7 @@ export type Database = {
           condition?: string | null;
           created_at?: string;
           date_added?: string;
+          demo?: boolean;
           description?: string | null;
           expected_price?: number | null;
           expiry_date?: string | null;
@@ -1211,6 +1329,7 @@ export type Database = {
           condition?: string | null;
           created_at?: string;
           date_added?: string;
+          demo?: boolean;
           description?: string | null;
           expected_price?: number | null;
           expiry_date?: string | null;
@@ -1566,6 +1685,7 @@ export type Database = {
         Row: {
           agency_name: string | null;
           created_at: string;
+          demo_mode: boolean;
           email: string | null;
           full_name: string;
           id: string;
@@ -1580,6 +1700,7 @@ export type Database = {
         Insert: {
           agency_name?: string | null;
           created_at?: string;
+          demo_mode?: boolean;
           email?: string | null;
           full_name?: string;
           id: string;
@@ -1593,6 +1714,7 @@ export type Database = {
         Update: {
           agency_name?: string | null;
           created_at?: string;
+          demo_mode?: boolean;
           email?: string | null;
           full_name?: string;
           id?: string;
@@ -1958,9 +2080,13 @@ export type Database = {
         Returns: boolean;
       };
       agent_list: { Args: { p_due: boolean; p_limit: number; p_offset: number; p_query: string }; Returns: Json };
+      buyer_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
+      buyer_test: { Args: { k: string; rent: boolean; v: Json }; Returns: string };
+      clear_demo: { Args: Record<PropertyKey, never>; Returns: undefined };
       correct_terms: { Args: { terms: Json; uid: string }; Returns: Json };
       dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       decide_match: { Args: { p_listing: string; p_others: string[]; p_same: boolean }; Returns: undefined };
+      demo_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       duplicate_queue: { Args: { p_limit: number; p_offset: number }; Returns: Json };
       find_duplicate_properties: {
         Args: {
@@ -1990,6 +2116,7 @@ export type Database = {
       master_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
       master_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       master_term: { Args: { alts: Json; col: string }; Returns: string };
+      match_buyer: { Args: { p: Json; p_limit?: number; p_since?: string }; Returns: Json };
       normalize_phone: { Args: { p: string }; Returns: string };
       normalize_text: { Args: { p: string }; Returns: string };
       property_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };

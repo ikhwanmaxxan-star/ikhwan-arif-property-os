@@ -278,8 +278,8 @@ async function masterFlow() {
   ok("search bar: Malay, English, shorthand, own short forms, misspelling, filters");
 
   await p.goto("/dashboard");
-  await p.getByLabel("Search the Master List").fill("Kajang teres");
-  await p.getByRole("search").getByRole("button", { name: "Search", exact: true }).click();
+  await p.getByLabel("Buyer requirements").fill("Kajang teres");
+  await p.getByRole("button", { name: "Search listings only" }).click();
   await p.waitForURL(/\/master\?q=Kajang/);
   await p.getByText("1 listing found").waitFor();
   await p.getByRole("button", { name: "Save search" }).click();
@@ -661,6 +661,112 @@ await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=tru
 await page.waitForURL(property);
 ok("own listing appears in the Master List and opens the original");
 
+// ------------------------------------------------------------ demo mode and buyer matching
+{
+  await page.goto("/dashboard");
+  const before = await page.getByRole("link", { name: /^Total Active Listings/ }).innerText();
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Turn on Demo Mode" }).click();
+  await page.waitForURL(/dashboard/);
+  await page.getByText("Every listing, agent and buyer here is fictional").waitFor();
+  assert.match(await page.getByRole("link", { name: /^Total Active Listings/ }).innerText(), /\b59\b/);
+  await page.getByRole("heading", { name: "Recently reduced prices" }).waitFor();
+  await page.getByRole("heading", { name: "Best matches for my buyers" }).waitFor();
+  await shot(page, "demo-dashboard");
+  await page.getByLabel("Buyer requirements").fill("WTB URGENT\n\nArea Shah Alam / Setia Alam / Klang\nDouble Storey Terrace\nBudget max RM650k\nFreehold only\nNon Bumi\nMin 4 bedrooms\nPrefer renovated\nNama: Encik Rahman\n012-999 8888");
+  await page.getByRole("button", { name: "Find Matches" }).click();
+  await page.waitForURL(/\/matching$/);
+  assert.equal(page.url().includes("012"), false);
+  const group = (n) => page.getByRole("region", { name: n });
+  await group("Excellent Matches").waitFor();
+  await shot(page, "matching");
+  for (const g of ["Excellent Matches", "Good Matches"]) for (const card of await group(g).locator("li[data-code]").all()) {
+    const t = await card.innerText();
+    assert.ok(Number(t.match(/RM ([\d,]+)/)[1].replace(/,/g, "")) <= 650000 && /Freehold/.test(t) && /Non-Bumi Lot/.test(t) && /(Shah Alam|Setia Alam|Klang)/.test(t) && !/Not met/.test(t), t);
+  }
+  assert.match(await group("Needs Verification").innerText(), /Lot status not stated|Tenure not stated|Maximum budget not stated/);
+  assert.match(await group("Alternative Options").innerText(), /Not met: /);
+  const row = (k) => page.locator(`[data-req="${k}"]`);
+  await row("tenure").getByRole("radio", { name: "Ignore" }).click();
+  await group("Excellent Matches").getByText("Leasehold").first().waitFor();
+  await row("tenure").getByRole("radio", { name: "Mandatory" }).click();
+  await group("Excellent Matches").getByText("Leasehold").first().waitFor({ state: "detached" });
+  await page.getByLabel("Budget flexibility").selectOption("5");
+  await page.getByText(/Over budget by/).first().waitFor();
+  await page.getByLabel("Budget flexibility").selectOption("0");
+  await page.getByLabel("Add a requirement").selectOption({ label: "Must not mention" });
+  await page.getByLabel("Answer").fill("perwira");
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await row("exclude").waitFor();
+  await page.locator("[aria-busy=false]").first().waitFor();
+  const boxes = group("Excellent Matches").getByLabel("Select");
+  await boxes.nth(0).check(); await boxes.nth(1).check();
+  await page.getByRole("button", { name: "Compare" }).click();
+  await page.getByRole("dialog").getByRole("row", { name: /^Price RM/ }).waitFor();
+  await shot(page, "compare");
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Copy for buyer" }).click();
+  await toast(page, "Agent details are left out");
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /Hi, ini pilihan rumah[\s\S]*1\. [\s\S]*2\. /);
+  assert.doesNotMatch(copied, /Demo Agent|010-000|Demo Channel/);
+  await page.getByRole("button", { name: "Save buyer" }).click();
+  assert.equal(await page.getByRole("dialog").getByLabel("Name").inputValue(), "Encik Rahman");
+  assert.equal(await page.getByRole("dialog").getByLabel("Phone number").inputValue(), "012-999 8888");
+  await page.getByRole("dialog").getByRole("button", { name: "Save buyer" }).click();
+  await page.waitForURL(/matching\?lead=/);
+  await group("Excellent Matches").getByRole("button", { name: "Shortlist" }).first().click();
+  await toast(page, "Shortlisted for Encik Rahman");
+  await page.getByRole("link", { name: "Open lead profile" }).click();
+  await page.getByText("Tell me when a new listing").waitFor();
+  assert.match(await page.locator("main").innerText(), /Shah Alam, Setia Alam, Klang[\s\S]*Shortlist[\s\S]*Double Storey Terrace/);
+  ok("buyer matching: strict groups, toggles, flexibility, compare, copy, save, shortlist");
+
+  await page.goto("/leads?view=board");
+  const card = page.locator("li", { hasText: "Demo Buyer Siti" });
+  await card.dragTo(page.getByRole("region", { name: "Qualified" }));
+  await toast(page, "Demo Buyer Siti: Qualified");
+  await page.getByLabel("Stage of Demo Buyer Hafiz").selectOption("Contacted");
+  await toast(page, "Demo Buyer Hafiz: Contacted");
+  await page.reload();
+  await page.getByRole("region", { name: "Qualified" }).getByText("Demo Buyer Siti").waitFor();
+  await shot(page, "board");
+  await page.goto("/alerts");
+  await page.getByText(/Demo Buyer Ahmad's requirements/).waitFor();
+  await page.goto("/master/import");
+  await page.getByText("Import works in Live Mode").waitFor();
+  await page.goto("/master?view=cards");
+  await page.getByLabel("Switch light or dark mode").click();
+  await page.reload();
+  assert.equal(await page.evaluate(() => document.documentElement.classList.contains("dark")), true);
+  await shot(page, "cards-dark");
+  const small = [];
+  await Promise.all(Object.entries({ phone: 375, tablet: 820 }).map(async ([name, width]) => {
+    const p = await newPage(await page.context().storageState(), { viewport: { width, height: 900 }, hasTouch: true });
+    for (const path of ["/dashboard", "/matching?lead=" + (await page.context().request.get("/alerts").then((r) => r.text())).match(/matching\?lead=([0-9a-f-]{36})/)[1], "/leads?view=board", "/alerts", "/master?view=cards"]) {
+      await p.goto(path); await p.locator("main h1").waitFor();
+      if (path.startsWith("/matching")) await p.locator("li[data-code]").first().waitFor();
+      if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) small.push(`${name} ${path}`);
+      await shot(p, `demo-${name}-${path.split("?")[0].slice(1)}`);
+    }
+    await p.context().close();
+  }));
+  assert.deepEqual(small, []);
+  await page.getByLabel("Switch light or dark mode").click();
+  await page.getByLabel("Collapse or expand menu").click();
+  await page.reload();
+  assert.ok((await page.getByRole("complementary").boundingBox()).width < 100);
+  await page.getByLabel("Collapse or expand menu").click();
+  await page.goto("/settings");
+  await page.getByRole("button", { name: "Delete demo records" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await toast(page, "Demo records deleted");
+  await page.goto("/dashboard");
+  assert.equal(await page.getByRole("link", { name: /^Total Active Listings/ }).innerText(), before);
+  assert.equal(await page.getByText("Demo Buyer").count(), 0);
+  ok("board, alerts, dark mode, collapsed menu, small screens; demo removed and real records unchanged");
+}
+
 // ------------------------------------------------------------ links, tasks, calendar, reports
 await page.goto(buyer);
 await page.getByRole("button", { name: "Link property" }).click();
@@ -748,7 +854,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -1,15 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Building2, CheckSquare, History, List, Plus, UserPlus, Users } from "lucide-react";
-import { MasterSearchBar, SearchShortcuts } from "@/components/master/search-bar";
+import { Suspense } from "react";
+import { Building2, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
+import { DemoButton } from "@/components/layout/top-bar";
+import { ListingCard, type CardRow } from "@/components/master/listing-card";
+import { DashboardHero } from "@/components/matching/hero";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
 import { Thumb } from "@/components/properties/property-list";
-import { EmptyState, PageHeader, Panel, PanelLink, StatusBadge } from "@/components/shared/display";
+import { EmptyState, Panel, PanelLink, StatusBadge } from "@/components/shared/display";
 import { TaskDialog } from "@/components/tasks/task-dialog";
 import { TaskItem } from "@/components/tasks/task-item";
 import { Button } from "@/components/ui/button";
-import { callName, formatDate, isoDay } from "@/lib/format";
-import { getSearches } from "@/lib/master";
+import { callName, formatDate } from "@/lib/format";
+import { getBuyerAlerts } from "@/lib/matching";
 import { asTasks, signThumbs } from "@/lib/queries";
 import { priceLabel } from "@/lib/share";
 import { getProfile, requireUser } from "@/lib/supabase/server";
@@ -17,6 +20,28 @@ import type { Property } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
+
+const greeting = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kuala_Lumpur" }).format(new Date())); return h < 12 ? "Selamat pagi" : h < 14 ? "Selamat tengah hari" : h < 19 ? "Selamat petang" : "Selamat malam"; };
+
+const tile = "group rounded-xl border bg-card p-5 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-brand/40";
+const Tile = ({ href, label, value, note }: { href: string; label: string; value: number; note: string }) => (
+  <Link href={href} className={tile}><span className="block text-sm text-muted-foreground">{label}</span><span className="mt-1.5 block text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString()}</span><span className="mt-1 block text-[13px] text-brand">{note}</span></Link>
+);
+async function MatchTile() {
+  return <Tile href="/alerts" label="New Buyer Matches" value={(await getBuyerAlerts()).reduce((n, b) => n + b.count, 0)} note="See who they suit" />;
+}
+async function BuyerMatches() {
+  const list = await getBuyerAlerts();
+  if (!list.length) return null;
+  return (
+    <section className="mb-8"><SectionTitle title="Best matches for my buyers" href="/alerts" />
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{list.slice(0, 6).map((b) => (
+        <li key={b.lead_id}><Link href={`/matching?lead=${b.lead_id}`} className={cn(tile, "flex items-center gap-4 p-4")}><span className="rounded-full bg-brand-soft p-3 text-brand"><Sparkles className="size-5" /></span>
+          <span className="min-w-0"><span className="block truncate font-semibold">{b.name}</span><span className="block text-sm text-muted-foreground">{b.count} new {b.count === 1 ? "match" : "matches"}</span><span className="block truncate text-[13px] text-muted-foreground">{b.top}</span></span></Link></li>
+      ))}</ul></section>
+  );
+}
+const SectionTitle = ({ title, href }: { title: string; href: string }) => <div className="mb-3 flex items-baseline justify-between gap-3"><h2 className="text-lg font-bold tracking-tight">{title}</h2><PanelLink href={href}>View all</PanelLink></div>;
 
 type Stats = { properties: Record<string, number>; leads: Record<string, number>; tasks: { overdue: number; today: number } };
 
@@ -37,33 +62,57 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
 
 export default async function DashboardPage() {
   const { supabase } = await requireUser();
-  const [profile, searches, stats, tasks, activity, properties, leads] = await Promise.all([
+  const [profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
     getProfile(),
-    getSearches(),
+    supabase.rpc("master_stats"),
+    supabase.rpc("search_master", { p: { limit: 6, offset: 0 } }),
+    supabase.rpc("search_master", { p: { limit: 3, offset: 0, dropped: true } }),
     supabase.rpc("dashboard_stats"),
     supabase.from("follow_up_tasks_view").select("*").eq("status", "Pending").order("due_at").limit(6),
     supabase.from("lead_activities").select("*, leads(full_name)").in("activity_type", ["Call", "WhatsApp", "SMS", "Email", "Meeting", "Viewing", "Follow-Up Scheduled", "Follow-Up Completed"]).order("occurred_at", { ascending: false }).limit(6),
     supabase.from("properties_view").select("*").order("created_at", { ascending: false }).limit(5),
     supabase.from("leads").select("id, code, full_name, category, status, classification, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
-  const error = [stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
+  const error = [master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const { properties: p, leads: l, tasks: t } = stats.data as unknown as Stats;
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
+  const m = master.data as unknown as Record<string, number>, hits = (d: unknown) => (d as { rows: (Omit<CardRow, "thumb"> & { main_image_path: string | null })[] }).rows;
+  const [fresh, drops] = await Promise.all([signThumbs(hits(latest.data)), signThumbs(hits(reduced.data))]);
   const due = [t.today && `${t.today} due today`, t.overdue && `${t.overdue} overdue`].filter(Boolean).join(", ");
   const first = callName(profile.full_name);
   return (
     <>
-      <PageHeader title={first ? `Welcome back, ${first}` : "Dashboard"} description={`${formatDate(isoDay())}. ${due ? `Follow-ups: ${due}.` : "No follow-ups due today."}`}>
-        <Button asChild><Link href="/properties/new"><Plus />Add property</Link></Button>
-        <Button variant="outline" className="bg-card" asChild><Link href="/leads/new"><UserPlus />Add lead</Link></Button>
-        <TaskDialog trigger={<Button variant="outline" className="bg-card"><CheckSquare />Add follow-up</Button>} />
-        <Button variant="outline" className="bg-card" asChild><Link href="/properties"><List />View all listings</Link></Button>
-      </PageHeader>
-      <div className="mb-6">
-        <MasterSearchBar />
-        <SearchShortcuts {...searches} />
+      <header className="mb-5">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`} 👋</h1>
+        <p className="mt-1 text-muted-foreground">Let&apos;s find the right property for your buyers today. {due && <Link href="/tasks" className="font-medium text-brand hover:underline">Follow-ups: {due}.</Link>}</p>
+      </header>
+      <DashboardHero />
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+        <Tile href="/master" label="Total Active Listings" value={m.total} note="Search them all" />
+        <Tile href="/master?days=1" label="New Listings Today" value={m.today} note="See what came in" />
+        <Tile href="/leads?category=Buyer&stage=open" label="Active WTB Leads" value={l.active_buyers} note="Open your buyers" />
+        <Suspense fallback={<div className={cn(tile, "animate-pulse bg-muted")} />}><MatchTile /></Suspense>
       </div>
+      <Suspense><BuyerMatches /></Suspense>
+      {fresh.length ? (
+        <section className="mb-8"><SectionTitle title="Latest listings" href="/master?view=cards" />
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} /></li>)}</ul></section>
+      ) : (
+        <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a file, paste a copied message, or look around with fictional examples first.">
+          <Button asChild><Link href="/master/import"><Upload />Import listings</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
+        </EmptyState></div>
+      )}
+      {drops.length > 0 && (
+        <section className="mb-8"><SectionTitle title="Recently reduced prices" href="/master?tab=drops" />
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{drops.map((x) => <li key={x.id}><ListingCard r={x} /></li>)}</ul></section>
+      )}
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold tracking-tight">My work</h2><div className="flex flex-wrap gap-2">
+        <Button size="sm" variant="outline" className="bg-card" asChild><Link href="/properties/new"><Plus />Add property</Link></Button>
+        <Button size="sm" variant="outline" className="bg-card" asChild><Link href="/leads/new"><UserPlus />Add lead</Link></Button>
+        <TaskDialog trigger={<Button size="sm" variant="outline" className="bg-card"><CheckSquare />Add follow-up</Button>} />
+        <Button size="sm" variant="outline" className="bg-card" asChild><Link href="/properties"><List />View all listings</Link></Button>
+      </div></div>
       <div className="grid gap-5 xl:grid-cols-2">
         <StatGroup title="My listings" href="/properties" items={[
           { label: "Active listings", value: p.active, href: "/properties?listing=Active" },

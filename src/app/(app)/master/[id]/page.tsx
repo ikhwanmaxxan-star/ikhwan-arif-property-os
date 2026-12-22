@@ -63,7 +63,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <DeleteListing id={l.id} code={l.code} />
       </PageHeader>
       {l.review_note && (
-        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">
           <div className="min-w-0"><p className="font-medium">Please check</p><p className="break-words whitespace-pre-line">{l.review_note}</p></div>
           <MarkChecked id={l.id} />
         </div>

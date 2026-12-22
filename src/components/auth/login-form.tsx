@@ -29,7 +29,7 @@ export function LoginForm({ firstRun, next, notice }: { firstRun: boolean; next:
       <p className="mt-1 mb-6 text-sm text-muted-foreground">
         {firstRun ? "This can only be done once. Registration closes as soon as your account exists." : "Welcome back."}
       </p>
-      {notice && <p role="alert" className="mb-4 rounded-md border border-destructive/20 bg-[#fdecea] px-3 py-2 text-sm text-[#9f1f15]">{notice}</p>}
+      {notice && <p role="alert" className="mb-4 rounded-md border border-destructive/20 bg-bad-soft px-3 py-2 text-sm text-bad">{notice}</p>}
       <FormErrors errors={errors}>
         <div className="space-y-4">
           {firstRun && <TextField name="full_name" label="Full name" autoComplete="name" autoFocus />}

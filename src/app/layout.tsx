@@ -1,20 +1,22 @@
 import type { Metadata, Viewport } from "next";
+import { cookies } from "next/headers";
 import { GeistMono } from "geist/font/mono";
-import { GeistSans } from "geist/font/sans";
 import { Toaster } from "sonner";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Ikhwan Arif Property OS", template: "%s · Property OS" },
-  description: "Manage Smarter. Close Better. Grow Faster.",
-  icons: { icon: "/icon.svg" },
+  title: { default: "HartaOS", template: "%s · HartaOS" },
+  description: "Your property database and buyer matching assistant.",
+  icons: { icon: "/icon.svg", apple: "/icon-192.png" },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#0c1729" };
+export const viewport: Viewport = { themeColor: "#0f2f27" };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  const jar = await cookies();
+  const dark = jar.get("theme")?.value === "dark";
   return (
-    <html lang="en" className={`${GeistSans.variable} ${GeistMono.variable}`}>
+    <html lang="en" className={`${GeistMono.variable} ${dark ? "dark" : ""}`} data-nav={jar.get("nav")?.value === "mini" ? "mini" : undefined} suppressHydrationWarning>
       <body>
         {children}
         <Toaster position="top-center" richColors closeButton />

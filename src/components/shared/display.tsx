@@ -44,12 +44,12 @@ export function EmptyState({ icon: Icon, title, description, children, compact }
 
 // Colour is reserved for state that needs a decision; everything else stays neutral.
 const TONES = {
-  green: "bg-[#e8f5ee] text-[#17633b]",
-  amber: "bg-[#fdf3e0] text-[#855000]",
-  red: "bg-[#fdecea] text-[#9f1f15]",
-  blue: "bg-[#e9f0fc] text-[#1f4fa8]",
+  green: "bg-ok-soft text-ok",
+  amber: "bg-warn-soft text-warn",
+  red: "bg-bad-soft text-bad",
+  blue: "bg-info-soft text-info",
   navy: "bg-primary text-primary-foreground",
-  grey: "bg-secondary text-[#4a5668]",
+  grey: "bg-secondary text-muted-foreground",
 };
 const TONE_OF: Record<string, keyof typeof TONES> = {
   Available: "green", Active: "green", Verified: "green", Converted: "green", Completed: "green",

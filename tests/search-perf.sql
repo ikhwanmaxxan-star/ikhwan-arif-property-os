@@ -68,6 +68,20 @@ select pg_temp.time_search('no such place', '{"terms":[["zzyzx"]]}');
 select pg_temp.time_search('ready to advertise', '{"ready":true}');
 select pg_temp.time_search('advertised', '{"advertised":true}');
 select pg_temp.time_search('last page', '{"offset":79000}');
+do $$
+declare t timestamptz; ms numeric; r jsonb; want jsonb := '{"txn":"For Sale","flex":0,"states":["Selangor"],"reqs":[{"key":"location","level":"must","value":[["shah alam"],["klang"]]},{"key":"price_max","level":"must","value":650000},{"key":"category","level":"must","value":["Double Storey Terrace"]},{"key":"tenure","level":"must","value":["Freehold"]},{"key":"bedrooms","level":"must","value":4},{"key":"lrt","level":"prefer","value":["lrt"]}]}';
+begin
+  t := clock_timestamp(); r := match_buyer(want); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'buyer matching: % ms, %', round(ms), r -> 'totals';
+  if ms > 3000 then raise exception 'FAILED: buyer matching'; end if;
+  for n in 1..20 loop
+    insert into leads (id, full_name, phone, category) values (('60000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'Buyer ' || n, '012-70000' || lpad(n::text, 2, '0'), 'Buyer');
+    insert into buyer_searches (lead_id, criteria, seen_at) values (('60000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, want, now() + interval '1 minute');
+  end loop;
+  t := clock_timestamp(); perform buyer_alerts(); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'alerts for 20 buyers: % ms', round(ms);
+  if ms > 1000 then raise exception 'FAILED: buyer alerts'; end if;
+end $$;
 \timing on
 select master_stats();
 select length(duplicate_queue(20, 0)::text);

@@ -6,8 +6,8 @@ export default function AuthLayout({ children }: { children: React.ReactNode }) 
       <div className="flex flex-col justify-between bg-sidebar p-6 text-white lg:p-12">
         <Logo />
         <div className="hidden lg:block">
-          <p className="text-3xl leading-snug font-semibold tracking-tight">Manage Smarter.<br />Close Better.<br />Grow Faster.</p>
-          <p className="mt-4 max-w-sm text-sm text-sidebar-foreground">Your listings, leads and follow-ups in one private workspace.</p>
+          <p className="text-3xl leading-snug font-semibold tracking-tight">Find the right home<br />for every buyer, fast.</p>
+          <p className="mt-4 max-w-sm text-sm text-sidebar-foreground">Your listings, buyers and follow-ups in one private workspace.</p>
         </div>
         <span className="hidden lg:block" />
       </div>

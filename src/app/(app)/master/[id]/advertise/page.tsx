@@ -54,7 +54,7 @@ export default async function AdvertisePage({ params }: { params: Promise<{ id: 
         <div className="min-w-0 space-y-5 lg:col-span-2">
           {ready ? (
             <>
-              {!me.phone && <p className="rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">Your phone number is not in the ad yet. <Link href="/settings" className="font-medium underline">Add it in Settings</Link>.</p>}
+              {!me.phone && <p className="rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">Your phone number is not in the ad yet. <Link href="/settings" className="font-medium underline">Add it in Settings</Link>.</p>}
               <Panel title="Ad text"><CaptionEditor captions={captions} me={me} secrets={secrets} /></Panel>
               <Panel title="Photos">
                 {photos.length ? (

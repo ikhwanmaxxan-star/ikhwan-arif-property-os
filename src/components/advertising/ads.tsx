@@ -34,8 +34,8 @@ export function CaptionEditor({ captions, me, secrets }: { captions: Record<AdPl
     <div>
       <PlatformTabs value={platform} onChange={setPlatform} />
       <Textarea aria-label={`${platform} text`} rows={18} value={text} onChange={(e) => setEdited({ ...edited, [platform]: e.target.value })} className="bg-card" />
-      {block.length > 0 && <div role="alert" className="mt-3 rounded-lg bg-[#fdecea] px-4 py-3 text-sm text-[#9f1f15]"><p className="font-medium">Remove this before copying</p><ul>{block.map((b) => <li key={b}>{b}</li>)}</ul></div>}
-      {warn.length > 0 && <ul className="mt-3 rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">{warn.map((w) => <li key={w}>{w}</li>)}</ul>}
+      {block.length > 0 && <div role="alert" className="mt-3 rounded-lg bg-bad-soft px-4 py-3 text-sm text-bad"><p className="font-medium">Remove this before copying</p><ul>{block.map((b) => <li key={b}>{b}</li>)}</ul></div>}
+      {warn.length > 0 && <ul className="mt-3 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">{warn.map((w) => <li key={w}>{w}</li>)}</ul>}
       <div className="mt-4 flex flex-wrap gap-2">
         <Button disabled={block.length > 0 || !text.trim()} onClick={() => copyText(text, `${platform} text copied`)}><Copy />Copy text</Button>
         {platform === "WhatsApp" && !block.length && <Button asChild variant="outline" className="bg-card"><a href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noopener noreferrer"><MessageCircle />Open WhatsApp</a></Button>}
@@ -90,7 +90,7 @@ export function AdNote({ record }: { record: AdRecord }) {
       </p>
       {record.attention.length > 0 && (
         <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
-          {record.attention.map((a) => <StatusBadge key={a} value={a} className="bg-[#fdf3e0] text-[#855000]" />)}
+          {record.attention.map((a) => <StatusBadge key={a} value={a} className="bg-warn-soft text-warn" />)}
           {record.attention.includes("Price changed") && <Button size="sm" variant="ghost" disabled={pending} onClick={() => run(() => adPriceUpdated(record.id), () => { toast.success("Price in the ad is up to date"); })}>I updated the ad</Button>}
         </div>
       )}

@@ -125,7 +125,7 @@ export function ImportWizard({ sources }: { sources: string[] }) {
         <Panel>
           <p role="status" className="flex items-center gap-2 font-semibold"><CheckCircle2 className="size-5 text-brand" />{done.added.toLocaleString()} added, {done.updated.toLocaleString()} prices updated, {done.repeated.toLocaleString()} already in your list</p>
           {done.skipped.length > 0 && (
-            <details className="mt-3 text-sm"><summary className="cursor-pointer text-[#855000]">{done.skipped.length.toLocaleString()} rows were not imported</summary>
+            <details className="mt-3 text-sm"><summary className="cursor-pointer text-warn">{done.skipped.length.toLocaleString()} rows were not imported</summary>
               <ul className="mt-2 max-h-48 space-y-1 overflow-y-auto text-muted-foreground">{done.skipped.slice(0, 500).map((s) => <li key={s.row}>Row {s.row}: {s.reason}</li>)}</ul></details>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
@@ -164,7 +164,7 @@ export function ImportWizard({ sources }: { sources: string[] }) {
         </div>
       </Panel>
 
-      {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-[#fdecec] px-4 py-3 text-sm text-[#9b1c1c]"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{error}</p>}
+      {error && <p role="alert" className="flex items-start gap-2 rounded-lg bg-bad-soft px-4 py-3 text-sm text-bad"><TriangleAlert className="mt-0.5 size-4 shrink-0" />{error}</p>}
 
       {tab === "file" && current && (
         <Panel title="2. Match the columns">
@@ -188,20 +188,20 @@ export function ImportWizard({ sources }: { sources: string[] }) {
               );
             })}
           </ul>
-          {current.rows.length > MAX_ROWS && <p className="mt-4 text-sm text-[#855000]">Only the first {MAX_ROWS.toLocaleString()} rows are read. Split the file to import the rest.</p>}
+          {current.rows.length > MAX_ROWS && <p className="mt-4 text-sm text-warn">Only the first {MAX_ROWS.toLocaleString()} rows are read. Split the file to import the rest.</p>}
         </Panel>
       )}
 
       {drafts.length > 0 && (
         <Panel title={tab === "file" ? "3. Check and import" : "2. Check and import"}>
-          <p className="text-sm" data-testid="import-summary"><b>{ready.length.toLocaleString()}</b> ready to import{unsure > 0 && <>, <b>{unsure.toLocaleString()}</b> of them with something to check later</>}{bad.length > 0 && <span className="text-[#855000]">. <b>{bad.length.toLocaleString()}</b> will be left out</span>}</p>
+          <p className="text-sm" data-testid="import-summary"><b>{ready.length.toLocaleString()}</b> ready to import{unsure > 0 && <>, <b>{unsure.toLocaleString()}</b> of them with something to check later</>}{bad.length > 0 && <span className="text-warn">. <b>{bad.length.toLocaleString()}</b> will be left out</span>}</p>
           <ul className="mt-4 max-h-[28rem] divide-y overflow-y-auto rounded-lg border">
             {[...bad.slice(0, 50), ...ready.slice(0, 50)].map((d) => (
               <li key={d.row} className="flex items-start justify-between gap-3 px-3 py-2.5 text-sm">
                 <div className="min-w-0">
                   <p className="truncate font-medium">{d.fields.title ?? "No name"}</p>
                   <p className="text-[13px] text-muted-foreground">{[d.fields.category, d.fields.area ?? d.fields.city, d.fields.state, d.fields.bedrooms && `${d.fields.bedrooms} bed`, d.fields.built_up_sqft && `${Number(d.fields.built_up_sqft).toLocaleString()} sqft`].filter(Boolean).join(" · ")}</p>
-                  {d.error ? <p className="text-[13px] text-destructive">Row {d.row} left out: {d.error}</p> : d.review.length > 0 && <p className="text-[13px] break-words text-[#855000]">{d.review.join(" ")}</p>}
+                  {d.error ? <p className="text-[13px] text-destructive">Row {d.row} left out: {d.error}</p> : d.review.length > 0 && <p className="text-[13px] break-words text-warn">{d.review.join(" ")}</p>}
                 </div>
                 <p className="shrink-0 text-right font-semibold tabular-nums">{d.fields.asking_price && formatRM(Number(d.fields.asking_price))}{d.fields.rental_price && <span className="block">{formatRM(Number(d.fields.rental_price))}/month</span>}</p>
               </li>

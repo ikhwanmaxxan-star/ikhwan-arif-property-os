@@ -93,7 +93,7 @@ export async function listProperties(p: Params) {
   return { rows: await signThumbs((data ?? []) as unknown as Property[]), count: count ?? 0, page };
 }
 
-export async function listLeads(p: Params) {
+export async function listLeads(p: Params, size = PAGE_SIZE) {
   const { supabase } = await requireUser();
   const page = pageOf(p);
   let q = supabase.from("leads_view").select("*", { count: "exact" });
@@ -110,7 +110,7 @@ export async function listLeads(p: Params) {
   else if (sort === "name") q = q.order("full_name");
   else if (sort === "follow-up") q = q.order("next_follow_up_at", { nullsFirst: false });
   else q = q.order("created_at", { ascending: false });
-  const { data, count, error } = await q.order("id").range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
+  const { data, count, error } = await q.order("id").range((page - 1) * size, page * size - 1);
   if (error && error.code !== "PGRST103") throw new Error(`Could not load leads: ${error.message}`);
   return { rows: (data ?? []) as unknown as Lead[], count: count ?? 0, page };
 }

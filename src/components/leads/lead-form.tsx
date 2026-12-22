@@ -93,7 +93,7 @@ export function LeadForm({ lead: l, category: initial }: { lead?: LeadRow; categ
         )}
         <Panel title="Remarks"><AreaField name="remarks" label="Remarks" defaultValue={d(l?.remarks)} /></Panel>
       </FormErrors>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-60">
+      <div className="fixed inset-x-0 bottom-14 z-20 border-t bg-card/95 backdrop-blur lg:bottom-0 lg:left-(--nav)">
         <div className="mx-auto flex max-w-7xl justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
           <Button type="button" variant="outline" asChild><Link href={l ? `/leads/${l.id}` : "/leads"}>Cancel</Link></Button>
           <SubmitButton pending={pending}>{l ? "Save changes" : "Save lead"}</SubmitButton>

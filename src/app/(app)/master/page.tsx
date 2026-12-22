@@ -12,7 +12,7 @@ import { PAGE_SIZE, param, type Params } from "@/lib/queries";
 import { requireUser } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
-export const metadata: Metadata = { title: "Master List" };
+export const metadata: Metadata = { title: "Smart Search" };
 
 export default async function MasterPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
@@ -40,7 +40,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
   ] as const;
   return (
     <FilterProvider>
-      <PageHeader title="Property Master List">{add}</PageHeader>
+      <PageHeader title="Smart Search" description="Every listing you have saved, in one place.">{add}</PageHeader>
       <MasterSearchBar q={q} />
       {used.length === 0 && (
         <>
@@ -67,7 +67,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
             <div className="min-w-0">
               <p className="text-sm font-semibold" role="status">{count.toLocaleString()} {count === 1 ? "listing" : "listings"} found</p>
               {understood.length > 0 && <p className="mt-0.5 text-[13px] break-words text-muted-foreground">Searched for: {understood.join(" · ")}</p>}
-              {fuzzy && count > 0 && <p className="mt-0.5 text-[13px] text-[#855000]">No exact match, so these are close spellings.</p>}
+              {fuzzy && count > 0 && <p className="mt-0.5 text-[13px] text-warn">No exact match, so these are close spellings.</p>}
             </div>
             <SaveSearchButton query={query} suggested={q.slice(0, 80)} />
           </div>

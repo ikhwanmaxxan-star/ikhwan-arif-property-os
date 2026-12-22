@@ -43,7 +43,7 @@ export default async function AgentsPage({ searchParams }: { searchParams: Promi
               <div className="flex flex-wrap items-center gap-2 text-[13px] text-muted-foreground">
                 <span>{a.listings.toLocaleString()} {a.listings === 1 ? "listing" : "listings"}{a.asked_at && `, asked ${relativeDay(a.asked_at).toLowerCase()}`}</span>
                 {a.waiting > 0 && <StatusBadge value={`${a.waiting} waiting`} />}
-                {a.due > 0 && <StatusBadge value={`${a.due} to verify`} className="bg-[#fdf3e0] text-[#855000]" />}
+                {a.due > 0 && <StatusBadge value={`${a.due} to verify`} className="bg-warn-soft text-warn" />}
               </div>
             </li>
           ))}

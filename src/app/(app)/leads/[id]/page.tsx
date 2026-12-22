@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckSquare, MessageCircle, Pencil, Plus, StickyNote } from "lucide-react";
+import { CalendarDays, CheckSquare, MessageCircle, Pencil, Plus, Sparkles, StickyNote } from "lucide-react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { ContactDialog, DeleteEntry, DeleteLead, LeadSelect, NoteForm } from "@/components/leads/controls";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
 import { DetailList, EmptyState, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
+import { MatchPanel } from "@/components/matching/match-panel";
 import { LinkPanel } from "@/components/shared/link-panel";
 import { TaskDialog } from "@/components/tasks/task-dialog";
 import { TaskItem } from "@/components/tasks/task-item";
@@ -61,6 +62,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   return (
     <>
       <PageHeader title={l.full_name} description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs">{l.code}</span><span>{l.category}</span><StatusBadge value={l.classification} /><StatusBadge value={l.status} /></span>}>
+        {l.category !== "Owner" && <Button className="bg-brand hover:bg-brand/90" asChild><Link href={`/matching?lead=${l.id}`}><Sparkles />Find matches</Link></Button>}
         <ContactDialog lead={l} mode="whatsapp" agent={agent} />
         <ContactDialog lead={l} mode="log" />
         <Button variant="outline" asChild><Link href={`/leads/${l.id}/edit`}><Pencil />Edit</Link></Button>
@@ -94,6 +96,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
             <DetailList className="sm:grid-cols-3" items={requirements(l)} />
             {l.remarks && <div className="mt-4 border-t pt-4"><p className="text-xs text-muted-foreground">Remarks</p><p className="mt-1 text-sm break-words whitespace-pre-line">{l.remarks}</p></div>}
           </Panel>
+          {l.category !== "Owner" && <MatchPanel leadId={l.id} />}
           <LinkPanel find="property" ownerId={l.id} defaultType={l.category === "Owner" ? "Owner" : "Interested"} items={(links.data ?? []).flatMap((r) => r.properties ? [{ linkId: r.id, relationship: r.relationship_type, id: r.properties.id, title: r.properties.title, hint: `${r.properties.code} · ${r.properties.area}`, status: ["Available", "Pending"].includes(r.properties.property_status) && r.properties.expiry_date && r.properties.expiry_date < isoDay() ? "Expired" : r.properties.property_status }] : [])} />
           <Tabs defaultValue="timeline" className="rounded-xl border bg-card p-5">
             <TabsList className="mb-3 h-auto max-w-full justify-start overflow-x-auto">

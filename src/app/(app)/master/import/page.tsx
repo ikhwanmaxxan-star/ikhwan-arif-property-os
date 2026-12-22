@@ -1,15 +1,20 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FlaskConical } from "lucide-react";
 import { ImportWizard, UndoImport } from "@/components/master/import-wizard";
 import type { MasterOptions } from "@/components/master/master-filters";
-import { PageHeader, Panel } from "@/components/shared/display";
+import { DemoButton } from "@/components/layout/top-bar";
+import { EmptyState, PageHeader, Panel } from "@/components/shared/display";
 import { formatDateTime } from "@/lib/format";
-import { requireUser } from "@/lib/supabase/server";
+import { getProfile, requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Import listings" };
 
 export default async function ImportPage() {
   const { supabase } = await requireUser();
+  if ((await getProfile()).demo_mode) return (
+    <><PageHeader title="Import listings" /><EmptyState icon={FlaskConical} title="Import works in Live Mode" description="Your real listings are kept apart from the fictional ones."><DemoButton on={false} label="Switch to Live Mode" /></EmptyState></>
+  );
   const [options, jobs] = await Promise.all([
     supabase.rpc("master_filter_options"),
     supabase.from("import_jobs").select("*").neq("kind", "Telegram").order("created_at", { ascending: false }).limit(30),

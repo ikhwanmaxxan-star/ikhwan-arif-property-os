@@ -137,7 +137,7 @@ export function PropertyForm({ property: p, images = [], areas, loan }: { proper
           </div>
         </Panel>
       </FormErrors>
-      <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-60">
+      <div className="fixed inset-x-0 bottom-14 z-20 border-t bg-card/95 backdrop-blur lg:bottom-0 lg:left-(--nav)">
         <div className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
           {progress && <span role="status" className="mr-auto text-sm text-muted-foreground">{progress}</span>}
           <Button type="button" variant="outline" asChild><Link href={p ? `/properties/${p.id}` : "/properties"}>Cancel</Link></Button>

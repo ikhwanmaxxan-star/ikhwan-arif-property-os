@@ -172,6 +172,46 @@ select pg_temp.must_fail('B links A''s property', $$insert into follow_up_tasks 
 select pg_temp.must_fail('B uploads into A''s folder', $$insert into storage.objects (bucket_id, name) values ('property-images', '00000000-0000-4000-8000-00000000000a/p/x.jpg')$$);
 select pg_temp.must_fail('B edits profile id', $$update users set id = gen_random_uuid()$$);
 
+-- Demo mode keeps fictional and real records apart, and matching never breaks a mandatory requirement
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
+create function pg_temp.want(extra text) returns jsonb language sql as $$ select ('{"txn":"For Sale","flex":0,"states":["Selangor"],"reqs":[{"key":"location","level":"must","value":[["setia alam"]]},{"key":"price_max","level":"must","value":650000},{"key":"tenure","level":"must","value":["Freehold"]},{"key":"bedrooms","level":"must","value":4}' || extra || ']}')::jsonb $$;
+create function pg_temp.groups(p jsonb) returns text language sql as $$ select coalesce(string_agg((x ->> 'title') || '=' || (x ->> 'group'), ',' order by x ->> 'title'), '') from jsonb_array_elements(match_buyer(p) -> 'rows') x $$;
+create temp table real_count as select (select count(*) from master_listings) l, (select count(*) from leads) b, (select count(*) from lead_activities) a;
+update users set demo_mode = true where id = auth.uid();
+select pg_temp.must_be('demo mode hides real records', 'select (select count(*) from master_listings) + (select count(*) from leads) + (select count(*) from properties) + (select count(*) from lead_activities) + (select count(*) from lead_notes) + (select count(*) from follow_up_tasks)', '0');
+select pg_temp.must_be('demo mode search hides real records', $$select search_master('{}') ->> 'total'$$, '0');
+select pg_temp.must_fail('a real record cannot be added in demo mode', $$insert into master_listings (title, transaction_type, demo) values ('x', 'For Sale', false)$$);
+insert into master_listings (title, transaction_type, area, state, category, tenure, bedrooms, asking_price, availability) values
+  ('fits', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Freehold', 4, 650000, 'Available'), ('over', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Freehold', 4, 670000, 'Available'),
+  ('lease', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Leasehold', 4, 600000, 'Available'), ('silent', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', null, 4, 600000, 'Available'),
+  ('two wrong', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Leasehold', 3, 600000, 'Available'), ('sold', 'For Sale', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Freehold', 4, 600000, 'Sold'),
+  ('rental', 'For Rent', 'Setia Alam', 'Selangor', 'Double Storey Terrace', 'Freehold', 4, null, 'Available'), ('elsewhere', 'For Sale', 'Puchong', 'Selangor', 'Double Storey Terrace', 'Freehold', 4, 600000, 'Available'), ('far', 'For Sale', 'Seremban', 'Negeri Sembilan', 'Double Storey Terrace', 'Freehold', 4, 600000, 'Available');
+select pg_temp.must_be('matching is strict and says what it relaxed', $$select pg_temp.groups(pg_temp.want(''))$$, 'elsewhere=near,fits=pass,lease=near,over=near,silent=check');
+select pg_temp.must_be('budget flexibility', $$select pg_temp.groups(jsonb_set(pg_temp.want(''), '{flex}', '5'))$$, 'elsewhere=near,fits=pass,lease=near,over=pass,silent=check');
+select pg_temp.must_be('a preference removes nothing', $$select pg_temp.groups(pg_temp.want(',{"key":"renovation","level":"prefer","value":["Renovated"]}'))$$, 'elsewhere=near,fits=pass,lease=near,over=near,silent=check');
+select pg_temp.must_be('an ignored requirement counts for nothing', $$select pg_temp.groups(pg_temp.want(',{"key":"storeys","level":"ignore","value":9}'))$$, 'elsewhere=near,fits=pass,lease=near,over=near,silent=check');
+select pg_temp.must_fail('unknown requirement', $$select match_buyer(pg_temp.want(',{"key":"user_id","level":"must","value":1}'))$$);
+select pg_temp.must_be('requirement text is only text', $$select pg_temp.groups(pg_temp.want(',{"key":"tenure","level":"must","value":["x'') or true or ('''']"]}')) $$, 'fits=near,silent=check');
+insert into leads (id, full_name, phone, category) values ('20000000-0000-4000-8000-000000000009', 'Demo buyer', '010-000 0009', 'Buyer');
+insert into buyer_searches (lead_id, criteria, seen_at) values ('20000000-0000-4000-8000-000000000009', pg_temp.want(''), now() - interval '1 day');
+insert into buyer_shortlist (lead_id, listing_id) select '20000000-0000-4000-8000-000000000009', id from master_listings where title = 'fits';
+select pg_temp.must_be('buyer alert', $$select (buyer_alerts() -> 0 ->> 'name') || (buyer_alerts() -> 0 ->> 'count')$$, 'Demo buyer1');
+update users set demo_mode = false where id = auth.uid();
+select pg_temp.must_be('live mode is exactly as it was', 'select ((select count(*) from master_listings) = l and (select count(*) from leads) = b and (select count(*) from lead_activities) = a)::text from real_count', 'true');
+select pg_temp.must_be('no alert from a demo buyer in live mode', $$select jsonb_array_length(buyer_alerts())$$, '0');
+select pg_temp.must_fail('clearing demo records needs demo mode', 'select clear_demo()');
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
+select pg_temp.must_be('B sees no buyer search or shortlist', 'select (select count(*) from buyer_searches) + (select count(*) from buyer_shortlist)', '0');
+select pg_temp.must_fail('B shortlists for A''s buyer', $$insert into buyer_shortlist (lead_id, listing_id) values ('20000000-0000-4000-8000-000000000009', gen_random_uuid())$$);
+update users set demo_mode = true where id = '00000000-0000-4000-8000-00000000000a';
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
+select pg_temp.must_be('B cannot switch A''s mode', 'select demo_on()::text', 'false');
+update users set demo_mode = true where id = auth.uid();
+select clear_demo();
+select pg_temp.must_be('demo records cleared', 'select (select count(*) from master_listings) + (select count(*) from leads) + (select count(*) from buyer_searches) + (select count(*) from buyer_shortlist)', '0');
+update users set demo_mode = false where id = auth.uid();
+select pg_temp.must_be('real records survive clearing', 'select ((select count(*) from master_listings) = l and (select count(*) from leads) = b)::text from real_count', 'true');
+
 -- Signed-out visitors
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -180,6 +220,8 @@ select pg_temp.must_fail('anon reads leads', 'select * from leads');
 select pg_temp.must_fail('anon reads properties_view', 'select * from properties_view');
 select pg_temp.must_fail('anon searches', $$select search_master('{}')$$);
 select pg_temp.must_fail('anon imports', $$select import_master('40000000-0000-4000-8000-000000000001', '[]', 0)$$);
+select pg_temp.must_fail('anon matches buyers', $$select match_buyer('{"reqs":[]}')$$);
+select pg_temp.must_fail('anon reads buyer searches', 'select * from buyer_searches');
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
 select pg_temp.must_fail('anon reads ads', 'select 1 from advertising_view');
 select pg_temp.must_fail('anon reads the agent list', $$select agent_list('', false, 50, 0)$$);

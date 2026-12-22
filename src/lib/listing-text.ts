@@ -376,3 +376,6 @@ export function parseListing(raw: string): ListingDraft {
   if ((plain.match(/(?:^|\n)\s*(?:\d{1,2}[.)]|unit \d)\s+\S.*(?:rm|\dk\b)/gi) ?? []).length > 1) review.unshift("This message seems to list several properties. Paste one property at a time.");
   return { fields, review };
 }
+
+/** Every known place with its spellings; the full name comes first. */
+export const PLACE_NAMES: string[][] = Object.keys(AREAS).map((n) => { const low = n.toLowerCase(); return SAME.find((g) => g[0] === low) ?? [low]; });

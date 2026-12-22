@@ -26,7 +26,7 @@ export default async function DuplicatesPage({ searchParams }: { searchParams: P
       <PageHeader title="Possible duplicates" description="Nothing is merged or deleted. Every agent and original message is kept." />
       {!q.groups.length ? <EmptyState icon={CopyCheck} title={page > 1 ? "Nothing more to check" : "No duplicates to check"} description="When two agents list what looks like the same property, both appear here." /> : (
         <>
-          <p className="mb-4 rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">Two units in one condominium can have the same size and price. Compare the floor, unit number or photos before choosing.</p>
+          <p className="mb-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">Two units in one condominium can have the same size and price. Compare the floor, unit number or photos before choosing.</p>
           <ul className="space-y-4">
             {q.groups.map((g) => {
               const main = rows.get(g.id), matches = g.matches.filter((m) => rows.has(m.id));

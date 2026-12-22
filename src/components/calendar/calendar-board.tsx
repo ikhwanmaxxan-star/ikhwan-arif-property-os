@@ -48,7 +48,7 @@ export function CalendarBoard({ view, date, today, days, items }: { view: Calend
 }
 
 // Appointments are filled; follow-ups are outlined, so the two never rely on colour alone.
-const style = (it: CalendarItem) => cn("text-left text-xs", it.event || it.label === "Owner Appointment" ? "border-l-2 border-l-brand bg-brand-soft text-[#173c80]" : "border bg-card text-foreground", it.done && "text-muted-foreground line-through");
+const style = (it: CalendarItem) => cn("text-left text-xs", it.event || it.label === "Owner Appointment" ? "border-l-2 border-l-brand bg-brand-soft text-foreground" : "border bg-card text-foreground", it.done && "text-muted-foreground line-through");
 
 function Month({ days, date, today, items, onOpen, onCreate }: { days: string[]; date: string; today: string; items: CalendarItem[]; onOpen: (i: CalendarItem) => void; onCreate: (s: string) => void }) {
   return (

@@ -53,7 +53,7 @@ export function MasterForm({ listing: p, areas, sources }: { listing?: MasterRow
             <p className="text-[13px] text-muted-foreground">Reads English, Malay and agent shorthand. Whatever the text does not say stays blank.</p>
           </div>
           {review && review.length > 0 && (
-            <div role="status" className="mt-4 rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">
+            <div role="status" className="mt-4 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">
               <p className="flex items-center gap-2 font-medium"><TriangleAlert className="size-4" />Please check</p>
               <ul className="mt-1 list-disc space-y-0.5 pl-6">{review.map((x) => <li key={x}>{x}</li>)}</ul>
             </div>
@@ -119,7 +119,7 @@ export function MasterForm({ listing: p, areas, sources }: { listing?: MasterRow
             </div>
           </Panel>
         </FormErrors>
-        <div className="fixed inset-x-0 bottom-0 z-20 border-t bg-card/95 backdrop-blur lg:left-60">
+        <div className="fixed inset-x-0 bottom-14 z-20 border-t bg-card/95 backdrop-blur lg:bottom-0 lg:left-(--nav)">
           <div className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 py-3 sm:px-6 lg:px-8">
             <Button type="button" variant="outline" asChild><Link href={p ? `/master/${p.id}` : "/master"}>Cancel</Link></Button>
             {!p && <SubmitButton pending={pending} variant="outline" onClick={() => { again.current = true; }}>Save and add next</SubmitButton>}
