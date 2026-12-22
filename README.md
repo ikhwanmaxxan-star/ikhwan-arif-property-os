@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the eight files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`).
+2. Open **SQL Editor** and run the ten files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -104,11 +104,23 @@ Behaviour worth knowing
 Settings > Demo Mode fills the account with fictional listings and buyers (`src/lib/demo.ts`). Each row has a `demo` flag and row level security shows only
 demo rows while the mode is on and only real rows while it is off, so the two are never mixed. File import works in Live Mode only.
 
+## Deal Matcher
+
+`wanted_posts` holds WTB posts by other agents, apart from the owner's own `leads`. `deal_queue()` hands out requirements that have not seen the newest
+listings, `src/lib/actions/deals.ts` scores them with the same rules as Buyer Matching, and `save_deals()` stores them. It runs after an import and when
+the dashboard or Deal Matcher opens. Co-agency is always shown as something to confirm.
+
 ## Telegram
 
-Reading channels through a personal account (Telethon or another MTProto client) is deliberately not built: Telegram's terms do not allow collecting channel content that way.
+**Export files.** Telegram Sources reads the JSON that Telegram Desktop exports (`src/lib/telegram-export.ts`), in the browser. Personal chats, bots and
+saved messages are never listed, forwarded posts are left out unless ticked, and the owner confirms that the channels' admins agreed. `src/lib/classify.ts`
+sorts messages with fixed rules. The same advertisement in several channels is one listing with several `listing_sources`.
 
-Master List > Telegram connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin
+**Personal account (assessed, not built).** An MTProto client would need a server that is always on (Vercel functions stop after each request), an API ID from
+my.telegram.org and a stored login session that opens the whole account. The reason it is not built is permission, not hosting:
+Telegram's terms do not allow collecting channel content that way.
+
+**Bot.** Telegram Sources also connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin
 added the bot and whose permission was recorded. The app never signs in to a Telegram account, reads channel history, or saves
 protected or re-shared posts, and message text is read by fixed rules only. Telegram's terms (content licensing, API and bot
 developer terms, read December 2026) forbid scraping channels and any AI use of the data without each user's consent; keep it out

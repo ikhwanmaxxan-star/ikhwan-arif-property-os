@@ -212,6 +212,44 @@ select pg_temp.must_be('demo records cleared', 'select (select count(*) from mas
 update users set demo_mode = false where id = auth.uid();
 select pg_temp.must_be('real records survive clearing', 'select ((select count(*) from master_listings) = l and (select count(*) from leads) = b)::text from real_count', 'true');
 
+-- Telegram export: reposts become sources of one listing, WTB posts stay apart from leads, deals are kept in step
+insert into import_jobs (id, file_name, kind, source_channel) values ('40000000-0000-4000-8000-000000000011', 'Ch A', 'Telegram Export', 'Ch A'), ('40000000-0000-4000-8000-000000000012', 'Ch B', 'Telegram Export', 'Ch B');
+create function pg_temp.ad(key text, price int, day text, ch text) returns jsonb language sql as $$ select jsonb_build_array(jsonb_build_object('source_key', key, 'title', 'Export terrace', 'transaction_type', 'For Sale', 'category', 'Double Storey Terrace',
+  'area', 'Glenmarie', 'state', 'Selangor', 'tenure', 'Freehold', 'bedrooms', 4, 'asking_price', price, 'agent_phone', '019-1112222', 'posted_on', day, 'source_channel', ch, 'source_url', 'https://t.me/c/1/' || right(key, 1), 'offer', 'Auction',
+  'description', 'Export terrace Glenmarie freehold four rooms, price RM' || price)) $$;
+create function pg_temp.wtb(key text, phone text) returns jsonb language sql as $$ select jsonb_build_array(jsonb_build_object('source_key', key, 'message', 'WTB terrace Glenmarie budget 650k freehold please, cash buyer', 'agent_phone', phone, 'source_channel', 'Ch A',
+  'posted_on', '2026-12-01', 'criteria', '{"txn":"For Sale","flex":0,"states":["Selangor"],"reqs":[{"key":"location","level":"must","value":[["glenmarie"]]},{"key":"price_max","level":"must","value":650000},{"key":"tenure","level":"must","value":["Freehold"]}]}'::jsonb)) $$;
+create function pg_temp.sums(j jsonb) returns text language sql as $$ select concat_ws('/', j ->> 'added', j ->> 'updated', j ->> 'repeated', j ->> 'wanted') $$;
+select pg_temp.must_be('export import adds a listing and a WTB post', $$select pg_temp.sums(import_telegram('40000000-0000-4000-8000-000000000011', pg_temp.ad('x1', 600000, '2026-12-01', 'Ch A'), pg_temp.wtb('w1', '018-3334444'), 0))$$, '1/0/0/1');
+select pg_temp.must_be('the same file adds nothing', $$select pg_temp.sums(import_telegram('40000000-0000-4000-8000-000000000011', pg_temp.ad('x1', 600000, '2026-12-01', 'Ch A'), pg_temp.wtb('w1', '018-3334444'), 0))$$, '0/0/2/0');
+select pg_temp.must_be('a repost elsewhere adds only a source', $$select pg_temp.sums(import_telegram('40000000-0000-4000-8000-000000000012', pg_temp.ad('x2', 600000, '2026-12-05', 'Ch B'), pg_temp.wtb('w2', '018-3334444'), 0))$$, '0/0/2/0');
+select pg_temp.must_be('one listing, both sources, latest day', $$select count(*) || '/' || max(m.posted_on) || '/' || max(m.offer) || '/' || (select string_agg(source_channel, ',') from listing_sources) from master_listings m where title = 'Export terrace'$$, '1/2026-12-05/Auction/Ch B');
+select pg_temp.must_be('one WTB post, and no lead made from it', $$select (select count(*) from wanted_posts) || '/' || (select count(*) from leads where phone like '%3334444')$$, '1/0');
+select pg_temp.must_be('the queue offers the pair', $$select jsonb_path_query_first(deal_queue(), '$.items[*] ? (@.kind == "wanted").rows[*].title') #>> '{}'$$, 'Export terrace');
+select save_deals((select max(facts_at) from master_listings), jsonb_build_array(jsonb_build_object('kind', 'wanted', 'id', w.id)), jsonb_build_array(jsonb_build_object('wanted_id', w.id, 'listing_id', m.id, 'score', 95, 'grp', 'excellent')))
+  from wanted_posts w, master_listings m where m.title = 'Export terrace';
+select pg_temp.must_be('a checked requirement leaves the queue', $$select count(*)::text from jsonb_array_elements(deal_queue() -> 'items') i where i ->> 'kind' = 'wanted'$$, '0');
+select pg_temp.must_be('deal counted in its tabs', $$select concat_ws('/', c ->> 'all', c ->> 'excellent', c ->> 'mine', c ->> 'coagency', c ->> 'saved') from (select deal_page('excellent', 20, 0) -> 'counts' as c) x$$, '1/1/0/1/0');
+select pg_temp.must_be('price change drops the untouched match and checks again', $$with u as (update master_listings set asking_price = 700000 where title = 'Export terrace' returning 1) select count(*)::text from u$$, '1');
+select pg_temp.must_be('dropped', 'select count(*)::text from deals', '0');
+select pg_temp.must_be('over budget is no longer offered', $$select count(*)::text from jsonb_path_query(deal_queue(), '$.items[*] ? (@.kind == "wanted").rows[*]')$$, '0');
+update master_listings set asking_price = 600000, agent_phone = '018-333 4444' where title = 'Export terrace';
+select pg_temp.must_be('an agent is not matched with the same agent', $$select count(*)::text from jsonb_path_query(deal_queue(), '$.items[*] ? (@.kind == "wanted").rows[*]')$$, '0');
+insert into deals (wanted_id, listing_id, score, grp, status) select w.id, m.id, 90, 'good', 'Saved' from wanted_posts w, master_listings m where m.title = 'Export terrace';
+select pg_temp.must_fail('a deal needs one side only', $$insert into deals (listing_id, score, grp) select id, 1, 'good' from master_listings where title = 'Export terrace'$$);
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
+select pg_temp.must_be('B sees no WTB post, deal or source', 'select (select count(*) from wanted_posts) + (select count(*) from deals) + (select count(*) from listing_sources) + (select count(*) from deals_open)', '0');
+select pg_temp.must_fail('B imports into A''s export', $$select import_telegram('40000000-0000-4000-8000-000000000011', '[]', '[]', 0)$$);
+select pg_temp.must_be('B''s page is empty', $$select jsonb_array_length(deal_page('all', 20, 0) -> 'rows')::text || (source_stats() ->> 'wanted')$$, '00');
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
+update users set demo_mode = true where id = auth.uid();
+select pg_temp.must_be('demo mode hides real WTB posts and deals', 'select (select count(*) from wanted_posts) + (select count(*) from deals)', '0');
+update users set demo_mode = false where id = auth.uid();
+select pg_temp.must_be('removing the first channel', $$select undo_import('40000000-0000-4000-8000-000000000011')::text$$, '0');
+select pg_temp.must_be('its listing stays under the second', $$select (select source_channel || '/' || source_key from master_listings where title = 'Export terrace') || '/' || (select count(*) from listing_sources) || '/' || (select count(*) from wanted_posts)$$, 'Ch B/x2/0/0');
+select pg_temp.must_be('removing the second', $$select undo_import('40000000-0000-4000-8000-000000000012')::text$$, '1');
+select pg_temp.must_be('takes the listing', $$select (select count(*) from master_listings where title = 'Export terrace') || '/' || (select count(*) from deals)$$, '0/0');
+
 -- Signed-out visitors
 reset role;
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
@@ -225,6 +263,10 @@ select pg_temp.must_fail('anon reads buyer searches', 'select * from buyer_searc
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
 select pg_temp.must_fail('anon reads ads', 'select 1 from advertising_view');
 select pg_temp.must_fail('anon reads the agent list', $$select agent_list('', false, 50, 0)$$);
+select pg_temp.must_fail('anon reads WTB posts', 'select * from wanted_posts');
+select pg_temp.must_fail('anon reads deals', 'select * from deals_open');
+select pg_temp.must_fail('anon reads deal pages', $$select deal_page('all', 20, 0)$$);
+select pg_temp.must_fail('anon imports an export', $$select import_telegram('40000000-0000-4000-8000-000000000011', '[]', '[]', 0)$$);
 select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
 select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');
 create function pg_temp.tg(secret text, event text) returns text language sql as $$ select telegram_receive('50000000-0000-4000-8000-000000000001', secret, event::jsonb) ->> 'result' $$;

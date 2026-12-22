@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Bell, Building2, CalendarDays, CheckSquare, Heart, LayoutDashboard, LogOut, Megaphone, Menu, PanelLeft, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
+import { BarChart3, Bell, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Megaphone, Menu, MessagesSquare, PanelLeft, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 const GROUPS = [
   { title: "Main", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }, { href: "/master", label: "Smart Search", icon: Search }, { href: "/matching", label: "Buyer Matching", icon: Sparkles },
+    { href: "/deals", label: "Deal Matcher", icon: Handshake }, { href: "/wanted", label: "WTB Posts", icon: MessagesSquare },
     { href: "/leads", label: "WTB Leads", icon: Users }, { href: "/master?tab=fav", label: "Favourites", icon: Heart }, { href: "/alerts", label: "Alerts", icon: Bell },
   ] },
   { title: "My work", items: [
@@ -93,7 +94,7 @@ export function MobileNav(props: { name: string; due: number }) {
   );
 }
 
-const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", Search], ["/matching", "Match", Sparkles], ["/leads", "Leads", Users], ["/alerts", "Alerts", Bell]] as const;
+const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", Search], ["/matching", "Match", Sparkles], ["/deals", "Deals", Handshake], ["/leads", "Leads", Users]] as const;
 export function BottomNav() {
   const active = useActive();
   return (

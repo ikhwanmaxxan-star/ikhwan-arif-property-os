@@ -3,6 +3,7 @@ import { NewPasswordForm } from "@/components/auth/password-forms";
 import { DemoButton } from "@/components/layout/top-bar";
 import { ClearDemo } from "@/components/settings/clear-demo";
 import { AliasManager } from "@/components/master/controls";
+import { WaTemplates } from "@/components/deals/controls";
 import { ProfileForm } from "@/components/settings/profile-form";
 import { DetailList, PageHeader, Panel } from "@/components/shared/display";
 import { formatDate } from "@/lib/format";
@@ -19,6 +20,7 @@ export default async function SettingsPage() {
       <div className="max-w-3xl space-y-5">
         <Panel title="Profile"><ProfileForm profile={profile} /></Panel>
         <Panel title="Search short forms"><AliasManager aliases={aliases.data ?? []} /></Panel>
+        <Panel title="WhatsApp messages"><WaTemplates key={`${profile.wa_listing}|${profile.wa_buyer}`} listing={profile.wa_listing} buyer={profile.wa_buyer} /></Panel>
         <Panel title="Demo Mode">
           <p className="mb-4 text-sm text-muted-foreground">Practise with fictional Malaysian listings and buyers. They are kept apart from your real records, which stay hidden until you return to Live Mode.</p>
           <div className="flex flex-wrap gap-2"><DemoButton on={!profile.demo_mode} label={profile.demo_mode ? "Switch to Live Mode" : "Turn on Demo Mode"} />{profile.demo_mode && <ClearDemo />}</div>

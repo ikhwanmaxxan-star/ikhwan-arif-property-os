@@ -1,6 +1,6 @@
 // Reads one update from the owner's own bot. Pure and rule-based: no message goes to any AI service.
 // Groups, other people's private chats, protected posts and posts re-shared from another channel are ignored.
-import { draftsFromText, type Draft } from "./import.ts";
+import { draftsFromMessage, type Draft } from "./import.ts";
 
 type Chat = { id: number; type: string; title?: string; username?: string };
 type Message = {
@@ -22,7 +22,7 @@ const postUrl = (c: Chat, id: number) => (c.username ? `https://t.me/${c.usernam
 
 /** The key follows the message, so an edited price updates the listing instead of adding another. */
 function read(text: string, date: number, from?: { chat: Chat; id: number }): Draft[] {
-  const drafts = draftsFromText(text, { posted_on: klDate(date), source_channel: from?.chat.title?.slice(0, 160) }).slice(0, 50);
+  const drafts = draftsFromMessage(text, { posted_on: klDate(date), source_channel: from?.chat.title?.slice(0, 160) }).slice(0, 50);
   if (from) {
     const url = postUrl(from.chat, from.id);
     drafts.forEach((d, i) => { d.fields.source_url = url; d.fields.source_key = `u:${url.toLowerCase()}${i ? `#${i + 1}` : ""}`; });

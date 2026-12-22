@@ -12,10 +12,17 @@ import { criteriaSchema, uuid } from "@/lib/validation";
 export const metadata: Metadata = { title: "Buyer Matching" };
 
 export default async function MatchingPage({ searchParams }: { searchParams: Promise<Params> }) {
-  const id = param(await searchParams, "lead");
+  const query = await searchParams, id = param(query, "lead"), wantedId = param(query, "wanted");
   const { supabase } = await requireUser();
   const profile = await getProfile();
   const me = [profile.full_name, profile.ren_number, profile.phone].filter(Boolean).join("\n");
+  if (!id && uuid.safeParse(wantedId).success) {
+    const { data: w, error } = await supabase.from("wanted_posts").select("id, message, criteria, source_channel").eq("id", wantedId).maybeSingle();
+    if (error) throw new Error(error.message);
+    const own = criteriaSchema.safeParse(w?.criteria);
+    if (!w || !own.success) notFound();
+    return <><PageHeader title="Matches for another agent's buyer" description={<>Posted in {w.source_channel ?? "Telegram"}. <Link href="/wanted" className="text-brand hover:underline">Back to WTB Posts</Link></>} /><MatchWorkspace key={w.id} me={me} post message={w.message} criteria={own.data as Criteria} /></>;
+  }
   if (!id) return <><PageHeader title="Buyer Matching" description="Paste the whole WTB message. Only listings that meet every mandatory point count as a match." /><MatchWorkspace key="new" me={me} /></>;
   if (!uuid.safeParse(id).success) notFound();
   const [lead, saved, short] = await Promise.all([

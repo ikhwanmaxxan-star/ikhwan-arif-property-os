@@ -25,7 +25,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
-  const [listing, prices, checks, notes, me, pairs, photoRows] = await Promise.all([
+  const [listing, prices, checks, notes, me, pairs, photoRows, sources] = await Promise.all([
     supabase.from("master_listings").select("*").eq("id", id).maybeSingle(),
     supabase.from("master_price_history").select("id, price_type, price, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("master_availability_history").select("id, availability, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
@@ -33,8 +33,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     getProfile(),
     supabase.from("master_pairs").select("listing_id, other_id, status, reasons, score").or(`listing_id.eq.${id},other_id.eq.${id}`).neq("status", "Different").order("score", { ascending: false }).limit(100),
     supabase.from("master_photos").select("id, storage_path").eq("listing_id", id).order("created_at"),
+    supabase.from("listing_sources").select("id, source_channel, source_url, posted_on").eq("listing_id", id).order("posted_on", { ascending: false }).limit(100),
   ]);
-  const error = [listing, prices, checks, notes, pairs, photoRows].find((r) => r.error)?.error;
+  const error = [listing, prices, checks, notes, pairs, photoRows, sources].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const l = listing.data;
   if (!l) notFound();
@@ -111,8 +112,8 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <ul className="space-y-5">{same.map((m) => <li key={m.id}><MatchCard l={m.row}><SeparateButton listing={l.id} other={m.id} /></MatchCard></li>)}</ul>
             </Panel>
           )}
-          <Panel title="Property details">
-            <DetailList className="sm:grid-cols-3" items={[
+          <Panel title="Property details" action={l.offer && <StatusBadge value={l.offer} />}>
+            <DetailList blank="Unknown" className="sm:grid-cols-3" items={[
               ["Sale or rent", l.transaction_type], ["Type", [l.category, l.subtype].filter(Boolean).join(", ")], ["Storeys", l.storeys], ["Built-up", formatNumber(l.built_up_sqft, "sqft")], ["Land size", formatNumber(l.land_sqft, "sqft")], ["Land dimensions", l.land_dimensions],
               ["Bedrooms", l.bedrooms], ["Bathrooms", l.bathrooms], ["Car parks", l.parking], ["Floor level", l.floor_level], ["Furnishing", l.furnishing], ["Renovation", l.renovation], ["Condition", l.condition], ["Lot position", l.lot_position], ["Facing", l.facing],
               ["Tenure", l.tenure], ["Lease expiry", l.lease_expiry], ["Bumi status", l.bumi_status], ["Title", l.title_type], ["Maintenance fee", l.maintenance_fee == null ? null : `${formatRM(l.maintenance_fee)}/month`],
@@ -122,6 +123,10 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           <Panel title="Location"><DetailList className="sm:grid-cols-3" items={[["Full address", l.full_address], ["Project", l.project_name], ["Street", l.street], ["Area", l.area], ["District", l.district], ["City", l.city], ["State", l.state], ["Postcode", l.postcode], ["Map", ext(l.maps_url, "Open in Google Maps")]]} /></Panel>
           <Panel title="Source">
             <DetailList className="sm:grid-cols-3" items={[["Channel", l.source_channel], ["Original message", ext(l.source_url, "Open message")], ["Date posted", formatDate(l.posted_on)], ["Date added", formatDateTime(l.created_at)], ["Last updated", formatDateTime(l.updated_at)], ["Video", ext(l.video_url, "Open video")]]} />
+            {sources.data!.length > 0 && (
+              <div className="mt-4 border-t pt-4"><h3 className="mb-2 text-xs text-muted-foreground">Also posted</h3>
+                <ul className="space-y-1.5 text-sm">{sources.data!.map((x) => <li key={x.id} className="flex flex-wrap justify-between gap-x-3"><span className="min-w-0 break-words">{ext(x.source_url, x.source_channel ?? "Open message") ?? x.source_channel}</span><span className="text-muted-foreground">{formatDate(x.posted_on)}</span></li>)}</ul></div>
+            )}
             {l.description && <p className="mt-4 border-t pt-4 text-sm leading-relaxed break-words whitespace-pre-line">{l.description}</p>}
           </Panel>
           <Panel title="Internal notes"><ListingNotes id={l.id} notes={notes.data ?? []} /></Panel>

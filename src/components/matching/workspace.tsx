@@ -27,7 +27,7 @@ const GROUPS = [
 ] as const;
 const MARK = { yes: [Check, "text-ok"], no: [X, "text-bad"], unknown: [CircleHelp, "text-warn"] } as const;
 
-export function MatchWorkspace({ lead, message: saved = "", criteria: start = null, shortlist = [], me }: { lead?: Lead; message?: string; criteria?: Criteria | null; shortlist?: string[]; me: string }) {
+export function MatchWorkspace({ lead, message: saved = "", criteria: start = null, shortlist = [], me, post }: { post?: boolean; lead?: Lead; message?: string; criteria?: Criteria | null; shortlist?: string[]; me: string }) {
   const router = useRouter();
   const [message, setMessage] = useState(saved);
   const [criteria, setCriteria] = useState<Criteria | null>(start);
@@ -60,7 +60,7 @@ export function MatchWorkspace({ lead, message: saved = "", criteria: start = nu
     void search(c);
   }
   useEffect(() => {
-    const waiting = lead ? null : sessionStorage.getItem(HANDOVER);
+    const waiting = lead || post ? null : sessionStorage.getItem(HANDOVER);
     sessionStorage.removeItem(HANDOVER);
     // The first search has to wait for the browser: the pasted message only exists there
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -91,7 +91,7 @@ export function MatchWorkspace({ lead, message: saved = "", criteria: start = nu
       )}
       {criteria && criteria.reqs.length > 0 && (
         <Panel className="mt-5" title={lead ? `What ${lead.name} wants` : "What the buyer wants"} bodyClass="px-5 pt-1 pb-5"
-          action={(changed || !lead) && <Button size="sm" disabled={pending} onClick={() => (lead ? save(lead.name, lead.phone) : setDialog("save"))}><UserPlus />{lead ? "Save changes" : "Save buyer"}</Button>}>
+          action={!post && (changed || !lead) && <Button size="sm" disabled={pending} onClick={() => (lead ? save(lead.name, lead.phone) : setDialog("save"))}><UserPlus />{lead ? "Save changes" : "Save buyer"}</Button>}>
           <Requirements criteria={criteria} onChange={(c) => { setChanged(true); void search(c); }} />
         </Panel>
       )}
@@ -99,7 +99,7 @@ export function MatchWorkspace({ lead, message: saved = "", criteria: start = nu
       <div aria-busy={busy} className={cn("mt-6 transition-opacity", busy && result && "opacity-60")}>
         {busy && !result ? (
           <div role="status" aria-label="Finding matches" className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{[0, 1, 2].map((i) => <div key={i} className="h-96 animate-pulse rounded-xl bg-muted" />)}</div>
-        ) : result && !rows.length ? <EmptyState icon={SearchX} title="No listing fits yet" description="Change a mandatory requirement to preferred, or save the buyer and new listings will be checked for you." />
+        ) : result && !rows.length ? <EmptyState icon={SearchX} title="No listing fits yet" description={post ? "Change a mandatory requirement to preferred, or come back when more listings are in." : "Change a mandatory requirement to preferred, or save the buyer and new listings will be checked for you."} />
         : GROUPS.map(([key, title, about]) => {
           const list = rows.filter((r) => r.match.group === key);
           if (!list.length) return null;

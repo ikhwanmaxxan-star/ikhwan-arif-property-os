@@ -143,6 +143,7 @@ export type Database = {
           alerts: boolean;
           criteria: NonNullable<Json>;
           lead_id: string;
+          matched_at: string | null;
           message: string | null;
           seen_at: string;
           updated_at: string;
@@ -153,6 +154,7 @@ export type Database = {
           alerts?: boolean;
           criteria: NonNullable<Json>;
           lead_id: string;
+          matched_at?: string | null;
           message?: string | null;
           seen_at?: string;
           updated_at?: string;
@@ -162,6 +164,7 @@ export type Database = {
           alerts?: boolean;
           criteria?: NonNullable<Json>;
           lead_id?: string;
+          matched_at?: string | null;
           message?: string | null;
           seen_at?: string;
           updated_at?: string;
@@ -327,6 +330,85 @@ export type Database = {
           },
         ];
       };
+      deals: {
+        Row: {
+          created_at: string;
+          demo: boolean;
+          grp: string;
+          id: string;
+          lead_id: string | null;
+          listing_id: string;
+          score: number;
+          status: string;
+          updated_at: string;
+          user_id: string;
+          wanted_id: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          demo?: boolean;
+          grp: string;
+          id?: string;
+          lead_id?: string | null;
+          listing_id: string;
+          score: number;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+          wanted_id?: string | null;
+        };
+        Update: {
+          created_at?: string;
+          demo?: boolean;
+          grp?: string;
+          id?: string;
+          lead_id?: string | null;
+          listing_id?: string;
+          score?: number;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+          wanted_id?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "deals_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "deals_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "deals_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "deals_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "deals_wanted_id_user_id_fkey";
+            columns: ["wanted_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "wanted_posts";
+            referencedColumns: ["id", "user_id"];
+          },
+        ];
+      };
       follow_up_tasks: {
         Row: {
           code: string;
@@ -421,12 +503,18 @@ export type Database = {
           created_at: string;
           failed: number;
           file_name: string;
+          forwarded: number;
           id: string;
+          irrelevant: number;
           kind: string;
+          messages: number;
           repeated: number;
+          report: NonNullable<Json>;
           source_channel: string | null;
+          status: string;
           updated: number;
           user_id: string;
+          wanted: number;
         };
         ComputedFields: never;
         Insert: {
@@ -434,24 +522,36 @@ export type Database = {
           created_at?: string;
           failed?: number;
           file_name: string;
+          forwarded?: number;
           id?: string;
+          irrelevant?: number;
           kind: string;
+          messages?: number;
           repeated?: number;
+          report?: NonNullable<Json>;
           source_channel?: string | null;
+          status?: string;
           updated?: number;
           user_id?: string;
+          wanted?: number;
         };
         Update: {
           added?: number;
           created_at?: string;
           failed?: number;
           file_name?: string;
+          forwarded?: number;
           id?: string;
+          irrelevant?: number;
           kind?: string;
+          messages?: number;
           repeated?: number;
+          report?: NonNullable<Json>;
           source_channel?: string | null;
+          status?: string;
           updated?: number;
           user_id?: string;
+          wanted?: number;
         };
         Relationships: [
           {
@@ -730,6 +830,65 @@ export type Database = {
           },
         ];
       };
+      listing_sources: {
+        Row: {
+          created_at: string;
+          id: string;
+          import_id: string | null;
+          listing_id: string;
+          posted_on: string | null;
+          source_channel: string | null;
+          source_key: string;
+          source_url: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          listing_id: string;
+          posted_on?: string | null;
+          source_channel?: string | null;
+          source_key: string;
+          source_url?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          import_id?: string | null;
+          listing_id?: string;
+          posted_on?: string | null;
+          source_channel?: string | null;
+          source_key?: string;
+          source_url?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "listing_sources_import_id_user_id_fkey";
+            columns: ["import_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_jobs";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "listing_sources_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "listing_sources_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       master_availability_history: {
         Row: {
           availability: string;
@@ -772,6 +931,7 @@ export type Database = {
       };
       master_listings: {
         Row: {
+          ad_key: string | null;
           ad_permission: string;
           advertised_market_value: number | null;
           agency_name: string | null;
@@ -800,6 +960,7 @@ export type Database = {
           district: string | null;
           estimated_market_value: number | null;
           facing: string | null;
+          facts_at: string;
           floor_level: string | null;
           full_address: string | null;
           furnishing: string | null;
@@ -816,6 +977,7 @@ export type Database = {
           maps_url: string | null;
           match_keys: string[];
           negotiable: boolean | null;
+          offer: string | null;
           original_price: number | null;
           owner_direct: boolean | null;
           parking: number | null;
@@ -850,6 +1012,7 @@ export type Database = {
         };
         ComputedFields: "ad_ready";
         Insert: {
+          ad_key?: string | null;
           ad_permission?: string;
           advertised_market_value?: number | null;
           agency_name?: string | null;
@@ -878,6 +1041,7 @@ export type Database = {
           district?: string | null;
           estimated_market_value?: number | null;
           facing?: string | null;
+          facts_at?: string;
           floor_level?: string | null;
           full_address?: string | null;
           furnishing?: string | null;
@@ -894,6 +1058,7 @@ export type Database = {
           maps_url?: string | null;
           match_keys?: string[];
           negotiable?: boolean | null;
+          offer?: string | null;
           original_price?: number | null;
           owner_direct?: boolean | null;
           parking?: number | null;
@@ -926,6 +1091,7 @@ export type Database = {
           video_url?: string | null;
         };
         Update: {
+          ad_key?: string | null;
           ad_permission?: string;
           advertised_market_value?: number | null;
           agency_name?: string | null;
@@ -954,6 +1120,7 @@ export type Database = {
           district?: string | null;
           estimated_market_value?: number | null;
           facing?: string | null;
+          facts_at?: string;
           floor_level?: string | null;
           full_address?: string | null;
           furnishing?: string | null;
@@ -970,6 +1137,7 @@ export type Database = {
           maps_url?: string | null;
           match_keys?: string[];
           negotiable?: boolean | null;
+          offer?: string | null;
           original_price?: number | null;
           owner_direct?: boolean | null;
           parking?: number | null;
@@ -1695,6 +1863,8 @@ export type Database = {
           phone: string | null;
           ren_number: string | null;
           updated_at: string;
+          wa_buyer: string | null;
+          wa_listing: string | null;
         };
         ComputedFields: never;
         Insert: {
@@ -1710,6 +1880,8 @@ export type Database = {
           phone?: string | null;
           ren_number?: string | null;
           updated_at?: string;
+          wa_buyer?: string | null;
+          wa_listing?: string | null;
         };
         Update: {
           agency_name?: string | null;
@@ -1724,8 +1896,83 @@ export type Database = {
           phone?: string | null;
           ren_number?: string | null;
           updated_at?: string;
+          wa_buyer?: string | null;
+          wa_listing?: string | null;
         };
         Relationships: [];
+      };
+      wanted_posts: {
+        Row: {
+          agent_key: string | null;
+          agent_phone: string | null;
+          created_at: string;
+          criteria: NonNullable<Json>;
+          demo: boolean;
+          id: string;
+          import_id: string | null;
+          matchable: boolean;
+          matched_at: string | null;
+          message: string;
+          posted_on: string | null;
+          source_channel: string | null;
+          source_key: string;
+          source_url: string | null;
+          txn: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agent_key?: never;
+          agent_phone?: string | null;
+          created_at?: string;
+          criteria: NonNullable<Json>;
+          demo?: boolean;
+          id?: string;
+          import_id?: string | null;
+          matchable?: never;
+          matched_at?: string | null;
+          message: string;
+          posted_on?: string | null;
+          source_channel?: string | null;
+          source_key: string;
+          source_url?: string | null;
+          txn?: never;
+          user_id?: string;
+        };
+        Update: {
+          agent_key?: never;
+          agent_phone?: string | null;
+          created_at?: string;
+          criteria?: NonNullable<Json>;
+          demo?: boolean;
+          id?: string;
+          import_id?: string | null;
+          matchable?: never;
+          matched_at?: string | null;
+          message?: string;
+          posted_on?: string | null;
+          source_channel?: string | null;
+          source_key?: string;
+          source_url?: string | null;
+          txn?: never;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "wanted_posts_import_id_user_id_fkey";
+            columns: ["import_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_jobs";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "wanted_posts_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {
@@ -1771,6 +2018,21 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      deals_open: {
+        Row: {
+          co_agency: boolean | null;
+          created_at: string;
+          grp: string;
+          id: string;
+          lead_id: string | null;
+          listing_id: string;
+          score: number;
+          status: string;
+          wanted_id: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [];
       };
       follow_up_tasks_view: {
         Row: {
@@ -2070,6 +2332,7 @@ export type Database = {
       };
     };
     Functions: {
+      ad_key: { Args: { p_phone: string; p_text: string }; Returns: string };
       ad_ready: {
         Args: {
           m: Omit<
@@ -2085,6 +2348,8 @@ export type Database = {
       clear_demo: { Args: Record<PropertyKey, never>; Returns: undefined };
       correct_terms: { Args: { terms: Json; uid: string }; Returns: Json };
       dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
+      deal_page: { Args: { p_limit: number; p_offset: number; p_tab: string }; Returns: Json };
+      deal_queue: { Args: Record<PropertyKey, never>; Returns: Json };
       decide_match: { Args: { p_listing: string; p_others: string[]; p_same: boolean }; Returns: undefined };
       demo_on: { Args: Record<PropertyKey, never>; Returns: boolean };
       duplicate_queue: { Args: { p_limit: number; p_offset: number }; Returns: Json };
@@ -2110,6 +2375,7 @@ export type Database = {
         }[];
       };
       import_master: { Args: { p_failed: number; p_job: string; p_rows: Json }; Returns: Json };
+      import_telegram: { Args: { p_failed: number; p_job: string; p_rows: Json; p_wanted: Json }; Returns: Json };
       is_registration_open: { Args: Record<PropertyKey, never>; Returns: boolean };
       kl_today: { Args: Record<PropertyKey, never>; Returns: string };
       make_code: { Args: { n: number; prefix: string }; Returns: string };
@@ -2122,8 +2388,10 @@ export type Database = {
       property_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
       remember_search: { Args: { p_query: string }; Returns: undefined };
       report_data: { Args: { p_from?: string; p_to?: string }; Returns: Json };
+      save_deals: { Args: { p_at: string; p_deals: Json; p_items: Json }; Returns: undefined };
       search_master: { Args: { p: Json }; Returns: Json };
       set_main_image: { Args: { p_image: string }; Returns: undefined };
+      source_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       task_counts: { Args: Record<PropertyKey, never>; Returns: Json };
       telegram_receive: { Args: { p_bot: string; p_event: Json; p_secret: string }; Returns: Json };
       undo_import: { Args: { p_job: string }; Returns: number };

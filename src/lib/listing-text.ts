@@ -122,8 +122,12 @@ function readFacts(s: Scanner): Facts {
   if (m) f.storeys = +m[1];
   f.storeys ??= first<number>([
     [/\b(single|satu|one)[ -]?(storeys?|story|tingkat)\b|\bsetingkat\b|\bss(?= (terrace|teres|link|house|semi|bungalow|shop))/, 1],
-    [/\b(double|dua|two)[ -]?(storeys?|story|tingkat)\b|\bds[lt]?(?= (terrace|teres|link|house|semi|bungalow|shop))|\bdst\b/, 2],
+    [/\b(double|dua|two)[ -]?(storeys?|story|tingkat)\b|\bds[lt]?(?= (terrace|teres|link|house|semi|bungalow|shop))/, 2],
     [/\b(triple|tiga|three)[ -]?(storeys?|story|tingkat)\b/, 3]]);
+
+  // "DST" and a bare "DS" mean a terrace house, unless another type is named
+  let short = false;
+  if (f.storeys === undefined && (m = s.take(/\b(?:([sdt])s[tl]|ds)\b/))) { f.storeys = { s: 1, d: 2, t: 3 }[m[1] ?? "d"]; short = true; }
 
   f.coa_status = first([
     [/\b(no|not|tak boleh|tidak boleh|tiada|xboleh|x) (coa|co[ -]?(agency|agent|broke?)|co[ -]?agenc(y|ies))\b/, "No COA"],
@@ -145,6 +149,7 @@ function readFacts(s: Scanner): Facts {
     [/\b(original condition|(not|un|belum|tak)[ -]?reno\w*|kondisi asal)\b/, "Original"], [/\b(part(ly|ially|ial)?|separa|slightly|semi)[ -]?reno\w*\b/, "Partially Renovated"],
     [/\b((fully |full |nicely |newly )?reno(vated|vate|vation)?|(di)?ubah ?suai)\b/, "Renovated"]]);
   for (const [re, cats] of CATEGORY_WORDS) if (s.take(re)) f.categories.push(...cats.filter((c) => !f.categories.includes(c)));
+  if (short && !f.categories.length) f.categories.push(...TERRACES);
   return f;
 }
 

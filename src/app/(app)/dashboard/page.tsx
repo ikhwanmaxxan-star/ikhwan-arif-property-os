@@ -4,6 +4,7 @@ import { Suspense } from "react";
 import { Building2, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
 import { DemoButton } from "@/components/layout/top-bar";
 import { ListingCard, type CardRow } from "@/components/master/listing-card";
+import { DealRefresher } from "@/components/deals/refresher";
 import { DashboardHero } from "@/components/matching/hero";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
 import { Thumb } from "@/components/properties/property-list";
@@ -27,9 +28,6 @@ const tile = "group rounded-xl border bg-card p-5 shadow-soft transition duratio
 const Tile = ({ href, label, value, note }: { href: string; label: string; value: number; note: string }) => (
   <Link href={href} className={tile}><span className="block text-sm text-muted-foreground">{label}</span><span className="mt-1.5 block text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString()}</span><span className="mt-1 block text-[13px] text-brand">{note}</span></Link>
 );
-async function MatchTile() {
-  return <Tile href="/alerts" label="New Buyer Matches" value={(await getBuyerAlerts()).reduce((n, b) => n + b.count, 0)} note="See who they suit" />;
-}
 async function BuyerMatches() {
   const list = await getBuyerAlerts();
   if (!list.length) return null;
@@ -62,7 +60,8 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
 
 export default async function DashboardPage() {
   const { supabase } = await requireUser();
-  const [profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+  const [deals, profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+    supabase.rpc("source_stats"),
     getProfile(),
     supabase.rpc("master_stats"),
     supabase.rpc("search_master", { p: { limit: 6, offset: 0 } }),
@@ -73,10 +72,11 @@ export default async function DashboardPage() {
     supabase.from("properties_view").select("*").order("created_at", { ascending: false }).limit(5),
     supabase.from("leads").select("id, code, full_name, category, status, classification, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
-  const error = [master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
+  const error = [deals, master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const { properties: p, leads: l, tasks: t } = stats.data as unknown as Stats;
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
+  const d = deals.data as unknown as { wanted: number; sources: number; new: number; excellent: number };
   const m = master.data as unknown as Record<string, number>, hits = (d: unknown) => (d as { rows: (Omit<CardRow, "thumb"> & { main_image_path: string | null })[] }).rows;
   const [fresh, drops] = await Promise.all([signThumbs(hits(latest.data)), signThumbs(hits(reduced.data))]);
   const due = [t.today && `${t.today} due today`, t.overdue && `${t.overdue} overdue`].filter(Boolean).join(", ");
@@ -88,19 +88,24 @@ export default async function DashboardPage() {
         <p className="mt-1 text-muted-foreground">Let&apos;s find the right property for your buyers today. {due && <Link href="/tasks" className="font-medium text-brand hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>
       <DashboardHero />
+      <DealRefresher />
       <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <Tile href="/master" label="Total Active Listings" value={m.total} note="Search them all" />
+        <Tile href="/master" label="Total WTS Listings" value={m.total} note="For sale and for rent" />
+        <Tile href="/wanted" label="Total WTB Requirements" value={d.wanted} note="From other agents" />
+        <Tile href="/deals" label="New Matching Opportunities" value={d.new} note="Found today" />
+        <Tile href="/deals?tab=excellent" label="Excellent Matches" value={d.excellent} note="Every must is met" />
         <Tile href="/master?days=1" label="New Listings Today" value={m.today} note="See what came in" />
-        <Tile href="/leads?category=Buyer&stage=open" label="Active WTB Leads" value={l.active_buyers} note="Open your buyers" />
-        <Suspense fallback={<div className={cn(tile, "animate-pulse bg-muted")} />}><MatchTile /></Suspense>
+        <Tile href="/master?tab=drops" label="Price Reductions" value={m.dropped} note="Now cheaper" />
+        <Tile href="/master?tab=due" label="Listings Needing Verification" value={m.due} note="Ask the agents" />
+        <Tile href="/master/telegram" label="Total Telegram Sources" value={d.sources} note="Import more" />
       </div>
       <Suspense><BuyerMatches /></Suspense>
       {fresh.length ? (
         <section className="mb-8"><SectionTitle title="Latest listings" href="/master?view=cards" />
           <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} /></li>)}</ul></section>
       ) : (
-        <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a file, paste a copied message, or look around with fictional examples first.">
-          <Button asChild><Link href="/master/import"><Upload />Import listings</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
+        <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a Telegram export or a file, paste a copied message, or look around with fictional examples first.">
+          <Button asChild><Link href="/master/telegram#export"><Upload />Import from Telegram</Link></Button><Button asChild variant="outline"><Link href="/master/import">Import a file</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
         </EmptyState></div>
       )}
       {drops.length > 0 && (

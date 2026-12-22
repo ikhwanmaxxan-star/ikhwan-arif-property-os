@@ -285,6 +285,16 @@ export function draftsFromText(raw: string, d: Defaults = {}): Draft[] {
   }));
 }
 
+/** One Telegram message is one property, unless it clearly lists several that each have a price and a place or type. */
+export function draftsFromMessage(raw: string, d: Defaults = {}): Draft[] {
+  const parts = draftsFromText(raw, d);
+  if (parts.length === 1) return parts;
+  const priced = parts.filter(({ fields: f }) => (f.asking_price || f.rental_price) && (f.category || f.area || f.project_name));
+  if (priced.length > 1) return priced;
+  const r = parseListing(raw.slice(0, 8000));
+  return withKeys([finish(1, { ...r.fields }, r.review.filter((x) => !GENERIC.test(x)), d)]);
+}
+
 /** 53-bit string hash: enough to tell one person's listings apart. */
 function hash(s: string) {
   let a = 0xdeadbeef, b = 0x41c6ce57;

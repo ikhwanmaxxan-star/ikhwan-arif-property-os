@@ -82,6 +82,24 @@ begin
   raise notice 'alerts for 20 buyers: % ms', round(ms);
   if ms > 1000 then raise exception 'FAILED: buyer alerts'; end if;
 end $$;
+do $$
+declare t timestamptz; ms numeric; q jsonb; total int := 0; rows jsonb; job uuid; want jsonb := '{"txn":"For Sale","flex":0,"states":["Selangor"],"reqs":[{"key":"location","level":"must","value":[["shah alam"]]},{"key":"price_max","level":"must","value":650000}]}';
+begin
+  insert into wanted_posts (source_key, message, criteria, posted_on) select 'w' || n, 'WTB ' || n, jsonb_set(want, '{reqs,1,value}', to_jsonb(400000 + n * 1000)), current_date from generate_series(1, 300) n;
+  t := clock_timestamp(); q := deal_queue(); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'deal queue, first look at every listing: % ms for % requirements, % left', round(ms), jsonb_array_length(q -> 'items'), q ->> 'left';
+  if ms > 6000 then raise exception 'FAILED: deal queue'; end if;
+  update wanted_posts set matched_at = (select max(facts_at) from master_listings); update buyer_searches set matched_at = (select max(facts_at) from master_listings);
+  insert into import_jobs (file_name, kind, source_channel) values ('x', 'Telegram Export', 'x') returning id into job;
+  select jsonb_agg(jsonb_build_object('source_key', 'perf' || n, 'title', 'Teres ' || n, 'transaction_type', 'For Sale', 'area', 'Shah Alam', 'state', 'Selangor', 'asking_price', 300000 + n, 'agent_phone', '0133' || 100000 + n, 'description', 'Teres dua tingkat Shah Alam nombor ' || md5(n::text))) into rows from generate_series(1, 100) n;
+  t := clock_timestamp(); perform import_telegram(job, rows, '[]', 0); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'importing 100 messages: % ms', round(ms);
+  if ms > 5000 then raise exception 'FAILED: telegram import'; end if;
+  update master_listings set facts_at = clock_timestamp() where source_key like 'perf%';
+  t := clock_timestamp(); q := deal_queue(); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'deal queue, new listings only: % ms for % requirements, % left', round(ms), jsonb_array_length(q -> 'items'), q ->> 'left';
+  if ms > 6000 then raise exception 'FAILED: deal queue'; end if;
+end $$;
 \timing on
 select master_stats();
 select length(duplicate_queue(20, 0)::text);

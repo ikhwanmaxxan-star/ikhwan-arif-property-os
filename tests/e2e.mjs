@@ -471,7 +471,7 @@ async function telegramFlow() {
   await p.getByRole("button", { name: "Pause" }).click();
   await toast(p, "Channel paused");
   await send(post(13, "Saluran Contoh dua Nilai RM300k"));
-  await p.getByRole("button", { name: "Remove" }).click();
+  await p.getByRole("button", { name: "Remove", exact: true }).click();
   await p.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
   await toast(p, "Channel removed");
   await p.goto("/master?q=saluran");
@@ -653,8 +653,109 @@ async function advertiseFlow(property, listing) {
   ok("own templates, and own listings ready without asking an agent");
   await p.context().close();
 }
+async function exportFlow() {
+  const p = await newPage(state), secs = (d) => String(Math.floor(Date.parse(`${klDay(-d)}T04:00:00Z`) / 1000));
+  const m = (id, text, days = 2, x = {}) => ({ id, type: "message", date: `${klDay(-days)}T12:00:00`, date_unixtime: secs(days), from: "Agen", text, ...x });
+  const file = (name, json) => ({ name, mimeType: "application/json", buffer: Buffer.from(JSON.stringify(json)) });
+  const home = "WTS DST Eksport Heights, Glenmarie\nRM600K nego\nFH, Non Bumi\n4R3B reno\nAli 016-222 3333";
+  const one = { name: "Eksport Satu", type: "private_channel", id: 9001, messages: [{ id: 1, type: "service", action: "create_channel", text: "" }, m(2, home), m(3, ["WTB ", { type: "bold", text: "Glenmarie" }, " double storey budget 650k freehold non bumi min 4 bilik prefer renovated\nSiti 017-444 5555"]),
+    m(4, "Selamat pagi semua 🙏"), m(5, "WTS condo Glenmarie RM300k 3R2B", 2, { forwarded_from: "Saluran Lain" }), m(6, "WTS condo Glenmarie RM310k 3R2B leasehold", 400), m(7, "LELONG BANK Apartment Glenmarie 3R2B RM210k", 1)] };
+  const all = { chats: { list: [one, { name: "Eksport Dua", type: "public_supergroup", id: 9002, messages: [m(8, home, 1)] }, { name: "Mak Rahsia", type: "personal_chat", id: 5, messages: [m(1, home)] }] } };
+  const input = p.getByLabel("Telegram export files"), figures = async (id) => { await p.getByTestId(id).waitFor(); return Object.fromEntries((await p.getByTestId(id).locator("> div").all().then((d) => Promise.all(d.map((x) => x.innerText())))).map((t) => { const [k, v] = t.split("\n"); return [k, Number(v.replace(/,/g, ""))]; })); };
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  await input.setInputFiles({ name: "bad.json", mimeType: "application/json", buffer: Buffer.from("[1,2]") });
+  await p.getByText("This is not a Telegram Desktop export").waitFor();
+  await input.setInputFiles([file("result.json", all), file("satu.json", one)]);
+  await p.getByText("Choose the channels to import").waitFor();
+  assert.equal(await p.getByText("Mak Rahsia").count(), 0);
+  await p.getByText("Left out: 1 personal chat").waitFor();
+  await p.getByRole("button", { name: "Select all" }).click();
+  await p.getByRole("button", { name: "Preview messages" }).click();
+  assert.deepEqual(await figures("telegram-preview"), { "Total messages": 6, "Property listings": 3, "WTB requirements": 1, "Irrelevant messages": 1, "Forwarded, left out": 1 });
+  await shot(p, "telegram-export-preview");
+  const go = p.getByRole("button", { name: /^Import 3 listings and 1 WTB/ });
+  assert.equal(await go.isDisabled(), true, "permission is asked first");
+  await p.getByLabel(/admins of these channels agreed/).check();
+  await go.click();
+  await p.getByText("Import finished").first().waitFor();
+  const got = await figures("telegram-result");
+  assert.deepEqual([got["New listings"], got["New WTB requirements"], got.Duplicates, got["Irrelevant messages"]], [2, 1, 1, 1]);
+  await p.getByText(/possible match/).waitFor();
+  await shot(p, "telegram-export-result");
+  ok("Telegram export: several files and channels, personal chats left out, true counts, repost counted as duplicate");
+
+  await input.setInputFiles(file("satu.json", one));
+  await p.getByRole("button", { name: "Preview messages" }).click();
+  await p.getByLabel(/admins of these channels agreed/).check();
+  await p.getByRole("button", { name: /^Import 2 listings/ }).click();
+  await p.getByTestId("telegram-result").waitFor();
+  const again = await figures("telegram-result");
+  assert.deepEqual([again["New listings"], again["New WTB requirements"], again.Duplicates], [0, 0, 3]);
+  await p.goto("/master?q=eksport");
+  await p.getByRole("link", { name: /Eksport Heights/ }).locator("visible=true").first().click();
+  await p.getByText("Also posted").waitFor();
+  await p.getByRole("link", { name: "Eksport Satu" }).waitFor();
+  assert.ok(await p.getByText("Unknown").count() > 3);
+  ok("the same file adds nothing; every source is kept on the listing; missing facts say Unknown");
+
+  await p.goto("/wanted?q=glenmarie");
+  await p.getByText("1 post", { exact: true }).waitFor();
+  await p.getByText("RM 650,000", { exact: false }).first().waitFor();
+  await shot(p, "wanted");
+  await p.getByRole("link", { name: "Find listings" }).click();
+  await p.getByRole("region", { name: "Excellent Matches" }).getByText(/Eksport Heights/).first().waitFor();
+  await p.goto("/deals?tab=excellent");
+  const card = p.locator("li[data-deal]").filter({ hasText: "Eksport Heights" });
+  await card.waitFor();
+  const t = await card.innerText();
+  assert.match(t, /\d+% match/); assert.match(t, /RM 50,000 below the budget/); assert.match(t, /Co-agency not confirmed/); assert.match(t, /Another agent's buyer/); assert.match(t, /Eksport Satu/);
+  await shot(p, "deals");
+  const read = async (button) => { await card.getByRole("button", { name: button }).click(); const d = p.getByRole("dialog"); const v = await d.getByLabel("Message").inputValue(); return { d, v, href: () => d.getByRole("link", { name: "Open WhatsApp" }).getAttribute("href") }; };
+  let w = await read("Contact listing agent");
+  assert.match(w.v, /^Hi, nak semak listing ni masih available\?\nBoleh co-agency\?/); assert.match(w.v, /RM 600,000/); assert.ok(!/017|Siti|650/.test(w.v), "the buyer's side stays private");
+  await w.d.getByLabel("Message").fill("Teks sendiri");
+  assert.equal(await w.href(), "https://wa.me/60162223333?text=Teks%20sendiri");
+  await shot(p, "deals-whatsapp");
+  await p.keyboard.press("Escape");
+  w = await read("Contact buyer's agent");
+  assert.match(w.v, /^Hi, masih mencari rumah berdasarkan WTB ni\?/); assert.ok(!/Eksport Heights|016/.test(w.v), "the listing stays private"); assert.match(await w.href(), /wa\.me\/60174445555/);
+  await p.keyboard.press("Escape");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await toast(p, "Opportunity saved");
+  await p.goto("/deals?tab=saved"); await card.waitFor();
+  await card.getByRole("button", { name: "Mark as contacted" }).click(); await toast(p, "Marked as contacted");
+  await p.goto("/deals?tab=contacted"); await card.waitFor();
+  await card.getByRole("button", { name: "Close", exact: true }).click(); await toast(p, "Opportunity closed");
+  await p.goto("/deals?tab=closed"); await card.waitFor();
+  ok("Deal Matcher: match, budget difference, sources, both WhatsApp messages, saved, contacted, closed");
+
+  await p.goto("/settings");
+  await p.getByLabel("To the listing agent").fill("Salam, {property} ada lagi?");
+  await p.getByRole("button", { name: "Save messages" }).click();
+  await toast(p, "Messages saved");
+  await p.goto("/deals?tab=closed");
+  assert.match((await read("Contact listing agent")).v, /^Salam, .*Eksport Heights.* ada lagi\?$/);
+  await p.keyboard.press("Escape");
+  await p.goto("/master/import"); await p.setInputFiles('input[type="file"]', file("satu.json", one)).catch(() => {});
+  await p.getByText("This is a Telegram Desktop export").waitFor();
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
+  for (const n of ["Eksport Dua", "Eksport Satu"]) {
+    await p.locator("li").filter({ hasText: n }).getByRole("button", { name: "Remove data" }).click();
+    await p.getByRole("alertdialog").getByRole("button", { name: "Remove" }).click();
+    await p.locator("li").filter({ hasText: n }).waitFor({ state: "detached" });
+    if (n === "Eksport Dua") {
+      const other = await newPage(state);
+      await other.goto("/master?q=eksport"); await other.getByRole("link", { name: /Eksport Heights/ }).locator("visible=true").first().waitFor();
+      await other.context().close();
+    }
+  }
+  await p.goto("/master?q=eksport"); await p.getByText("0 listings found").waitFor();
+  await p.goto("/wanted?q=glenmarie"); await p.getByText("No post matches this search").waitFor();
+  ok("own WhatsApp message, and all data of a channel removed");
+  await p.context().close();
+}
 const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
-await Promise.all([importFlow(), telegramFlow(), duplicateFlow(), advertiseFlow(property, listing)]);
+await Promise.all([importFlow(), telegramFlow(), exportFlow(), duplicateFlow(), advertiseFlow(property, listing)]);
 
 await page.goto("/master?q=harmoni");
 await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
@@ -664,12 +765,12 @@ ok("own listing appears in the Master List and opens the original");
 // ------------------------------------------------------------ demo mode and buyer matching
 {
   await page.goto("/dashboard");
-  const before = await page.getByRole("link", { name: /^Total Active Listings/ }).innerText();
+  const before = await page.getByRole("link", { name: /^Total WTS Listings/ }).innerText();
   await page.goto("/settings");
   await page.getByRole("button", { name: "Turn on Demo Mode" }).click();
   await page.waitForURL(/dashboard/);
   await page.getByText("Every listing, agent and buyer here is fictional").waitFor();
-  assert.match(await page.getByRole("link", { name: /^Total Active Listings/ }).innerText(), /\b59\b/);
+  assert.match(await page.getByRole("link", { name: /^Total WTS Listings/ }).innerText(), /\b59\b/);
   await page.getByRole("heading", { name: "Recently reduced prices" }).waitFor();
   await page.getByRole("heading", { name: "Best matches for my buyers" }).waitFor();
   await shot(page, "demo-dashboard");
@@ -743,7 +844,7 @@ ok("own listing appears in the Master List and opens the original");
   const small = [];
   await Promise.all(Object.entries({ phone: 375, tablet: 820 }).map(async ([name, width]) => {
     const p = await newPage(await page.context().storageState(), { viewport: { width, height: 900 }, hasTouch: true });
-    for (const path of ["/dashboard", "/matching?lead=" + (await page.context().request.get("/alerts").then((r) => r.text())).match(/matching\?lead=([0-9a-f-]{36})/)[1], "/leads?view=board", "/alerts", "/master?view=cards"]) {
+    for (const path of ["/dashboard", "/matching?lead=" + (await page.context().request.get("/alerts").then((r) => r.text())).match(/matching\?lead=([0-9a-f-]{36})/)[1], "/leads?view=board", "/alerts", "/deals", "/wanted", "/master?view=cards"]) {
       await p.goto(path); await p.locator("main h1").waitFor();
       if (path.startsWith("/matching")) await p.locator("li[data-code]").first().waitFor();
       if (await p.evaluate(() => document.documentElement.scrollWidth > innerWidth)) small.push(`${name} ${path}`);
@@ -762,7 +863,7 @@ ok("own listing appears in the Master List and opens the original");
   await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
   await toast(page, "Demo records deleted");
   await page.goto("/dashboard");
-  assert.equal(await page.getByRole("link", { name: /^Total Active Listings/ }).innerText(), before);
+  assert.equal(await page.getByRole("link", { name: /^Total WTS Listings/ }).innerText(), before);
   assert.equal(await page.getByText("Demo Buyer").count(), 0);
   ok("board, alerts, dark mode, collapsed menu, small screens; demo removed and real records unchanged");
 }
@@ -854,7 +955,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/matching", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

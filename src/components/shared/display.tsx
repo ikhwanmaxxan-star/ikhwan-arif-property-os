@@ -58,7 +58,7 @@ const TONE_OF: Record<string, keyof typeof TONES> = {
   New: "blue", Contacted: "blue", Qualified: "blue", "Viewing Arranged": "blue", Negotiation: "blue",
   Sold: "navy", Rented: "navy", Published: "green", "Ready to Advertise": "blue",
   "COA Allowed": "green", Allowed: "green", "No COA": "red", "Not Allowed": "red",
-  "Subject to Discussion": "amber", "Pending Approval": "amber", "Recheck Required": "amber",
+  "Subject to Discussion": "amber", "Pending Approval": "amber", Connected: "green", "Waiting for you": "amber", Saved: "blue", Closed: "navy", Auction: "amber", "New Project": "blue", "Recheck Required": "amber",
 };
 export function StatusBadge({ value, className }: { value: string; className?: string }) {
   return (
@@ -68,13 +68,13 @@ export function StatusBadge({ value, className }: { value: string; className?: s
   );
 }
 
-export function DetailList({ items, className }: { items: [string, React.ReactNode][]; className?: string }) {
+export function DetailList({ items, className, blank = "–" }: { items: [string, React.ReactNode][]; className?: string; blank?: string }) {
   return (
     <dl className={cn("grid grid-cols-2 gap-x-6 gap-y-4", className)}>
       {items.map(([k, v]) => (
         <div key={k} className="min-w-0">
           <dt className="text-xs text-muted-foreground">{k}</dt>
-          <dd className="mt-0.5 text-sm break-words">{v === null || v === undefined || v === "" ? "–" : v}</dd>
+          <dd className="mt-0.5 text-sm break-words">{v === null || v === undefined || v === "" || v === "–" ? blank : v}</dd>
         </div>
       ))}
     </dl>
