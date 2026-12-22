@@ -53,7 +53,7 @@ export function SearchShortcuts({ saved, recent, examples }: { saved: SavedSearc
       {saved.map((s) => (
         <span key={s.id} className={`${chip} border-brand/40 pr-1.5`}>
           <Link href={`/master?${s.query}`} className="inline-flex items-center gap-1.5"><Bookmark className="size-3.5 text-brand" />{s.name}</Link>
-          <button type="button" disabled={pending} aria-label={`Delete saved search ${s.name}`} className="rounded-full p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+          <button type="button" disabled={pending} aria-label={`Delete saved search ${s.name}`} className="rounded-full p-2 text-muted-foreground hover:bg-secondary hover:text-foreground"
             onClick={() => run(() => deleteSearch(s.id), () => { toast.success("Saved search deleted"); })}><X className="size-3" /></button>
         </span>
       ))}

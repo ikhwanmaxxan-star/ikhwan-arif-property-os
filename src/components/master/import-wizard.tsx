@@ -117,7 +117,7 @@ export function ImportWizard({ sources }: { sources: string[] }) {
       )}
       <Panel title="1. Add your listings">
         <Tabs value={tab} onValueChange={(v) => { setTab(v); setError(""); }}>
-          <TabsList><TabsTrigger value="file" disabled={busy}>Excel, CSV or JSON</TabsTrigger><TabsTrigger value="text" disabled={busy}>Paste messages</TabsTrigger></TabsList>
+          <TabsList className="max-sm:w-full"><TabsTrigger value="file" disabled={busy} className="max-sm:px-1 max-sm:text-xs">Excel, CSV or JSON</TabsTrigger><TabsTrigger value="text" disabled={busy} className="max-sm:px-1 max-sm:text-xs">Paste messages</TabsTrigger></TabsList>
           <TabsContent value="file" className="pt-4">
             <div onDragOver={(e) => e.preventDefault()} onDrop={(e) => { e.preventDefault(); if (!busy) void pick(e.dataTransfer.files[0]); }} className="flex flex-col items-center gap-3 rounded-xl border border-dashed bg-background px-4 py-8 text-center">
               {reading ? <Loader2 className="size-7 animate-spin text-muted-foreground" /> : <FileSpreadsheet className="size-7 text-brand" />}

@@ -30,7 +30,7 @@ export default async function MarketDataPage() {
       <div className="space-y-5">
         <Panel title="Where to get it">
           <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-            <li>Open <a href="https://napic2.jpph.gov.my/en/open-sales-data" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 font-medium text-brand hover:underline">Open Sales Data on the NAPIC website<ExternalLink className="size-3" /></a>.</li>
+            <li>Open <a href="https://napic2.jpph.gov.my/en/open-sales-data" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">Open Sales Data on the NAPIC website<ExternalLink className="ml-1 inline size-3" /></a>.</li>
             <li>Choose the property type and district, then download the file.</li><li>Import it below. Add another file for each type or district you need.</li>
           </ol>
           <p className="mt-3 text-sm text-muted-foreground">For portal asking prices, import a list you are allowed to use or add prices one at a time. The app does not collect from PropertyGuru or iProperty by itself, because they forbid it.</p>

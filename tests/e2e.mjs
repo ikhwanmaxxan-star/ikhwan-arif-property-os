@@ -1078,7 +1078,9 @@ await Promise.all([radarFlow(), submissionFlow()]);
 
 // ------------------------------------------------------------ small screens
 const overflows = [];
-const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
+// Visible things that stick out past the edge of the screen, leaving out rows that scroll sideways
+const cutOff = () => [...document.querySelectorAll("main *")].filter(e=>{const r=e.getBoundingClientRect();if(!r.width||!r.height||(r.left>=-1&&r.right<=innerWidth+1))return false;for(let p=e;p&&p!==document.body;p=p.parentElement){const o=getComputedStyle(p);if(p!==e&&/auto|scroll|hidden|clip/.test(o.overflowX)||o.position==="absolute"&&o.clip!=="auto"||o.clipPath==="inset(50%)")return false}return true}).map(e=>e.tagName+" "+(e.textContent||"").trim().slice(0,40)).slice(0,3);
+const sizes = { small: { width: 320, height: 568 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
   for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
@@ -1086,6 +1088,8 @@ await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
     if (over > 0) overflows.push(`${name} ${path} by ${over}px`);
+    const cut = await p.evaluate(cutOff);
+    if (cut.length) overflows.push(`${name} ${path} cuts off ${cut.join(" | ")}`);
     await shot(p, `${name}-${path.replace(APP, "").replace(/[0-9a-f-]{36}/, "detail").replace(/\W+/g, "-").slice(1)}`);
   }
   await p.getByLabel("Open menu").click();
@@ -1094,7 +1098,7 @@ await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   await p.context().close();
 }));
 assert.deepEqual(overflows, []);
-ok("phone and tablet: no page overflows, menu works");
+ok("small phone, phone and tablet: no page overflows or cuts anything off, menu works");
 
 // ------------------------------------------------------------ deletes and account security
 await page.goto(property);
