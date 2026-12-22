@@ -80,3 +80,27 @@ test("BMV with a percentage is a filter; the word alone is searched for", () => 
   assert.equal(parseSearch("klang bmv").filters.bmv_min, undefined);
   assert.equal(parseSearch("klang below 500k").filters.price_max, 500000);
 });
+
+test("a channel advertisement: the name is the property, not the headline above it", () => {
+  const ad = (top, name, rest = "") => `${top}\n\n${name}\n\n==========\nAsking Price : RM 420,000 NEGO\n==========\n\nPROPERTY DETAILS :\n=======\n- Freehold OPEN\n- 3 Bedrooms & 2 Bathrooms\n- Built up : 900 sqft\n${rest}\nAMENITIES :\n=======\n- Shoplots and office\n- KLCC 12 km\n- Aeon Wangsa Maju\n\nACCESSIBILITY\n- Easy access to Shah Alam\n\n==========\nAsking Price : RM 420,000 NEGO`;
+  const f = parseListing(ad("BOOKED ❌❌❌\n\n⭐️CHEAPEST UNIT\n⭐️LOW FLEXIBLE DEPOSIT\n⭐️Walking distance to surau", "Pangsapuri Contoh Indah, Taman Contoh, Klang.")).fields;
+  assert.deepEqual([f.title, f.area, f.state, f.category, f.availability, f.bumi_status, f.tenure], ["Pangsapuri Contoh Indah, Taman Contoh, Klang", "Klang", "Selangor", "Apartment", "Reserved", "Non-Bumi Lot", "Freehold"]);
+  const g = parseListing(ad("FOR SALE :\n\n🔥 RENOVATED EXTENDED ✔️", "2 Storey House Taman Contoh Puchong")).fields;
+  assert.deepEqual([g.title, g.area, g.category, g.availability], ["2 Storey House Taman Contoh Puchong", "Puchong", undefined, undefined]);
+  // Status words only count on a line of their own
+  for (const [line, want] of [["NOT AVAILABLE", "Withdrawn"], ["UNIT NOT AVAILABLE ❌", "Withdrawn"], ["HOLD FOR SALE", "Reserved"], ["SOLD", "Sold"], ["REOPEN", "Recheck Required"], ["Fully sold project next door", undefined]])
+    assert.equal(parseListing(ad(line, "Vista Contoh, Rawang")).fields.availability, want, line);
+  assert.equal(parseListing(ad("REOPEN", "3 STOREY LINK HOUSE\nTaman Contoh,\nBatu Caves, Selangor")).fields.title, "3 STOREY LINK HOUSE, Taman Contoh");
+  assert.equal(parseListing("CHEAPEST UNIT\nRM300k").fields.title, "CHEAPEST UNIT"); // nothing better is stated
+  assert.equal(parseListing(ad("FOR SALE", "Pangsapuri Contoh Sg Besi KL")).fields.area, "Sungai Besi");
+  assert.equal(parseListing(ad("FOR SALE", "2 Storey Taman Desa Serdang")).fields.area, "Serdang");
+});
+
+test("what a tenant pays, guard fees and commission are not an offer to rent", () => {
+  const f = parseListing("FOR SALE\nShop Lot Contoh, Ampang Selangor\nAsking RM950,000\nTenanted at RM 5,500/month\nGated & Guarded (RM70/Month)\nRM5,000 solid commission. No COA required");
+  assert.deepEqual([f.fields.transaction_type, f.fields.rental_price, f.fields.coa_status], ["For Sale", undefined, undefined]);
+  assert.match(f.review.join(" "), /RM5,500 a month is mentioned/);
+  const both = parseListing("For Sale / Rent\nVista Contoh, Ampang\nPrice RM500k\nRental RM2,000").fields;
+  assert.deepEqual([both.transaction_type, both.rental_price], ["For Sale / Rent", "2000"]);
+  assert.equal(parseListing("For sale\nTeres Contoh Beranang RM590k\nLand Size: 3.208 sq ft").fields.land_sqft, "3208");
+});

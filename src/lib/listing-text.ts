@@ -57,8 +57,8 @@ const SAME: string[][] = [
 /** Well-known areas and their state. `null` where the name spans two states. */
 export const AREAS: Record<string, string | null> = {
   ...of("Kuala Lumpur", "Wangsa Maju|Setapak|Setiawangsa|Keramat|Sentul|Segambut|Kepong|Jinjang|Bukit Jalil|Sri Petaling|Sungai Besi|Salak Selatan|Bandar Tasik Selatan|Desa Petaling|Bangsar South|Bangsar|Brickfields|KL Sentral|Mont Kiara|Seri Hartamas|Damansara Heights|Taman Tun Dr Ismail|Bukit Bintang|KLCC|Kampung Baru|Titiwangsa|Pudu|Taman Desa|Old Klang Road|Taman Melawati|Desa Pandan|Maluri|Jalan Ipoh|Dutamas|Solaris Dutamas|Kerinchi|Pantai Dalam|Seputeh|Bandar Sri Permaisuri|Desa ParkCity|Batu Caves Selatan"),
-  ...of("Selangor", "Petaling Jaya|Subang Jaya|Shah Alam|Klang|Port Klang|Kajang|Semenyih|Bangi|Bandar Baru Bangi|Puchong|Seri Kembangan|Cyberjaya|Rawang|Selayang|Gombak|Batu Caves|Sungai Buloh|Kota Damansara|Ara Damansara|Mutiara Damansara|Bandar Utama|Bandar Sunway|USJ|Setia Alam|Puncak Alam|Kuala Selangor|Banting|Sepang|Dengkil|Salak Tinggi|Hulu Langat|Sungai Long|Balakong|Bandar Mahkota Cheras|Ulu Klang|Pandan Indah|Kapar|Meru|Bukit Raja|Glenmarie|Bandar Kinrara|Serdang|Beranang|Kota Kemuning|Telok Panglima Garang|Kelana Jaya|Bukit Beruntung|Serendah|Batang Kali|Kuala Kubu Bharu|Sabak Bernam|Jenjarom"),
-  ...of("Negeri Sembilan", "Seremban|Seremban 2|Nilai|Port Dickson|Senawang|Mantin|Lukut|Rembau|Tampin|Bahau|Kuala Pilah|Jelebu|Labu|Rasah|Sendayan|Bandar Sri Sendayan"),
+  ...of("Selangor", "Petaling Jaya|Subang Jaya|Shah Alam|Klang|Port Klang|Kajang|Semenyih|Bangi|Bandar Baru Bangi|Puchong|Seri Kembangan|Cyberjaya|Rawang|Selayang|Gombak|Batu Caves|Sungai Buloh|Kota Damansara|Ara Damansara|Mutiara Damansara|Bandar Utama|Bandar Sunway|USJ|Setia Alam|Puncak Alam|Kuala Selangor|Banting|Sepang|Dengkil|Salak Tinggi|Hulu Langat|Sungai Long|Balakong|Bandar Mahkota Cheras|Ulu Klang|Pandan Indah|Kapar|Meru|Bukit Raja|Glenmarie|Bandar Kinrara|Serdang|Beranang|Kota Kemuning|Telok Panglima Garang|Kelana Jaya|Bukit Beruntung|Bandar Saujana Putra|Bandar Tun Hussein Onn|Ukay Perdana|Serendah|Batang Kali|Kuala Kubu Bharu|Sabak Bernam|Jenjarom"),
+  ...of("Negeri Sembilan", "Seremban|Seremban 2|Nilai|Port Dickson|Senawang|Mantin|Lukut|Rembau|Tampin|Bahau|Kuala Pilah|Jelebu|Labu|Pajam|Rasah|Sendayan|Bandar Sri Sendayan"),
   Putrajaya: "Putrajaya", Cheras: null, Ampang: null, Damansara: null, "Bukit Indah Ampang": "Selangor",
 };
 function of(state: string, names: string) {
@@ -67,7 +67,7 @@ function of(state: string, names: string) {
 
 const UNIT = "(k|ribu|rb|million|mil|mill|m|juta|jt)";
 const NUM = `(?:rm|myr)?\\s*(\\d+(?:\\.\\d+)?)\\s*${UNIT}?`;
-const SQFT = "(?:sq\\.? ?ft|sqft|sf|square feet|kaki persegi|kps|sq\\.? ?feet|ft2)";
+const SQFT = "(?:sq\\.? ?ft|sqft|sqf|sft|sf|square feet|kaki persegi|kps|sq\\.? ?feet|ft2)";
 const BELOW = "(?:below|under|bawah|max(?:imum)?|maksimum|kurang|less|budget|bajet|up to|sampai|hingga|tidak lebih|tak lebih|<=?)";
 const ABOVE = "(?:above|over|atas|min(?:imum)?|lebih|more|from|dari|mulai|at least|sekurangnya|>=?)";
 const THAN = "(?:\\s*(?:than|dari|daripada|of|harga|rm))*\\s*";
@@ -129,14 +129,18 @@ function readFacts(s: Scanner): Facts {
   let short = false;
   if (f.storeys === undefined && (m = s.take(/\b(?:([sdt])s[tl]|ds)\b/))) { f.storeys = { s: 1, d: 2, t: 3 }[m[1] ?? "d"]; short = true; }
 
+  // "No COA required" is about paperwork: co-agency is neither refused nor agreed
+  s.take(/\b(no|not|tak|tidak|x|xpayah|tak payah) ?(perlu|need|payah) (coa|co[ -]?agency)\b|\b(no|tak|tidak) (coa|co[ -]?agency)( form)? (needed|required|perlu)\b/);
   f.coa_status = first([
     [/\b(no|not|tak boleh|tidak boleh|tiada|xboleh|x) (coa|co[ -]?(agency|agent|broke?)|co[ -]?agenc(y|ies))\b/, "No COA"],
     [/\b(boleh |can |allow(ed)? |open (for |to )?)?(coa|co[ -]?agency|co[ -]?agent|co[ -]?brok(e|ing))( allowed| welcome| ok| boleh| yes)?\b/, "COA Allowed"]]);
   f.ad_permission = first([
     [/\b(no|not|do not|don't|tak boleh|tidak boleh|jangan|xboleh) (advertis\w*|ads?|iklan\w*|marketing|blast)\b/, "Not Allowed"],
     [/\b(boleh |can |allow(ed)? (to )?|ok to |free to )(advertis\w*|ads?|iklan\w*|buat iklan)\b|\b(advertis\w*|iklan) (allowed|ok|boleh|dibenarkan)\b/, "Allowed"]]);
+  if (/\b(free|lease) ?hold ?[(&|-]* ?open\b/.test(s.text)) f.bumi_status = "Non-Bumi Lot";
   f.tenure = first([[/\b(free ?hold|fh|(hak milik|pegangan) kekal)\b/, "Freehold"], [/\b(lease ?hold|lh|pajakan)\b/, "Leasehold"]]);
-  f.bumi_status = first([
+  s.take(/\b(can try|boleh try|boleh cuba) (for )?non[ -]?bumi( buyers?)?\b/);
+  f.bumi_status ??= first([
     [/\b(malay reserved?|mrl|(tanah )?ri[sz]ab melayu)( land)?\b/, "Malay Reserve"],
     [/\b(non[ -]?bumi(putera?)?|bukan bumi(putera)?|open title)( lot| unit)?\b/, "Non-Bumi Lot"], [/\bbumi(putera?)?( lot| unit| only)?\b/, "Bumi Lot"]]);
   f.title_type = first([[/\b(strata title|geran strata|hakmilik strata|strata)\b/, "Strata Title"], [/\b(individual title|geran individu)\b/, "Individual Title"], [/\b(master title|geran induk)\b/, "Master Title"]]);
@@ -268,6 +272,52 @@ function groupName(c: string[]) {
 }
 
 // ---------------------------------------------------------------- pasted listing
+// A line that only gives the unit's status, usually on top: "BOOKED", "UNIT NOT AVAILABLE", "HOLD FOR SALE"
+const STATUS_LINE = /^\W*(?:unit\s+|status\s*:\s*)?(?:(?:already |has been |dah |sudah |fully )?(booked|reserved|sold(?: out)?|rented(?: out)?|terjual|disewa|tempahan)|(on hold|hold(?: for (?:sale|rent))?)|(not available|tak available|tidak available|no longer available|off market)|(re-?open(?:ed)?|available again))\W*$/i;
+function readStatus(l: string) {
+  const m = STATUS_LINE.exec(l);
+  if (!m) return undefined;
+  if (m[4]) return "Recheck Required"; // open again, but only the agent can say it still is
+  if (m[3]) return "Withdrawn";
+  return /^(sold|terjual)/i.test(m[1] ?? "") ? "Sold" : /^(rented|disewa)/i.test(m[1] ?? "") ? "Rented" : "Reserved";
+}
+
+// Words that praise or describe any unit. A line made only of these is not a property's name.
+const PRAISE = new Set(("cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +
+  "extend extended newly new superb super good great best nice beautiful cantik city lake pool hill view views open facing freehold leasehold corner cornerlot lot endlot end intermediate spacious land area size huge big large wide " +
+  "backyard house rumah investment invest rental return returns roi yield for below market value price bmv mv urgent sale sell must hot deal listing move in condition guarded gated high ceiling extra only this ground floor level top " +
+  "vacant tenanted basic limited last ready to stay own owner direct and with bumi non strata title well maintained kitchen partially furnished ft sqft x").split(" "));
+const TYPE_WORDS = /\b(storeys?|storie?s|story|sty|single|double|triple|link(ed)?|houses?|terraced?|teres|teras|semi|d|detached|bungalows?|apartments?|condo(minium)?s?|flats?|town ?house|shop ?lots?|rumah)\b/gi;
+const isPraise = (l: string) => /^\W*(walking|walk|near|nearby|dekat|berdekatan|jalan kaki|\d+ ?(min|minutes?|km|m)\b)/i.test(l)
+  || (l.toLowerCase().match(/[a-z]+/g) ?? []).every((w) => PRAISE.has(w));
+const isDetail = (l: string) => /^\W*((rm|myr)\s*\d|\d[\d,.]*\s*(k|mil|juta|sq|sf)\b|\d+\s*(bed|bath|bilik|room|car ?park)|(contact|call|hubungi|whatsapp|pm)\b)|^\W*(asking|price|harga|location|lokasi|area|size|land|tenure|type|build?t)\b.*[:=]/i.test(l);
+
+/** `head` is what comes before the details. `own` leaves out what is only nearby: amenities, access and facilities. */
+function sections(lines: string[]) {
+  const away = /^\W*(near ?by|amenit|acces+[ai]?b|acces+(es)?\b|easy access|kemudahan|akses|facilit|fasiliti|transport|strategic|kelebihan|berdekatan|connectivity|neighbou?rhood|surround)/i;
+  const back = /^\W*((property|unit|house|listing|other|floor)\s+)?(details?|butiran|description|specifications?)\b|^\W*(asking|selling|price|harga|contact|call|hubungi|renovations?)\b/i;
+  const head: string[] = [], own: string[] = [];
+  let inHead = true, isAway = false;
+  for (const l of lines) {
+    if (away.test(l)) { inHead = false; if (/:\s*\S/.test(l)) continue; isAway = true; }
+    else if (back.test(l)) { isAway = false; if (/^\W*((property|unit|house|listing)\s+)?(details?|butiran|description|specifications?)\b/i.test(l)) inHead = false; }
+    if (inHead) head.push(l);
+    if (!isAway) own.push(l);
+  }
+  return { head, own };
+}
+
+/** Known areas in a text, in the order they are named. "Bangsar South" also contains "Bangsar": the longer name is kept. */
+function areasIn(raw: string) {
+  const low = ` ${clean(raw).replace(/[^a-z0-9']+/g, " ")} `.replace(/ (sg|bdr|bkt|kg|tmn)(?= )/g, (_, w: string) => ` ${{ sg: "sungai", bdr: "bandar", bkt: "bukit", kg: "kampung", tmn: "taman" }[w]}`);
+  const found = areaForms().map((a) => ({ name: a.name, at: Math.min(...a.spelled.map((w) => low.indexOf(w)).map((i) => (i < 0 ? Infinity : i))) }))
+    .filter((a) => a.at < Infinity)
+    // "Taman Desa" in Kuala Lumpur, not the start of a longer name such as "Taman Desa Serdang"
+    .filter((a) => a.name !== "Taman Desa" || / taman desa (?=$|\d|(kl|kuala|old|jalan|jln|off|near|for|rm|condo\w*|apartment|terrace)\b)/.test(low))
+    .filter((a) => a.name !== "Bandar Sunway" || !/ sunway semenyih /.test(low));
+  return found.filter((a) => !found.some((b) => b !== a && b.name.toLowerCase().includes(a.name.toLowerCase()))).sort((a, b) => a.at - b.at).map((a) => a.name);
+}
+
 export type ListingDraft = { fields: Record<string, string>; review: string[] };
 
 /** Fills what the text states. Anything absent stays blank; anything unclear is listed for review. */
@@ -293,12 +343,21 @@ export function parseListing(raw: string): ListingDraft {
   set("agent_ren", /\b(?:REN|PEA)\s*[:.-]?\s*(\d{4,6})\b/i.exec(text)?.[0].replace(/\s*[:.-]\s*/, " ").toUpperCase());
   set("agent_name", /(?:^|\n)[^\S\n]*(?:\W*\s*)(?:contact|call|hubungi|agent|ejen|negotiator|pm|whatsapp)\s*(?:person|agent|me)?\s*[:\-–]?\s*([A-Za-z][A-Za-z'@/. ]{1,40}?)\s*(?=[\d+(\n,|–-]|$)/i.exec(text)?.[1]?.trim().replace(/^(me|now|us|for.*|at|di)$/i, ""));
 
-  const plain = text.replace(/https?:\S+/g, " ").replace(phoneRe, " ").replace(/\b(?:REN|PEA|E|VE)\s*[:.-]?\s*\d{4,6}\b/gi, " ").replace(/[^\S\n]+/g, " ");
+  const plain = text.normalize("NFKC").replace(/https?:\S+/g, " ").replace(phoneRe, " ").replace(/\b(?:REN|PEA|E|VE)\s*[:.-]?\s*\d{4,6}\b/gi, " ").replace(/[^\S\n]+/g, " ");
   const lines = plain.split("\n").map((l) => l.replace(/[^\p{L}\p{N}\s.,:;/&()'+\-–%@×x*]/gu, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
   const labelled = (re: string) => lines.map((l) => new RegExp(`^(?:${re})\\s*[:\\-–]\\s*(.{2,120})$`, "i").exec(l)?.[1]?.trim()).find(Boolean);
 
-  const heading = lines.find((l) => /[a-z]{3}/i.test(l) && !/^(for sale|for rent|untuk (dijual|disewa)|wts|wtr|new listing|hot (deal|listing)|sale|rent)\W*$/i.test(l));
-  set("title", (labelled("title|tajuk") ?? heading)?.replace(/^[\s.,:;()\-–*]+|[\s.,:;(\-–*]+$/g, "").slice(0, 200));
+  const { head, own } = sections(lines);
+  const usable = lines.filter((l) => /[a-z]{3}/i.test(l) && !/^\W*(for sale|for rent|untuk (dijual|disewa)|wts|wtr|new listing|hot (deal|listing)|sale|rent)\W*$/i.test(l));
+  // "BOOKED", "CHEAPEST UNIT" or "FLEXIBLE DEPOSIT" on top is the advertisement talking, not the property's name
+  let heading = usable.find((l) => head.includes(l) && !readStatus(l) && !isPraise(l) && !isDetail(l)) ?? usable.find((l) => !readStatus(l)) ?? usable[0] ?? "";
+  const after = lines[lines.indexOf(heading) + 1];
+  const wraps = after && head.includes(after) && !readStatus(after) && !isPraise(after) && !isDetail(after);
+  if (wraps && !heading.replace(TYPE_WORDS, " ").match(/[a-z]{2}/i)) heading = `${heading.replace(/[\s,.]+$/, "")}, ${after}`;
+  if (wraps && /\bkuala$/i.test(heading) && /^lumpur\b/i.test(after)) heading += ` ${after}`;
+  const place1 = wraps && !heading.endsWith(after) ? `${heading}, ${after}` : heading;
+  set("availability", lines.slice(0, 8).map(readStatus).find(Boolean));
+  set("title", (labelled("title|tajuk") ?? heading).replace(/^[\s.,:;()\-–*]+|[\s.,:;(\-–*]+$/g, "").slice(0, 200));
   set("project_name", labelled("project(?: name)?|projek|nama projek|building|property(?: name)?|development"));
   set("full_address", labelled("(?:full )?address|alamat"));
 
@@ -311,12 +370,13 @@ export function parseListing(raw: string): ListingDraft {
   if (maintenance && maintenance < 20_000) set("maintenance_fee", maintenance);
   const mv = pick("market value|bank value|valuation|nilai (?:pasaran|bank|market)|market price|harga pasaran|mv|bv");
   if (mv && mv >= 20_000) set("advertised_market_value", mv);
-  while (s.take(`\\b(?:deposit|booking|installments?|instalments?|ansuran|monthly|bulanan|loan|rebate|cash ?back|legal fees?|utility|commission|komisen|save|jimat|psf|per sqft)${label}${amount}`));
-  while (s.take(`${amount}\\s*(?:psf|per sq ?ft|/ ?sqft|below market|rebate|cash ?back|deposit)`));
+  while (s.take(`\\b(?:deposit|booking|installments?|instalments?|ansuran|monthly|bulanan|loan|rebate|cash ?back|legal fees?|utility|comm(?:ission)?|komisen|save|jimat|psf|per sqft)${label}${amount}`));
+  while (s.take(`${amount}\\s*(?:psf|per sq ?ft|/ ?sqft|below market|rebate|cash ?back|deposit|(?:solid |flat )?(?:commission|komisen))`));
+  s.take(/\b(?:gated|guarded|security|sinking fund)[^;|]{0,40}?\(?\s*rm\s*\d+(?:\.\d+)?\s*(?:\/|per ?)\s*(?:months?|mths?|bulan)\b/);
   const rentWord = "(?:/|per|se|a)?\\s*(?:months?|mths?|mo|bulan|pm)\\b";
   const rentals: number[] = [], sales: number[] = [];
   let m: RegExpExecArray | null;
-  while ((m = s.take(`\\b(?:rm|myr)?\\s*(\\d+(?:\\.\\d+)?)\\s*(k)?\\s*(?:/|per ?|se|a )\\s*(?:months?|mths?|mo|bulan)\\b`))) rentals.push(money(m[1], m[2]));
+  while ((m = s.take(`\\b(?:rm|myr)?\\s*(\\d+(?:\\.\\d+)?)\\s*(k)?\\s*(?:/|per ?|se|a )\\s*(?:months?|mths?|mo|bulan)\\b`))) { const v = money(m[1], m[2]); if (v >= 200) rentals.push(v); }
   while ((m = s.take(`\\b(?:rental|rent|sewa(?:an)?)${label}${amount}(?:\\s*${rentWord})?`))) { const v = money(m[1], m[2]); (v < 100_000 ? rentals : sales).push(v); }
   while ((m = s.take(`\\b(?:asking|selling|sale|sell|harga(?: jual)?|price|jual|now|nett?|offer)${label}${amount}`)) || (m = s.take(`\\b(?:rm|myr)\\s*(\\d+(?:\\.\\d+)?)\\s*${UNIT}?(?![\\w.])`))
     || (m = s.take(`\\b(\\d+(?:\\.\\d+)?)\\s*(k|ribu|million|mil|juta|m)\\b(?!\\s*(?:${SQFT}|x\\s*\\d))`))) {
@@ -325,16 +385,19 @@ export function parseListing(raw: string): ListingDraft {
   }
   const uniq = (a: number[]) => [...new Set(a)];
   set("asking_price", sales[0]);
-  set("rental_price", rentals[0]);
   if (uniq(sales).length > 1) review.push(`More than one price: ${uniq(sales).map(rm).join(", ")}. The first one was used.`);
   if (uniq(rentals).length > 1) review.push(`More than one rental: ${uniq(rentals).map(rm).join(", ")}. The first one was used.`);
-  const saysRent = /\b(for rent|to let|untuk disewa|disewa|wtr)\b/i.test(plain), saysSale = /\b(for sale|dijual|untuk dijual|wts)\b/i.test(plain);
-  set("transaction_type", sales.length && rentals.length ? "For Sale / Rent" : rentals.length || (saysRent && !saysSale && !sales.length) ? "For Rent" : sales.length || saysSale ? "For Sale" : undefined);
-  if (sales.length && rentals.length) review.push("Both a price and a rental were found. If the rental is only the current tenancy, change this to For Sale.");
+  const saysRent = /\b(for rent|to let|untuk disewa|disewa|wtr|(sale|sell|jual) ?(\/|&|or|and|atau|dan) ?(rent|sewa|let))\b/i.test(plain), saysSale = /\b(for sale|dijual|untuk dijual|wts)\b/i.test(plain);
+  // An advertisement that only says "for sale" is quoting what the tenant pays now
+  const tenancy = saysSale && !saysRent && sales.length > 0 && rentals.length > 0;
+  if (tenancy) review.push(`${rm(rentals[0])} a month is mentioned. It was read as the current tenancy, not an offer to rent.`);
+  else set("rental_price", rentals[0]);
+  set("transaction_type", tenancy ? "For Sale" : sales.length && rentals.length ? "For Sale / Rent" : rentals.length || (saysRent && !saysSale && !sales.length) ? "For Rent" : sales.length || saysSale ? "For Sale" : undefined);
+  if (!tenancy && sales.length && rentals.length) review.push("Both a price and a rental were found. If the rental is only the current tenancy, change this to For Sale.");
   if (!sales.length && !rentals.length) review.push("No price found.");
 
   // Sizes
-  const area = (words: string) => { const r = s.take(`\\b(?:${words})\\s*(?:area|size)?\\s*[:=\\-–]?\\s*(\\d+(?:\\.\\d+)?)\\s*(k)?\\s*(?:${SQFT})?(?!\\s*x|[\\w.])`); return r ? money(r[1], r[2]) : undefined; };
+  const area = (words: string) => { const r = s.take(`\\b(?:${words})\\s*(?:area|size)?\\s*[:=\\-–]?\\s*(\\d+(?:\\.\\d+)?)\\s*(k)?\\s*(?:${SQFT})?(?!\\s*x|[\\w.])`); return !r ? undefined : /^\d{1,3}\.\d{3}$/.test(r[1]) && !r[2] ? Number(r[1]) * 1000 : money(r[1], r[2]); }; // "3.208 sq ft" is 3,208
   set("built_up_sqft", area("built[ -]?up|build[ -]?up|bu|b/u|keluasan binaan|luas binaan"));
   set("land_sqft", area("land|la|l/a|lot size|luas tanah|keluasan tanah|plot"));
   if ((m = s.take(/\b(\d{2,3}(?:\.\d)?)\s*(?:'|ft|kaki)?\s*x\s*(\d{2,3}(?:\.\d)?)\s*(?:'|ft\b|kaki\b)?/))) {
@@ -345,15 +408,18 @@ export function parseListing(raw: string): ListingDraft {
   const loose = s.take(`\\b(\\d+(?:\\.\\d+)?)\\s*(k)?\\s*${SQFT}\\b\\s*(built[ -]?up|bu|land|la)?`);
 
   const x = readFacts(s);
+  // The name line decides the type, then the property's own details. A shop or office nearby does not.
+  const named = readFacts(new Scanner(heading));
+  const kinds = /\bshop apartment/i.test(heading) ? ["Apartment"] : named.categories.length ? named.categories : readFacts(new Scanner(own.join(" ; "))).categories;
+  x.storeys = named.storeys ?? x.storeys;
   if (loose) {
     const n = money(loose[1], loose[2]);
-    const isLand = loose[3] ? /^la/.test(loose[3]) : x.categories.length > 0 && x.categories.every((c) => LANDS.includes(c));
+    const isLand = loose[3] ? /^la/.test(loose[3]) : kinds.length > 0 && kinds.every((c) => LANDS.includes(c));
     if (!fields[isLand ? "land_sqft" : "built_up_sqft"]) {
       set(isLand ? "land_sqft" : "built_up_sqft", n);
-      if (!loose[3] && !isLand && !x.categories.every((c) => HIGHRISE.includes(c))) review.push(`${n.toLocaleString("en-MY")} sqft is not labelled. It was entered as built-up.`);
+      if (!loose[3] && !isLand && !kinds.every((c) => HIGHRISE.includes(c))) review.push(`${n.toLocaleString("en-MY")} sqft is not labelled. It was entered as built-up.`);
     }
   }
-  const kinds = x.categories;
   const isTerrace = kinds.length >= 4 && TERRACES.every((c) => kinds.includes(c));
   if (isTerrace) set("category", x.storeys === 1 ? TERRACES[1] : x.storeys && x.storeys < 3 ? TERRACES[2] : x.storeys && x.storeys < 4 ? TERRACES[3] : TERRACES[0]);
   else if (kinds.length === 1) set("category", kinds[0]);
@@ -370,16 +436,16 @@ export function parseListing(raw: string): ListingDraft {
   set("commission", /\b(?:comm?(?:ission)?|komisen)\s*[:\-]?\s*((?:\d+(?:\.\d+)?\s*%|\d{2}\s*[:/]\s*\d{2})(?: (?:sharing|split|share))?)/i.exec(plain)?.[1]);
 
   // Location: a label wins, then a well-known area named in the text
-  const low = ` ${clean(plain).replace(/[^a-z0-9']+/g, " ")} `;
-  const found = areaForms().filter((a) => a.spelled.some((w) => low.includes(w))).map((a) => a.name);
-  // "Bangsar South" also contains "Bangsar": keep the longer name
-  const areas = found.filter((a) => !found.some((b) => b !== a && b.toLowerCase().includes(a.toLowerCase())));
+  // The name line usually ends with the area, after a comma: "Vista Alam, Seksyen 14, Shah Alam"
+  const inName = [place1.slice(place1.indexOf(",") + 1), place1].map(areasIn).find((a) => a.length) ?? [];
+  const areas = inName.length ? inName : areasIn(own.join(" ; "));
   const place = labelled("location|lokasi|area|kawasan");
   const inPlace = place && areas.find((a) => clean(place).includes(a.toLowerCase()));
   set("area", inPlace ?? (place ? place.split(",")[0].slice(0, 120) : areas[0]));
-  if (!place && areas.length > 1) review.push(`More than one area named: ${areas.slice(0, 5).join(", ")}. The first one was used.`);
-  const states = STATE_WORDS.filter(([re]) => re.test(low)).map(([, st]) => st);
-  set("state", (fields.area && AREAS[fields.area]) || (states.length === 1 ? states[0] : undefined));
+  if (!place && !inName.length && areas.length > 1) review.push(`More than one area named: ${areas.slice(0, 5).join(", ")}. The first one was used.`);
+  const statesIn = (raw: string) => { const low = ` ${clean(raw).replace(/[^a-z0-9']+/g, " ")} `; return STATE_WORDS.map(([re, st]) => ({ st, at: low.search(new RegExp(`${re.source}(?!.*${re.source})`)) })).filter((x) => x.at >= 0).sort((a, b) => b.at - a.at).map((x) => x.st); };
+  const states = statesIn(plain);
+  set("state", (fields.area && AREAS[fields.area]) || statesIn(place1)[0] || (states.length === 1 ? states[0] : undefined));
   if (!fields.area) review.push("Area not found.");
   else if (!fields.state) review.push("State is not stated.");
 

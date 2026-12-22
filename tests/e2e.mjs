@@ -5,6 +5,7 @@
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { createRequire } from "node:module";
 
@@ -441,7 +442,7 @@ async function telegramFlow() {
   const saved = (await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text;
   assert.match(saved, /^1 saved\n\nML-\d+ Tele Contoh/);
   assert.match((await send(dm("Tele Contoh condo Sentul\nRM410k 3R2B", origin))).text, /1 already in your list/);
-  assert.match((await send(dm("Tele Contoh condo Sentul\nRM395k 3R2B", origin))).text, /1 price updated/);
+  assert.match((await send(dm("Tele Contoh condo Sentul\nRM395k 3R2B", origin))).text, /1 price or status updated/);
   assert.match((await send(dm("ok"))).text, /not saved/);
   await p.goto(saved.match(/http\S+/)[0]);
   await p.getByRole("heading", { name: /Tele Contoh/ }).waitFor();
@@ -463,10 +464,12 @@ async function telegramFlow() {
   await toast(p, "Channel allowed");
   await send(post(11, "Saluran Contoh teres Nilai RM390k"));
   await send(post(11, "Saluran Contoh teres Nilai RM370k", "edited_channel_post"));
+  await send(post(11, "BOOKED ❌❌❌\nSaluran Contoh teres Nilai RM370k", "edited_channel_post"));
   await send(post(12, "Selamat pagi semua"));
   await p.goto("/master?q=saluran");
   await p.getByText("1 listing found").waitFor();
   await p.getByText("RM 370,000").locator("visible=true").first().waitFor();
+  await p.getByText("Reserved", { exact: true }).locator("visible=true").first().waitFor();
   await p.goto("/master/telegram", { waitUntil: "networkidle" });
   await p.getByText("Allowed by Ali, WhatsApp").waitFor();
   await shot(p, "telegram");
@@ -1236,6 +1239,22 @@ async function assistantFlow() {
   await p.context().close();
 }
 await assistantFlow();
+// ------------------------------------------------------------ backup
+await page.goto("/settings");
+const [saved] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download backup" }).click()]);
+assert.match(saved.suggestedFilename(), /^hartaos-backup-\d{4}-\d\d-\d\d\.json$/);
+const backup = JSON.parse(await readFile(await saved.path(), "utf8"));
+assert.equal(backup.records, Object.values(backup.tables).reduce((n, rows) => n + rows.length, 0));
+assert.ok(backup.tables.properties.length && backup.tables.leads.length && backup.tables.master_listings.length);
+assert.ok(backup.tables.assistant_chats.length && backup.tables.assistant_messages.length && !backup.tables.assistant_settings);
+assert.ok(!backup.tables.telegram_bots && !backup.tables.submission_links && Object.values(backup.tables).flat().every((r) => !r.demo));
+await toast(page, "Backup downloaded");
+await page.route("**/rest/v1/leads*", (r) => r.fulfill({ status: 500, body: "{}" }));
+await page.getByRole("button", { name: "Download backup" }).click();
+await toast(page, "no file was saved");
+await page.unroute("**/rest/v1/leads*");
+problems.splice(0, problems.length, ...problems.filter((x) => !(x.includes("/settings") && x.includes("500"))));
+ok("backup holds every real record and no keys; a failed read saves no file");
 
 // ------------------------------------------------------------ small screens
 const overflows = [];

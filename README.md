@@ -11,7 +11,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
    `vercel.json` runs the app in Singapore too, so each page does not cross the world to reach the database. Change both together.
-2. Open **SQL Editor** and run the fourteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_assistant`).
+2. Open **SQL Editor** and run the fifteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_status_from_posts`, `…15_assistant`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -160,6 +160,12 @@ After six quiet seconds `src/lib/assistant/run.ts` asks Claude for one structure
 time or second question) and decides when a person is needed; `assistant_save_turn` has the last word on whether it may still be sent. A send with an uncertain result is never repeated.
 
 **Live** needs all sixteen test conversations in `scenarios.ts` to pass on the current instructions. Changing `prompt.ts`, the model or the service text returns it to Draft.
+
+## Backup
+
+**Settings > Backup** saves every real record as one JSON file, read with the owner's own access. It leaves out photo files, the bot and
+submission-link keys, and price estimates, which are worked out again. To put it back, see the top of `scripts/restore-backup.mjs`.
+A new table must be listed in `src/lib/backup.ts` or the app does not compile.
 
 ## Adding modules later
 
