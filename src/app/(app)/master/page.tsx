@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ListPlus, SearchX } from "lucide-react";
+import { ListPlus, SearchX, Upload } from "lucide-react";
 import { MasterFilters, type MasterOptions } from "@/components/master/master-filters";
 import { MasterCards, MasterCompact, MasterTable } from "@/components/master/master-results";
 import { MasterSearchBar, SaveSearchButton, SearchShortcuts } from "@/components/master/search-bar";
@@ -25,7 +25,12 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
   const used = Object.keys(params).filter((k) => !["view", "page", "sort"].includes(k) && param(params, k));
   const query = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && v && !["page", "view"].includes(k) ? [[k, v]] : []))).toString();
   const tabHref = (t: string) => { const u = new URLSearchParams(query); u.delete("tab"); if (t) u.set("tab", t); if (view) u.set("view", view); return `/master?${u}`; };
-  const add = <Button asChild><Link href="/master/new"><ListPlus />Add listing</Link></Button>;
+  const add = (
+    <>
+      <Button asChild variant="outline" className="bg-card"><Link href="/master/import"><Upload />Import</Link></Button>
+      <Button asChild><Link href="/master/new"><ListPlus />Add listing</Link></Button>
+    </>
+  );
   const cards = [
     ["Total listings", s.total, ""], ["Posted today", s.today, "days=1"], ["This week", s.week, "tab=new"], ["Available", s.available, "availability=Available"],
     ["To verify", s.unverified, "availability=Unverified|Recheck Required"], ["COA allowed", s.coa, "coa_status=COA Allowed"], ["Available, ads allowed", s.ad_allowed, "availability=Available&ad_permission=Allowed"], ["Price reduced", s.dropped, "tab=drops"],
@@ -49,7 +54,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
       <nav aria-label="Listing groups" className="mt-4 flex gap-1 overflow-x-auto border-b">
         {MASTER_TABS.map(([t, label]) => (
           <Link key={label} href={tabHref(t)} scroll={false} aria-current={tab === t ? "page" : undefined}
-            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}</Link>
+            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}{t === "review" && s.review > 0 && ` (${s.review.toLocaleString()})`}</Link>
         ))}
       </nav>
       {(s.total > 0 || used.length > 0) && <MasterFilters options={options.data as unknown as MasterOptions} />}
@@ -66,7 +71,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
         )}
         {!rows.length ? (
           used.length || page > 1 ? <EmptyState icon={SearchX} title="No listings match" description="Try fewer words or a wider price. Listings that do not state a price, size or room count are left out when you search by it." />
-            : <EmptyState icon={ListPlus} title="Your Master List is empty" description="Copy a listing you are allowed to keep, paste it in, and the form fills itself.">{add}</EmptyState>
+            : <EmptyState icon={ListPlus} title="Your Master List is empty" description="Paste in one listing, or import many at once from Excel, CSV or copied messages.">{add}</EmptyState>
         ) : view === "cards" ? <MasterCards rows={rows} /> : view === "compact" ? <MasterCompact rows={rows} /> : (
           <><MasterTable rows={rows} className="max-md:hidden" /><MasterCompact rows={rows} className="md:hidden" /></>
         )}

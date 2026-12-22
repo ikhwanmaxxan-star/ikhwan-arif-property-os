@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone } from "lucide-react";
-import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MasterFavourite, QuickSelect } from "@/components/master/controls";
+import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES } from "@/lib/constants";
@@ -48,6 +48,12 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
         <ArchiveButton id={l.id} archived={l.archived} />
         <DeleteListing id={l.id} code={l.code} />
       </PageHeader>
+      {l.review_note && (
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-3 rounded-lg bg-[#fdf3e0] px-4 py-3 text-sm text-[#6b4000]">
+          <div className="min-w-0"><p className="font-medium">Please check</p><p className="break-words whitespace-pre-line">{l.review_note}</p></div>
+          <MarkChecked id={l.id} />
+        </div>
+      )}
       <div className="grid gap-5 lg:grid-cols-3">
         <div className="min-w-0 space-y-5 lg:order-2">
           <Panel>

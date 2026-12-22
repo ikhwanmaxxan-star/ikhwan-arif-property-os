@@ -337,7 +337,69 @@ async function masterFlow() {
   await p.context().close();
   return url;
 }
+async function importFlow() {
+  const p = await newPage(state);
+  const summary = p.getByTestId("import-summary");
+  const load = async (files) => { await p.goto("/master/import", { waitUntil: "networkidle" }); await p.getByLabel("Listing file").setInputFiles(files); };
+  const csv = (name, body) => ({ name, mimeType: "text/csv", buffer: Buffer.from(body) });
+  const go = async (n, result) => {
+    const button = p.getByRole("button", { name: `Import ${n}`, exact: true });
+    assert.equal(await button.isDisabled(), true, "permission is asked first");
+    await p.getByRole("checkbox").click();
+    await button.click();
+    await p.getByText(result).waitFor({ timeout: 40_000 });
+  };
+  await load(csv("x.pdf", "x"));
+  await p.getByText("Choose an Excel (.xlsx), CSV or JSON file.").waitFor();
+  await load("tests/fixtures/listings.xlsx");
+  await p.getByLabel("Harga (RM) goes to").waitFor();
+  assert.equal(await p.getByLabel("Pegangan goes to").inputValue(), "tenure");
+  assert.equal(await summary.innerText(), "2 ready to import, 1 of them with something to check later. 1 will be left out");
+  await p.getByLabel("If a listing does not say sale or rent").selectOption("For Sale");
+  await p.getByText('Asking price not understood: "call me".').waitFor();
+  await p.getByLabel("Telegram channel or source").first().fill("Contoh Import");
+  await shot(p, "import");
+  await go("3 listings", "3 added, 0 prices updated, 0 already in your list");
+  await shot(p, "import-done");
+  await p.getByRole("link", { name: "View these listings" }).click();
+  await p.getByText("3 listings found").waitFor();
+  ok("Excel import: Malay headings, dates, unclear values flagged");
+
+  const head = "Nama,Harga,Lokasi,Link\n";
+  await load(csv("again.csv", `${head}Import Contoh A,440k,Gombak,https://t.me/import/1\nImport Contoh B,1.3m,Rawang,https://t.me/import/2\n"Import, D",300k,Nilai,\n`));
+  await go("3 listings", "1 added, 1 prices updated, 1 already in your list");
+  await p.goto("/master?tab=drops&q=contoh+a");
+  await p.getByText("RM 15,000 lower").locator("visible=true").first().waitFor();
+  await p.goto("/master?tab=review&q=contoh+c");
+  await p.getByRole("link", { name: "Import Contoh C" }).locator("visible=true").first().click();
+  await p.getByRole("button", { name: "Mark as checked" }).click();
+  await toast(p, "Marked as checked");
+  await p.getByText("Please check").waitFor({ state: "detached" });
+  ok("CSV import: price update, no doubles, review list");
+
+  await p.goto("/master/import");
+  await p.getByRole("tab", { name: "Paste messages" }).click();
+  await p.getByRole("textbox", { name: "Messages" }).fill("Paste Contoh condo Sentul\nRM410k 3R2B\n-----\nPaste Contoh teres Nilai\nRM390k FH");
+  await go("2 listings", "2 added, 0 prices updated, 0 already in your list");
+
+  const N = 3000;
+  await load({ name: "big.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(Array.from({ length: N }, (_, i) => ({ title: `Bulk ${i}`, price: 200000 + i, area: "Bahau", description: `Unit ${i} near shops. `.repeat(20) })))) });
+  const t = Date.now();
+  await go("3,000 listings", "3,000 added, 0 prices updated, 0 already in your list");
+  ok(`JSON import of ${N} listings in ${((Date.now() - t) / 1000).toFixed(1)}s; pasted messages split`);
+  await p.goto("/master/import");
+  for (const name of ["big.json", "again.csv", "Pasted text", "listings.xlsx"]) {
+    await p.getByRole("listitem").filter({ has: p.getByRole("link", { name, exact: true }) }).getByRole("button", { name: "Undo" }).click();
+    await p.getByRole("alertdialog").getByRole("button", { name: "Undo import" }).click();
+    await p.getByRole("link", { name, exact: true }).waitFor({ state: "detached" });
+  }
+  await p.goto("/master?q=bulk");
+  await p.getByText("0 listings found").waitFor();
+  ok("imports undone");
+  await p.context().close();
+}
 const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
+await importFlow();
 
 await page.goto("/master?q=harmoni");
 await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
@@ -431,7 +493,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

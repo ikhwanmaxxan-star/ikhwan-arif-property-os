@@ -79,12 +79,22 @@ const money = (n: string, unit?: string) =>
 const clean = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[’‘`]/g, "'")
   .replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/[×✕*]/g, "x");
 
+const compiled = new Map<string, RegExp>();
+let forms: { name: string; spelled: string[] }[] | undefined;
+/** Each known area with its spellings, worked out once because imports read thousands of listings. */
+const areaForms = () => (forms ??= Object.keys(AREAS).map((name) => {
+  const low = clean(name);
+  return { name, spelled: (SAME.find((g) => g[0] === low)?.filter((w) => w.length > 3) ?? [low]).map((w) => ` ${w} `) };
+}));
+
 class Scanner {
   text: string;
   constructor(s: string) { this.text = ` ${clean(s).replace(/\s+/g, " ")} `; }
   /** Finds a phrase, removes it so nothing else can claim it, and returns the match. */
   take(re: RegExp | string): RegExpExecArray | null {
-    const m = new RegExp(re instanceof RegExp ? re.source : re).exec(this.text);
+    let r = re instanceof RegExp ? re : compiled.get(re);
+    if (!r) { r = new RegExp(re as string); compiled.set(re as string, r); }
+    const m = r.exec(this.text);
     if (m) this.text = `${this.text.slice(0, m.index)} | ${this.text.slice(m.index + m[0].length)}`;
     return m;
   }
@@ -351,13 +361,11 @@ export function parseListing(raw: string): ListingDraft {
 
   // Location: a label wins, then a well-known area named in the text
   const low = ` ${clean(plain).replace(/[^a-z0-9']+/g, " ")} `;
-  const long = (n: string) => clean(n);
-  const spelled = (name: string) => SAME.find((g) => g[0] === long(name))?.filter((w) => w.length > 3) ?? [long(name)];
-  const found = Object.keys(AREAS).filter((n) => spelled(n).some((w) => low.includes(` ${w} `)));
+  const found = areaForms().filter((a) => a.spelled.some((w) => low.includes(w))).map((a) => a.name);
   // "Bangsar South" also contains "Bangsar": keep the longer name
-  const areas = found.filter((a) => !found.some((b) => b !== a && long(b).includes(long(a))));
+  const areas = found.filter((a) => !found.some((b) => b !== a && b.toLowerCase().includes(a.toLowerCase())));
   const place = labelled("location|lokasi|area|kawasan");
-  const inPlace = place && areas.find((a) => clean(place).includes(long(a)));
+  const inPlace = place && areas.find((a) => clean(place).includes(a.toLowerCase()));
   set("area", inPlace ?? (place ? place.split(",")[0].slice(0, 120) : areas[0]));
   if (!place && areas.length > 1) review.push(`More than one area named: ${areas.slice(0, 5).join(", ")}. The first one was used.`);
   const states = STATE_WORDS.filter(([re]) => re.test(low)).map(([, st]) => st);

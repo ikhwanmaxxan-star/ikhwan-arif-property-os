@@ -187,6 +187,54 @@ export type Database = {
           },
         ];
       };
+      import_jobs: {
+        Row: {
+          added: number;
+          created_at: string;
+          failed: number;
+          file_name: string;
+          id: string;
+          kind: string;
+          repeated: number;
+          source_channel: string | null;
+          updated: number;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          added?: number;
+          created_at?: string;
+          failed?: number;
+          file_name: string;
+          id?: string;
+          kind: string;
+          repeated?: number;
+          source_channel?: string | null;
+          updated?: number;
+          user_id?: string;
+        };
+        Update: {
+          added?: number;
+          created_at?: string;
+          failed?: number;
+          file_name?: string;
+          id?: string;
+          kind?: string;
+          repeated?: number;
+          source_channel?: string | null;
+          updated?: number;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "import_jobs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       lead_activities: {
         Row: {
           activity_type: string;
@@ -522,6 +570,7 @@ export type Database = {
           full_address: string | null;
           furnishing: string | null;
           id: string;
+          import_id: string | null;
           is_favourite: boolean;
           kind: string;
           land_dimensions: string | null;
@@ -544,8 +593,10 @@ export type Database = {
           property_id: string | null;
           renovation: string | null;
           rental_price: number | null;
+          review_note: string | null;
           search_text: string | null;
           source_channel: string | null;
+          source_key: string | null;
           source_url: string | null;
           state: string | null;
           storeys: number | null;
@@ -591,6 +642,7 @@ export type Database = {
           full_address?: string | null;
           furnishing?: string | null;
           id?: string;
+          import_id?: string | null;
           is_favourite?: boolean;
           kind?: never;
           land_dimensions?: string | null;
@@ -613,8 +665,10 @@ export type Database = {
           property_id?: string | null;
           renovation?: string | null;
           rental_price?: number | null;
+          review_note?: string | null;
           search_text?: never;
           source_channel?: string | null;
+          source_key?: string | null;
           source_url?: string | null;
           state?: string | null;
           storeys?: number | null;
@@ -659,6 +713,7 @@ export type Database = {
           full_address?: string | null;
           furnishing?: string | null;
           id?: string;
+          import_id?: string | null;
           is_favourite?: boolean;
           kind?: never;
           land_dimensions?: string | null;
@@ -681,8 +736,10 @@ export type Database = {
           property_id?: string | null;
           renovation?: string | null;
           rental_price?: number | null;
+          review_note?: string | null;
           search_text?: never;
           source_channel?: string | null;
+          source_key?: string | null;
           source_url?: string | null;
           state?: string | null;
           storeys?: number | null;
@@ -698,6 +755,13 @@ export type Database = {
           video_url?: string | null;
         };
         Relationships: [
+          {
+            foreignKeyName: "master_listings_import_id_user_id_fkey";
+            columns: ["import_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "import_jobs";
+            referencedColumns: ["id", "user_id"];
+          },
           {
             foreignKeyName: "master_listings_property_id_user_id_fkey";
             columns: ["property_id", "user_id"];
@@ -1507,6 +1571,7 @@ export type Database = {
       };
     };
     Functions: {
+      correct_terms: { Args: { terms: Json; uid: string }; Returns: Json };
       dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
       find_duplicate_properties: {
         Args: {
@@ -1529,12 +1594,13 @@ export type Database = {
           title: string;
         }[];
       };
+      import_master: { Args: { p_failed: number; p_job: string; p_rows: Json }; Returns: Json };
       is_registration_open: { Args: Record<PropertyKey, never>; Returns: boolean };
       kl_today: { Args: Record<PropertyKey, never>; Returns: string };
       make_code: { Args: { n: number; prefix: string }; Returns: string };
       master_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
       master_stats: { Args: Record<PropertyKey, never>; Returns: Json };
-      master_term: { Args: { alts: Json; col: string; fuzzy: boolean }; Returns: string };
+      master_term: { Args: { alts: Json; col: string }; Returns: string };
       normalize_phone: { Args: { p: string }; Returns: string };
       normalize_text: { Args: { p: string }; Returns: string };
       property_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
@@ -1543,6 +1609,7 @@ export type Database = {
       search_master: { Args: { p: Json }; Returns: Json };
       set_main_image: { Args: { p_image: string }; Returns: undefined };
       task_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+      undo_import: { Args: { p_job: string }; Returns: number };
     };
     Enums: {
       [_ in never]: never;

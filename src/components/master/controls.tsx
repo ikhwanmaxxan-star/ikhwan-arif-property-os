@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Archive, ArchiveRestore, Copy, Heart, Loader2, Trash2 } from "lucide-react";
+import { Archive, ArchiveRestore, Check, Copy, Heart, Loader2, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
@@ -46,6 +46,11 @@ export function ArchiveButton({ id, archived }: { id: string; archived: boolean 
       {pending ? <Loader2 className="animate-spin" /> : archived ? <ArchiveRestore /> : <Archive />}{archived ? "Restore" : "Archive"}
     </Button>
   );
+}
+
+export function MarkChecked({ id }: { id: string }) {
+  const { pending, run } = useFormAction();
+  return <Button size="sm" variant="outline" className="bg-card text-foreground" disabled={pending} onClick={() => run(() => updateListing(id, "review_note", null), () => { toast.success("Marked as checked"); })}><Check />Mark as checked</Button>;
 }
 
 export function DeleteListing({ id, code }: { id: string; code: string }) {

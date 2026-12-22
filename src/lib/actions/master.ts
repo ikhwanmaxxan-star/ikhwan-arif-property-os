@@ -32,6 +32,7 @@ const quick = z.discriminatedUnion("field", [
   z.object({ field: z.literal("availability"), value: z.enum(AVAILABILITIES) }),
   z.object({ field: z.literal("coa_status"), value: z.enum(COA_STATUSES) }),
   z.object({ field: z.literal("ad_permission"), value: z.enum(AD_PERMISSIONS) }),
+  z.object({ field: z.literal("review_note"), value: z.null() }),
   z.object({ field: z.literal("archived"), value: z.boolean() }),
 ]);
 export async function updateListing(id: string, field: string, value: unknown): Promise<Result> {

@@ -67,6 +67,18 @@ select pg_temp.must_be('search ignores what does not fit', $$select search_maste
 select pg_temp.must_be('close spelling', $$select (search_master('{"terms":[["wangsa majoo"]]}') ->> 'total') || (search_master('{"terms":[["wangsa majoo"]]}') ->> 'fuzzy')$$, '1true');
 select pg_temp.must_be('search text is never run as SQL', $$select search_master('{"terms":[["'' or 1=1 --"]],"sort":"id; drop table leads"}') ->> 'total'$$, '0');
 
+-- Imports
+insert into import_jobs (id, file_name, kind) values ('40000000-0000-4000-8000-000000000001', 'a.csv', 'CSV'), ('40000000-0000-4000-8000-000000000002', 'b.csv', 'CSV');
+create function pg_temp.import(job text, price int) returns text language sql as $$
+  select import_master(job::uuid, jsonb_build_array(jsonb_build_object('source_key', 'u:t.me/x/1', 'title', 'Imported', 'transaction_type', 'For Sale', 'asking_price', price,
+    'property_id', '10000000-0000-4000-8000-000000000001', 'user_id', '00000000-0000-4000-8000-00000000000b')), 0)::text $$;
+select pg_temp.must_be('import adds', $$select pg_temp.import('40000000-0000-4000-8000-000000000001', 500000)$$, '{"added" : 1, "updated" : 0, "repeated" : 0}');
+select pg_temp.must_be('import cannot set owner or linked property', $$select (user_id = auth.uid() and property_id is null)::text from master_listings where title = 'Imported'$$, 'true');
+select pg_temp.must_be('same import is not doubled', $$select pg_temp.import('40000000-0000-4000-8000-000000000001', 500000)$$, '{"added" : 0, "updated" : 0, "repeated" : 1}');
+select pg_temp.must_be('new price updates', $$select pg_temp.import('40000000-0000-4000-8000-000000000002', 480000)$$, '{"added" : 0, "updated" : 1, "repeated" : 0}');
+select pg_temp.must_be('imported price drop is recorded', $$select previous_price::int || '>' || asking_price::int from master_listings where title = 'Imported'$$, '500000>480000');
+select pg_temp.must_be('undoing the second import keeps the first', $$select undo_import('40000000-0000-4000-8000-000000000002')::text || (select count(*) from master_listings where title = 'Imported')$$, '01');
+
 -- Account B sees and changes nothing
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 do $$
@@ -74,7 +86,7 @@ declare t text; n int;
 begin
   foreach t in array array['properties','property_images','leads','lead_notes','lead_activities','follow_up_tasks',
     'calendar_events','property_lead_relationships',
-    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','properties_view','leads_view','follow_up_tasks_view'] loop
+    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','properties_view','leads_view','follow_up_tasks_view'] loop
     execute format('select count(*) from %I', t) into n;
     if n <> 0 then raise exception 'FAILED: B reads % rows of %', n, t; end if;
     if t not like '%_view' then
@@ -91,6 +103,8 @@ select pg_temp.must_be('B close-spelling search finds nothing of A', $$select se
 select pg_temp.must_be('B master figures are empty', $$select master_stats() ->> 'total'$$, '0');
 select pg_temp.must_be('B filter lists are empty', $$select (master_filter_options()::text like '%Wangsa%')::text$$, 'false');
 select pg_temp.must_fail('B adds a note to A''s listing', $$insert into master_notes (listing_id, body) values ('30000000-0000-4000-8000-000000000001', 'x')$$);
+select pg_temp.must_fail('B imports into A''s import', $$select pg_temp.import('40000000-0000-4000-8000-000000000001', 1)$$);
+select pg_temp.must_be('B cannot undo A''s import', $$select undo_import('40000000-0000-4000-8000-000000000001')::text$$, '0');
 select pg_temp.must_fail('B adds a listing as A', $$insert into master_listings (user_id, title, transaction_type) values ('00000000-0000-4000-8000-00000000000a', 'xxx', 'For Sale')$$);
 select pg_temp.must_fail('B calls the spelling helper directly', $$select correct_terms('00000000-0000-4000-8000-00000000000a', '[["x"]]')$$);
 select pg_temp.must_fail('B inserts as A', $$insert into leads (user_id, full_name, phone, category) values ('00000000-0000-4000-8000-00000000000a', 'x y', '0111111111', 'Buyer')$$);
@@ -106,6 +120,7 @@ set local role anon;
 select pg_temp.must_fail('anon reads leads', 'select * from leads');
 select pg_temp.must_fail('anon reads properties_view', 'select * from properties_view');
 select pg_temp.must_fail('anon searches', $$select search_master('{}')$$);
+select pg_temp.must_fail('anon imports', $$select import_master('40000000-0000-4000-8000-000000000001', '[]', 0)$$);
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
 select pg_temp.must_fail('anon runs reports', 'select report_data()');
 reset role;
