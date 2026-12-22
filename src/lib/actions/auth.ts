@@ -7,7 +7,11 @@ import { newPasswordSchema, signInSchema, signUpSchema } from "@/lib/validation"
 import { fail, invalid } from "./helpers";
 
 type Input = Record<string, unknown>;
-const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+// On Vercel the app's own address is provided automatically, so NEXT_PUBLIC_SITE_URL is only needed elsewhere.
+const siteUrl = () => {
+  const vercel = process.env.VERCEL_PROJECT_PRODUCTION_URL;
+  return (process.env.NEXT_PUBLIC_SITE_URL || (vercel ? `https://${vercel}` : "http://localhost:3000")).replace(/\/$/, "");
+};
 
 export async function signIn(input: Input): Promise<Result> {
   const p = signInSchema.safeParse(input);

@@ -17,15 +17,11 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 2. App (Vercel)
 
 1. Push this folder to a **private** GitHub repository and import it in Vercel.
-2. Add the environment variables from `.env.example`:
+2. Deploy. The live project's public address and publishable key are already in `.env.production`, and Vercel supplies the
+   app's own address, so there is nothing to fill in.
 
-| Name | Value |
-|---|---|
-| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
-| `NEXT_PUBLIC_SITE_URL` | Your app's address, e.g. `https://your-app.vercel.app` |
-
-3. Deploy. These values are built into the app, so redeploy after changing them.
+To use another Supabase project, edit `.env.production` or set the names in `.env.example` in Vercel, then redeploy. On a host
+other than Vercel, also set `NEXT_PUBLIC_SITE_URL` to the app's address.
 
 ### 3. Connect the two
 
