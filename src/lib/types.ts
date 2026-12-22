@@ -1,0 +1,31 @@
+import type { Database } from "./database.types";
+
+type T = Database["public"]["Tables"];
+type V = Database["public"]["Views"];
+
+export type Profile = T["users"]["Row"];
+export type PropertyRow = T["properties"]["Row"];
+export type LeadRow = T["leads"]["Row"];
+export type TaskRow = T["follow_up_tasks"]["Row"];
+export type EventRow = T["calendar_events"]["Row"];
+export type NoteRow = T["lead_notes"]["Row"];
+export type ActivityRow = T["lead_activities"]["Row"];
+export type ImageRow = T["property_images"]["Row"];
+
+// Postgres reports every view column as nullable; the base columns are not.
+export type Property = PropertyRow & {
+  effective_status: string;
+  effective_listing_status: string;
+  main_image_path: string | null;
+};
+export type Lead = LeadRow & Pick<V["leads_view"]["Row"], "next_follow_up_at" | "last_contact_at"> & { needs_follow_up: boolean };
+export type Task = TaskRow & { due_date: string; effective_status: string } & Pick<
+  V["follow_up_tasks_view"]["Row"],
+  "lead_name" | "lead_code" | "lead_phone" | "lead_whatsapp" | "property_title" | "property_code"
+>;
+export type SignedImage = Pick<ImageRow, "id" | "is_main" | "storage_path"> & { url: string; thumb: string };
+export type PickerOption = { id: string; label: string; hint: string };
+
+export type Result<T = undefined> =
+  | { ok: true; data: T }
+  | { ok: false; error: string; fieldErrors?: Record<string, string> };

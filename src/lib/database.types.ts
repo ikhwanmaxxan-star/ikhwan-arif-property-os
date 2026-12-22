@@ -1,0 +1,1235 @@
+export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+
+export type Database = {
+  graphql_public: {
+    Tables: {
+      [_ in never]: never;
+    };
+    Views: {
+      [_ in never]: never;
+    };
+    Functions: {
+      graphql: { Args: { extensions?: Json; operationName?: string; query?: string; variables?: Json }; Returns: Json };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+  public: {
+    Tables: {
+      calendar_events: {
+        Row: {
+          created_at: string;
+          ends_at: string;
+          event_type: string;
+          id: string;
+          lead_id: string | null;
+          location: string | null;
+          notes: string | null;
+          property_id: string | null;
+          starts_at: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          ends_at: string;
+          event_type: string;
+          id?: string;
+          lead_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          property_id?: string | null;
+          starts_at: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          ends_at?: string;
+          event_type?: string;
+          id?: string;
+          lead_id?: string | null;
+          location?: string | null;
+          notes?: string | null;
+          property_id?: string | null;
+          starts_at?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "calendar_events_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "calendar_events_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "calendar_events_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "calendar_events_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      follow_up_tasks: {
+        Row: {
+          code: string;
+          completed_at: string | null;
+          created_at: string;
+          description: string | null;
+          due_at: string;
+          id: string;
+          lead_id: string | null;
+          priority: string;
+          property_id: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          code?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          description?: string | null;
+          due_at: string;
+          id?: string;
+          lead_id?: string | null;
+          priority?: string;
+          property_id?: string | null;
+          status?: string;
+          title: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          code?: string;
+          completed_at?: string | null;
+          created_at?: string;
+          description?: string | null;
+          due_at?: string;
+          id?: string;
+          lead_id?: string | null;
+          priority?: string;
+          property_id?: string | null;
+          status?: string;
+          title?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "follow_up_tasks_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lead_activities: {
+        Row: {
+          activity_type: string;
+          created_at: string;
+          direction: string | null;
+          id: string;
+          is_system: boolean;
+          lead_id: string;
+          occurred_at: string;
+          property_id: string | null;
+          summary: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          activity_type: string;
+          created_at?: string;
+          direction?: string | null;
+          id?: string;
+          is_system?: boolean;
+          lead_id: string;
+          occurred_at?: string;
+          property_id?: string | null;
+          summary: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          activity_type?: string;
+          created_at?: string;
+          direction?: string | null;
+          id?: string;
+          is_system?: boolean;
+          lead_id?: string;
+          occurred_at?: string;
+          property_id?: string | null;
+          summary?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lead_activities_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_activities_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_activities_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_activities_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_activities_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lead_notes: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          lead_id: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          lead_id: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          lead_id?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "lead_notes_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_notes_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "lead_notes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      leads: {
+        Row: {
+          budget_max: number | null;
+          budget_min: number | null;
+          category: string;
+          classification: string;
+          code: string;
+          converted_at: string | null;
+          created_at: string;
+          email: string | null;
+          financing_status: string | null;
+          full_name: string;
+          furnishing_preference: string | null;
+          id: string;
+          loan_eligibility: number | null;
+          move_in_date: string | null;
+          owner_appointment_at: string | null;
+          owner_asking_price: number | null;
+          owner_expected_price: number | null;
+          owner_outstanding_loan: number | null;
+          owner_property_address: string | null;
+          owner_property_type: string | null;
+          owner_reason: string | null;
+          owner_urgency: string | null;
+          owner_valuation_notes: string | null;
+          phone: string;
+          phone_normalized: string | null;
+          preferred_bathrooms: number | null;
+          preferred_bedrooms: number | null;
+          preferred_contact: string;
+          preferred_location: string | null;
+          preferred_property_type: string | null;
+          purchase_timeline: string | null;
+          remarks: string | null;
+          rental_duration_months: number | null;
+          search_text: string | null;
+          source: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+          whatsapp: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          budget_max?: number | null;
+          budget_min?: number | null;
+          category: string;
+          classification?: string;
+          code?: string;
+          converted_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          financing_status?: string | null;
+          full_name: string;
+          furnishing_preference?: string | null;
+          id?: string;
+          loan_eligibility?: number | null;
+          move_in_date?: string | null;
+          owner_appointment_at?: string | null;
+          owner_asking_price?: number | null;
+          owner_expected_price?: number | null;
+          owner_outstanding_loan?: number | null;
+          owner_property_address?: string | null;
+          owner_property_type?: string | null;
+          owner_reason?: string | null;
+          owner_urgency?: string | null;
+          owner_valuation_notes?: string | null;
+          phone: string;
+          phone_normalized?: never;
+          preferred_bathrooms?: number | null;
+          preferred_bedrooms?: number | null;
+          preferred_contact?: string;
+          preferred_location?: string | null;
+          preferred_property_type?: string | null;
+          purchase_timeline?: string | null;
+          remarks?: string | null;
+          rental_duration_months?: number | null;
+          search_text?: never;
+          source?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+          whatsapp?: string | null;
+        };
+        Update: {
+          budget_max?: number | null;
+          budget_min?: number | null;
+          category?: string;
+          classification?: string;
+          code?: string;
+          converted_at?: string | null;
+          created_at?: string;
+          email?: string | null;
+          financing_status?: string | null;
+          full_name?: string;
+          furnishing_preference?: string | null;
+          id?: string;
+          loan_eligibility?: number | null;
+          move_in_date?: string | null;
+          owner_appointment_at?: string | null;
+          owner_asking_price?: number | null;
+          owner_expected_price?: number | null;
+          owner_outstanding_loan?: number | null;
+          owner_property_address?: string | null;
+          owner_property_type?: string | null;
+          owner_reason?: string | null;
+          owner_urgency?: string | null;
+          owner_valuation_notes?: string | null;
+          phone?: string;
+          phone_normalized?: never;
+          preferred_bathrooms?: number | null;
+          preferred_bedrooms?: number | null;
+          preferred_contact?: string;
+          preferred_location?: string | null;
+          preferred_property_type?: string | null;
+          purchase_timeline?: string | null;
+          remarks?: string | null;
+          rental_duration_months?: number | null;
+          search_text?: never;
+          source?: string;
+          status?: string;
+          updated_at?: string;
+          user_id?: string;
+          whatsapp?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "leads_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      properties: {
+        Row: {
+          area: string;
+          asking_price: number | null;
+          bathrooms: number | null;
+          bedrooms: number | null;
+          building_name: string | null;
+          built_up_sqft: number | null;
+          category: string;
+          city: string | null;
+          code: string;
+          condition: string | null;
+          created_at: string;
+          date_added: string;
+          description: string | null;
+          expected_price: number | null;
+          expiry_date: string | null;
+          floor_level: string | null;
+          full_address: string | null;
+          furnishing: string | null;
+          id: string;
+          is_favourite: boolean;
+          land_sqft: number | null;
+          list_price: number | null;
+          listing_source: string | null;
+          listing_status: string;
+          maintenance_fee: number | null;
+          maps_url: string | null;
+          market_segment: string;
+          market_value: number | null;
+          marketing_notes: string | null;
+          monthly_installment: number | null;
+          owner_email: string | null;
+          owner_name: string | null;
+          owner_phone: string | null;
+          ownership_verification: string;
+          parking: number | null;
+          postcode: string | null;
+          project_name: string | null;
+          property_status: string;
+          property_type: string;
+          rental_price: number | null;
+          search_text: string | null;
+          state: string;
+          street: string | null;
+          tenure: string | null;
+          title: string;
+          title_type: string | null;
+          transaction_type: string;
+          updated_at: string;
+          user_id: string;
+          video_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          area: string;
+          asking_price?: number | null;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          building_name?: string | null;
+          built_up_sqft?: number | null;
+          category: string;
+          city?: string | null;
+          code?: string;
+          condition?: string | null;
+          created_at?: string;
+          date_added?: string;
+          description?: string | null;
+          expected_price?: number | null;
+          expiry_date?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string;
+          is_favourite?: boolean;
+          land_sqft?: number | null;
+          list_price?: never;
+          listing_source?: string | null;
+          listing_status?: string;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          market_segment?: string;
+          market_value?: number | null;
+          marketing_notes?: string | null;
+          monthly_installment?: number | null;
+          owner_email?: string | null;
+          owner_name?: string | null;
+          owner_phone?: string | null;
+          ownership_verification?: string;
+          parking?: number | null;
+          postcode?: string | null;
+          project_name?: string | null;
+          property_status?: string;
+          property_type?: string;
+          rental_price?: number | null;
+          search_text?: never;
+          state: string;
+          street?: string | null;
+          tenure?: string | null;
+          title: string;
+          title_type?: string | null;
+          transaction_type: string;
+          updated_at?: string;
+          user_id?: string;
+          video_url?: string | null;
+        };
+        Update: {
+          area?: string;
+          asking_price?: number | null;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          building_name?: string | null;
+          built_up_sqft?: number | null;
+          category?: string;
+          city?: string | null;
+          code?: string;
+          condition?: string | null;
+          created_at?: string;
+          date_added?: string;
+          description?: string | null;
+          expected_price?: number | null;
+          expiry_date?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string;
+          is_favourite?: boolean;
+          land_sqft?: number | null;
+          list_price?: never;
+          listing_source?: string | null;
+          listing_status?: string;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          market_segment?: string;
+          market_value?: number | null;
+          marketing_notes?: string | null;
+          monthly_installment?: number | null;
+          owner_email?: string | null;
+          owner_name?: string | null;
+          owner_phone?: string | null;
+          ownership_verification?: string;
+          parking?: number | null;
+          postcode?: string | null;
+          project_name?: string | null;
+          property_status?: string;
+          property_type?: string;
+          rental_price?: number | null;
+          search_text?: never;
+          state?: string;
+          street?: string | null;
+          tenure?: string | null;
+          title?: string;
+          title_type?: string | null;
+          transaction_type?: string;
+          updated_at?: string;
+          user_id?: string;
+          video_url?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "properties_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      property_images: {
+        Row: {
+          created_at: string;
+          id: string;
+          is_main: boolean;
+          property_id: string;
+          sort_order: number;
+          storage_path: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          is_main?: boolean;
+          property_id: string;
+          sort_order?: number;
+          storage_path: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          is_main?: boolean;
+          property_id?: string;
+          sort_order?: number;
+          storage_path?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "property_images_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_images_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_images_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      property_lead_relationships: {
+        Row: {
+          created_at: string;
+          id: string;
+          lead_id: string;
+          property_id: string;
+          relationship_type: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          lead_id: string;
+          property_id: string;
+          relationship_type?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          lead_id?: string;
+          property_id?: string;
+          relationship_type?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "property_lead_relationships_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_lead_relationships_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_lead_relationships_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_lead_relationships_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "property_lead_relationships_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      users: {
+        Row: {
+          agency_name: string | null;
+          created_at: string;
+          email: string | null;
+          full_name: string;
+          id: string;
+          loan_interest_rate: number;
+          loan_margin: number;
+          loan_tenure_years: number;
+          phone: string | null;
+          ren_number: string | null;
+          updated_at: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          agency_name?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name?: string;
+          id: string;
+          loan_interest_rate?: number;
+          loan_margin?: number;
+          loan_tenure_years?: number;
+          phone?: string | null;
+          ren_number?: string | null;
+          updated_at?: string;
+        };
+        Update: {
+          agency_name?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name?: string;
+          id?: string;
+          loan_interest_rate?: number;
+          loan_margin?: number;
+          loan_tenure_years?: number;
+          phone?: string | null;
+          ren_number?: string | null;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
+    };
+    Views: {
+      follow_up_tasks_view: {
+        Row: {
+          code: string;
+          completed_at: string | null;
+          created_at: string;
+          description: string | null;
+          due_at: string;
+          due_date: string | null;
+          effective_status: string | null;
+          id: string;
+          lead_code: string | null;
+          lead_id: string | null;
+          lead_name: string | null;
+          lead_phone: string | null;
+          lead_whatsapp: string | null;
+          priority: string;
+          property_code: string | null;
+          property_id: string | null;
+          property_title: string | null;
+          status: string;
+          title: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "follow_up_tasks_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_lead_id_user_id_fkey";
+            columns: ["lead_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "leads_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "follow_up_tasks_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      leads_view: {
+        Row: {
+          budget_max: number | null;
+          budget_min: number | null;
+          category: string;
+          classification: string;
+          code: string;
+          converted_at: string | null;
+          created_at: string;
+          email: string | null;
+          financing_status: string | null;
+          full_name: string;
+          furnishing_preference: string | null;
+          id: string;
+          last_contact_at: string | null;
+          loan_eligibility: number | null;
+          move_in_date: string | null;
+          needs_follow_up: boolean | null;
+          next_follow_up_at: string | null;
+          owner_appointment_at: string | null;
+          owner_asking_price: number | null;
+          owner_expected_price: number | null;
+          owner_outstanding_loan: number | null;
+          owner_property_address: string | null;
+          owner_property_type: string | null;
+          owner_reason: string | null;
+          owner_urgency: string | null;
+          owner_valuation_notes: string | null;
+          phone: string;
+          phone_normalized: string | null;
+          preferred_bathrooms: number | null;
+          preferred_bedrooms: number | null;
+          preferred_contact: string;
+          preferred_location: string | null;
+          preferred_property_type: string | null;
+          purchase_timeline: string | null;
+          remarks: string | null;
+          rental_duration_months: number | null;
+          search_text: string | null;
+          source: string;
+          status: string;
+          updated_at: string;
+          user_id: string;
+          whatsapp: string | null;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "leads_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      properties_view: {
+        Row: {
+          area: string;
+          asking_price: number | null;
+          bathrooms: number | null;
+          bedrooms: number | null;
+          building_name: string | null;
+          built_up_sqft: number | null;
+          category: string;
+          city: string | null;
+          code: string;
+          condition: string | null;
+          created_at: string;
+          date_added: string;
+          description: string | null;
+          effective_listing_status: string | null;
+          effective_status: string | null;
+          expected_price: number | null;
+          expiry_date: string | null;
+          floor_level: string | null;
+          full_address: string | null;
+          furnishing: string | null;
+          id: string;
+          is_favourite: boolean;
+          land_sqft: number | null;
+          list_price: number | null;
+          listing_source: string | null;
+          listing_status: string;
+          main_image_path: string | null;
+          maintenance_fee: number | null;
+          maps_url: string | null;
+          market_segment: string;
+          market_value: number | null;
+          marketing_notes: string | null;
+          monthly_installment: number | null;
+          owner_email: string | null;
+          owner_name: string | null;
+          owner_phone: string | null;
+          ownership_verification: string;
+          parking: number | null;
+          postcode: string | null;
+          project_name: string | null;
+          property_status: string;
+          property_type: string;
+          rental_price: number | null;
+          search_text: string | null;
+          state: string;
+          street: string | null;
+          tenure: string | null;
+          title: string;
+          title_type: string | null;
+          transaction_type: string;
+          updated_at: string;
+          user_id: string;
+          video_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          area?: string | null;
+          asking_price?: number | null;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          building_name?: string | null;
+          built_up_sqft?: number | null;
+          category?: string | null;
+          city?: string | null;
+          code?: string | null;
+          condition?: string | null;
+          created_at?: string | null;
+          date_added?: string | null;
+          description?: string | null;
+          effective_listing_status?: never;
+          effective_status?: never;
+          expected_price?: number | null;
+          expiry_date?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string | null;
+          is_favourite?: boolean | null;
+          land_sqft?: number | null;
+          list_price?: number | null;
+          listing_source?: string | null;
+          listing_status?: string | null;
+          main_image_path?: never;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          market_segment?: string | null;
+          market_value?: number | null;
+          marketing_notes?: string | null;
+          monthly_installment?: number | null;
+          owner_email?: string | null;
+          owner_name?: string | null;
+          owner_phone?: string | null;
+          ownership_verification?: string | null;
+          parking?: number | null;
+          postcode?: string | null;
+          project_name?: string | null;
+          property_status?: string | null;
+          property_type?: string | null;
+          rental_price?: number | null;
+          search_text?: string | null;
+          state?: string | null;
+          street?: string | null;
+          tenure?: string | null;
+          title?: string | null;
+          title_type?: string | null;
+          transaction_type?: string | null;
+          updated_at?: string | null;
+          user_id?: string | null;
+          video_url?: string | null;
+        };
+        Update: {
+          area?: string | null;
+          asking_price?: number | null;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          building_name?: string | null;
+          built_up_sqft?: number | null;
+          category?: string | null;
+          city?: string | null;
+          code?: string | null;
+          condition?: string | null;
+          created_at?: string | null;
+          date_added?: string | null;
+          description?: string | null;
+          effective_listing_status?: never;
+          effective_status?: never;
+          expected_price?: number | null;
+          expiry_date?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string | null;
+          is_favourite?: boolean | null;
+          land_sqft?: number | null;
+          list_price?: number | null;
+          listing_source?: string | null;
+          listing_status?: string | null;
+          main_image_path?: never;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          market_segment?: string | null;
+          market_value?: number | null;
+          marketing_notes?: string | null;
+          monthly_installment?: number | null;
+          owner_email?: string | null;
+          owner_name?: string | null;
+          owner_phone?: string | null;
+          ownership_verification?: string | null;
+          parking?: number | null;
+          postcode?: string | null;
+          project_name?: string | null;
+          property_status?: string | null;
+          property_type?: string | null;
+          rental_price?: number | null;
+          search_text?: string | null;
+          state?: string | null;
+          street?: string | null;
+          tenure?: string | null;
+          title?: string | null;
+          title_type?: string | null;
+          transaction_type?: string | null;
+          updated_at?: string | null;
+          user_id?: string | null;
+          video_url?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "properties_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+    };
+    Functions: {
+      dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
+      find_duplicate_properties: {
+        Args: {
+          p_address?: string;
+          p_area: string;
+          p_built_up?: number;
+          p_category: string;
+          p_exclude?: string;
+          p_floor?: string;
+          p_owner_phone?: string;
+          p_project?: string;
+          p_title: string;
+        };
+        Returns: {
+          area: string;
+          code: string;
+          effective_status: string;
+          id: string;
+          reason: string;
+          title: string;
+        }[];
+      };
+      is_registration_open: { Args: Record<PropertyKey, never>; Returns: boolean };
+      kl_today: { Args: Record<PropertyKey, never>; Returns: string };
+      make_code: { Args: { n: number; prefix: string }; Returns: string };
+      normalize_phone: { Args: { p: string }; Returns: string };
+      normalize_text: { Args: { p: string }; Returns: string };
+      property_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
+      report_data: { Args: { p_from?: string; p_to?: string }; Returns: Json };
+      set_main_image: { Args: { p_image: string }; Returns: undefined };
+      task_counts: { Args: Record<PropertyKey, never>; Returns: Json };
+    };
+    Enums: {
+      [_ in never]: never;
+    };
+    CompositeTypes: {
+      [_ in never]: never;
+    };
+  };
+};
+
+type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">;
+
+type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">];
+
+export type Tables<
+  DefaultSchemaTableNameOrOptions extends
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      Row: infer R;
+    }
+    ? R
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] & DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R;
+      }
+      ? R
+      : never
+    : never;
+
+export type TablesInsert<
+  DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Insert: infer I;
+    }
+    ? I
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I;
+      }
+      ? I
+      : never
+    : never;
+
+export type TablesUpdate<
+  DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"] | { schema: keyof DatabaseWithoutInternals },
+  TableName extends DefaultSchemaTableNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
+> = DefaultSchemaTableNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
+      Update: infer U;
+    }
+    ? U
+    : never
+  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U;
+      }
+      ? U
+      : never
+    : never;
+
+export type Enums<
+  DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"] | { schema: keyof DatabaseWithoutInternals },
+  EnumName extends DefaultSchemaEnumNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
+> = DefaultSchemaEnumNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
+  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never;
+
+export type CompositeTypes<
+  PublicCompositeTypeNameOrOptions extends
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
+  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
+    schema: keyof DatabaseWithoutInternals;
+  }
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
+> = PublicCompositeTypeNameOrOptions extends { schema: keyof DatabaseWithoutInternals }
+  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
+  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never;
+
+export const Constants = {
+  graphql_public: {
+    Enums: {},
+  },
+  public: {
+    Enums: {},
+  },
+} as const;

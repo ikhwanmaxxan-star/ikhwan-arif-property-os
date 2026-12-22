@@ -1,0 +1,77 @@
+"use server";
+
+import { redirect } from "next/navigation";
+import { createClient, requireUser } from "@/lib/supabase/server";
+import type { Result } from "@/lib/types";
+import { newPasswordSchema, signInSchema, signUpSchema } from "@/lib/validation";
+import { fail, invalid } from "./helpers";
+
+type Input = Record<string, unknown>;
+const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, "");
+
+export async function signIn(input: Input): Promise<Result> {
+  const p = signInSchema.safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword(p.data);
+  if (error) {
+    if (error.code === "email_not_confirmed") return fail("Confirm your email first. Check your inbox for the link.");
+    if (error.code === "invalid_credentials") return fail("Email or password is incorrect.");
+    if (error.status === 429) return fail("Too many attempts. Wait a minute and try again.");
+    console.error("[signIn]", error.code, error.message);
+    return fail("Could not sign in. Please try again.");
+  }
+  return { ok: true, data: undefined };
+}
+
+export async function signUp(input: Input): Promise<Result<{ needsConfirmation: boolean }>> {
+  const p = signUpSchema.safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const supabase = await createClient();
+  const { data: open } = await supabase.rpc("is_registration_open");
+  if (!open) return fail("Registration is closed. This system already has an owner.");
+  const { data, error } = await supabase.auth.signUp({
+    email: p.data.email,
+    password: p.data.password,
+    options: { data: { full_name: p.data.full_name }, emailRedirectTo: `${siteUrl()}/auth/callback` },
+  });
+  if (error) {
+    console.error("[signUp]", error.code, error.message);
+    if (error.code === "weak_password") return fail("Choose a stronger password.", { password: "Choose a stronger password" });
+    return fail("Could not create the account. Please try again.");
+  }
+  return { ok: true, data: { needsConfirmation: !data.session } };
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect("/login");
+}
+
+export async function requestPasswordReset(input: Input): Promise<Result> {
+  const p = signInSchema.pick({ email: true }).safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resetPasswordForEmail(p.data.email, {
+    redirectTo: `${siteUrl()}/auth/callback?next=/reset-password`,
+  });
+  if (error?.status === 429) return fail("Please wait a minute before requesting another email.");
+  if (error) console.error("[requestPasswordReset]", error.code, error.message);
+  // Same answer whether or not the address exists.
+  return { ok: true, data: undefined };
+}
+
+export async function updatePassword(input: Input): Promise<Result> {
+  const p = newPasswordSchema.safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const { supabase } = await requireUser();
+  const { error } = await supabase.auth.updateUser({ password: p.data.password });
+  if (error) {
+    if (error.code === "same_password") return fail("Choose a password you have not used here.", { password: "This is your current password" });
+    if (error.code === "reauthentication_needed") return fail("Sign out, sign in again, then change your password.");
+    console.error("[updatePassword]", error.code, error.message);
+    return fail("Could not change the password. Please try again.");
+  }
+  return { ok: true, data: undefined };
+}

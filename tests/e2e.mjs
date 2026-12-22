@@ -1,0 +1,392 @@
+// End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
+//   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
+import assert from "node:assert/strict";
+import { mkdirSync } from "node:fs";
+import { createRequire } from "node:module";
+
+const { chromium } = createRequire(import.meta.url)("playwright");
+const APP = process.env.APP_URL ?? "http://localhost:3000";
+const MAIL = process.env.MAIL_URL ?? "http://127.0.0.1:54324";
+const SHOTS = process.env.SHOTS_DIR;
+if (!/localhost|127\.0\.0\.1/.test(APP)) throw new Error("Refusing to create test records on a non-local app.");
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+
+const browser = await chromium.launch();
+const problems = [];
+const ok = (m) => console.log("ok  ", m);
+async function newPage(state, options = {}) {
+  const ctx = await browser.newContext({ baseURL: APP, storageState: state, viewport: { width: 1360, height: 900 }, permissions: ["clipboard-read", "clipboard-write"], ...options });
+  ctx.setDefaultTimeout(12_000);
+  await ctx.route("https://wa.me/**", (r) => r.fulfill({ body: "whatsapp" }));
+  const page = await ctx.newPage();
+  page.on("pageerror", (e) => problems.push(`${page.url()} ${e.message}`));
+  page.on("console", (m) => m.type() === "error" && problems.push(`${page.url()} ${m.text()}`));
+  return page;
+}
+const shot = (page, name) => SHOTS && page.screenshot({ path: `${SHOTS}/${name}.png` });
+const toast = (page, text) => page.getByText(text).first().waitFor();
+const klDay = (n) => new Date(Date.now() + 288e5 + n * 864e5).toISOString().slice(0, 10);
+
+// ------------------------------------------------------------ first run
+const EMAIL = "owner@example.com";
+let page = await newPage();
+await page.goto("/leads?status=New");
+assert.match(page.url(), /\/login\?next=/);
+await page.getByLabel("Full name").fill("Ikhwan Arif");
+await page.getByLabel("Email").fill(EMAIL);
+await page.getByLabel("Password").fill("short");
+await page.getByRole("button", { name: "Create account" }).click();
+await page.getByText("Use at least 10 characters").waitFor();
+await page.getByLabel("Password").fill("first-password-1");
+await page.getByRole("button", { name: "Create account" }).click();
+await page.waitForURL(/\/leads\?status=New/);
+ok("signed-out visitor is sent to login, owner account created, returned to the page asked for");
+await page.goto("/dashboard");
+await page.getByText("Nothing scheduled").waitFor();
+await shot(page, "dashboard-empty");
+const state = await page.context().storageState();
+
+// ------------------------------------------------------------ settings, then properties and leads side by side
+await page.goto("/settings");
+await page.getByLabel("Agency").fill("Test Realty");
+await page.getByLabel("REN number").fill("REN 00000");
+await page.getByLabel("Phone number").fill("012-000 0000");
+await page.getByRole("button", { name: "Save settings" }).click();
+await toast(page, "Settings saved");
+ok("settings saved");
+
+async function propertyFlow() {
+  const p = await newPage(state);
+  await p.goto("/properties/new");
+  await p.getByRole("button", { name: "Save property" }).click();
+  await p.getByText("Asking price is required for a sale listing").waitFor();
+  const photo = async (color) => Buffer.from((await p.evaluate((c) => {
+    const k = document.createElement("canvas"); k.width = 2400; k.height = 1600; const x = k.getContext("2d");
+    x.fillStyle = c; x.fillRect(0, 0, 2400, 1600); x.fillStyle = "#ffffff88"; x.fillRect(600, 500, 1200, 1100); return k.toDataURL("image/png");
+  }, color)).split(",")[1], "base64");
+  await p.getByLabel("Property title").fill("Residensi Harmoni corner unit");
+  await p.getByLabel("Property category").selectOption("Condominium");
+  await p.getByLabel("Asking price").fill("650,000");
+  await p.getByRole("button", { name: /Estimate/ }).click();
+  assert.equal(await p.getByLabel("Estimated monthly installment").inputValue(), "2590.23");
+  await p.getByLabel("Project name").fill("Residensi Harmoni");
+  await p.getByLabel("Area", { exact: false }).first().fill("Cheras");
+  await p.getByLabel("State").selectOption("Kuala Lumpur");
+  await p.getByLabel("Full address").fill("A-12-3, Residensi Harmoni, Jalan Cheras");
+  await p.getByLabel("Built-up size").fill("1050");
+  await p.getByLabel("Bedrooms").fill("3");
+  await p.getByLabel("Bathrooms").fill("2");
+  await p.getByLabel("Floor level").fill("12");
+  await p.getByLabel("Owner name").fill("Secret Owner");
+  await p.getByLabel("Owner phone").fill("019-888 7777");
+  await p.getByLabel("Marketing notes").fill("secret-note");
+  await p.getByLabel("Choose photos").setInputFiles([
+    { name: "front.png", mimeType: "image/png", buffer: await photo("#5b7ba8") }, { name: "hall.png", mimeType: "image/png", buffer: await photo("#a88f5b") }]);
+  await p.getByRole("button", { name: "Save property" }).click();
+  await p.waitForURL(/\/properties\/[0-9a-f-]{36}$/);
+  const first = p.url();
+  await p.locator('img[alt*="photo 1 of 2"]').waitFor();
+  assert.ok(await p.locator('img[alt*="photo 1 of 2"]').evaluate(async (i) => { await i.decode(); return i.naturalWidth === 1920; }), "photo resized and loads");
+  ok("property added with validation, installment estimate and 2 photos");
+  await shot(p, "property-detail");
+
+  await p.getByRole("button", { name: "Copy details" }).click();
+  await toast(p, "Marketing details copied");
+  const text = await p.evaluate(() => navigator.clipboard.readText());
+  assert.match(text, /RM 650,000/); assert.match(text, /Test Realty/);
+  for (const secret of ["Secret Owner", "888 7777", "A-12-3", "secret-note"]) assert.ok(!text.includes(secret), `share text leaks ${secret}`);
+  ok("copied marketing text is complete and leaves out private details");
+
+  await p.goto(`${first}/edit`);
+  await p.getByLabel("Set as main photo").click();
+  await toast(p, "Main photo updated");
+  await p.getByLabel("Delete photo").last().click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await toast(p, "Photo deleted");
+  await p.waitForFunction(() => document.querySelectorAll('img[alt="Property photo"]').length === 1);
+  await p.getByLabel("Property title").fill("Residensi Harmoni corner unit (reduced)");
+  await p.getByLabel("Asking price").fill("630000");
+  await p.getByRole("button", { name: "Save changes" }).click();
+  await p.waitForURL(first);
+  await p.getByText("RM 630,000").locator("visible=true").first().waitFor();
+  ok("property edited, main photo changed, photo deleted");
+
+  const add = async (f) => {
+    await p.goto("/properties/new");
+    await p.getByLabel("Transaction type").selectOption(f.txn);
+    await p.getByLabel("Property title").fill(f.title);
+    await p.getByLabel("Property category").selectOption(f.category);
+    if (f.price) await p.getByLabel("Asking price").fill(f.price);
+    if (f.rent) await p.getByLabel("Rental price per month").fill(f.rent);
+    await p.getByLabel("Area", { exact: false }).first().fill(f.area);
+    await p.getByLabel("State").selectOption(f.state);
+    if (f.address) await p.getByLabel("Full address").fill(f.address);
+    await p.getByRole("button", { name: "Save property" }).click();
+  };
+  await add({ txn: "For Sale", title: "Another title", category: "Flat", price: "1", area: "Cheras", state: "Kuala Lumpur", address: "a-12-3 residensi harmoni jalan cheras" });
+  await p.getByRole("alertdialog").getByText("Same address").waitFor();
+  await shot(p, "duplicate-warning");
+  await p.getByRole("button", { name: "Go back" }).click();
+  ok("duplicate address is caught before saving");
+  await add({ txn: "For Rent", title: "Studio near LRT 100%", category: "Studio", rent: "1500", area: "Kajang", state: "Selangor" });
+  await p.waitForURL(/\/properties\/[0-9a-f-]{36}$/);
+  await add({ txn: "For Sale / Rent", title: "Terrace in Seremban 2", category: "Terrace House", price: "480000", rent: "1900", area: "Seremban", state: "Negeri Sembilan" });
+  await p.waitForURL(/\/properties\/[0-9a-f-]{36}$/);
+
+  const titles = async (q) => { await p.goto(`/properties?${q}`); await p.locator("main h1").waitFor(); return p.locator("main h2 a").allInnerTexts(); };
+  assert.equal((await titles("")).length, 3);
+  assert.equal((await titles("txn=For+Rent")).length, 2);
+  assert.deepEqual(await titles("txn=For+Rent&max=1600"), ["Studio near LRT 100%"]);
+  assert.deepEqual(await titles("txn=For+Sale&sort=price_asc"), ["Terrace in Seremban 2", "Residensi Harmoni corner unit (reduced)"]);
+  assert.deepEqual(await titles("sort=price_desc&min=400000&max=500000"), ["Terrace in Seremban 2"]);
+  assert.equal((await titles("sort=oldest"))[0], "Residensi Harmoni corner unit (reduced)");
+  assert.deepEqual(await titles("state=Selangor&area=Kajang&category=Studio&type=Residential"), ["Studio near LRT 100%"]);
+  assert.deepEqual(await titles("q=100%25"), ["Studio near LRT 100%"]);
+  assert.deepEqual(await titles("q=%2C)%22%27_"), []);
+  assert.deepEqual(await titles("page=99"), []);
+  ok("filters, price range, sorting, special characters and out-of-range pages");
+  await p.goto("/properties");
+  await p.getByLabel("Search properties").fill("seremban");
+  await p.waitForURL(/q=seremban/);
+  await p.waitForFunction(() => document.querySelectorAll("main h2 a").length === 1);
+  await p.getByRole("button", { name: "Clear filters" }).click();
+  await p.waitForFunction(() => document.querySelectorAll("main h2 a").length === 3);
+  await p.getByLabel("Add to favourites").first().click();
+  await p.getByLabel("Remove from favourites").waitFor();
+  await p.getByRole("button", { name: "Favourites", exact: true }).click();
+  await p.waitForFunction(() => document.querySelectorAll("main h2 a").length === 1);
+  await p.getByRole("button", { name: "Clear filters" }).click();
+  await p.waitForFunction(() => document.querySelectorAll("main h2 a").length === 3);
+  await shot(p, "properties-grid");
+  await p.getByLabel("Table view").click();
+  await p.getByRole("link", { name: "Price" }).click();
+  await p.waitForURL(/sort=price_asc/);
+  assert.match(await p.locator("tbody tr").first().innerText(), /Studio/);
+  await shot(p, "properties-table");
+  ok("live search, favourites, table view and column sorting");
+  await p.context().close();
+  return first;
+}
+
+async function leadFlow() {
+  const p = await newPage(state);
+  const add = async (category, fields, selects = {}) => {
+    await p.goto("/leads/new");
+    await p.getByRole("radio", { name: category }).click();
+    for (const [k, v] of Object.entries(fields)) await p.getByLabel(k, { exact: false }).first().fill(v);
+    await p.getByLabel("Lead source").selectOption("Facebook Ads");
+    for (const [k, v] of Object.entries(selects)) await p.getByLabel(k).selectOption(v);
+    await p.getByRole("button", { name: "Save lead" }).click();
+  };
+  await add("Buyer", { "Full name": "Aina Buyer", "Phone number": "012-345 6789", "Minimum budget": "700000", "Maximum budget": "600000" });
+  await p.getByText("Maximum must be at least the minimum budget").waitFor();
+  assert.equal(await p.getByLabel("Full name").inputValue(), "Aina Buyer", "form keeps values after an error");
+  await p.getByLabel("Minimum budget").fill("500000");
+  await p.getByLabel("Classification").selectOption("Hot");
+  await p.getByRole("button", { name: "Save lead" }).click();
+  await p.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  const buyer = p.url();
+  await add("Buyer", { "Full name": "Twin", "Phone number": "+60 12-345 6789" });
+  await p.getByText(/Already used by Aina Buyer \(LEAD-/).waitFor();
+  await add("Property owner", { "Full name": "Omar Owner", "Phone number": "013-222 3333", "Property address": "5 Jalan Damai", "Appointment date": `${klDay(1)}T15:00` });
+  await p.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  await p.getByText("5 Jalan Damai").waitFor();
+  await add("Tenant", { "Full name": "Tina Tenant", "Phone number": "014-222 3333", "Budget per month": "1800", "Rental duration": "24" });
+  await p.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  await p.getByText("24 months").waitFor();
+  const tenant = p.url();
+  ok("owner, buyer and tenant forms; budget check; duplicate phone caught in another format");
+
+  await p.goto(buyer);
+  const popup = p.context().waitForEvent("page");
+  await p.getByRole("button", { name: "WhatsApp" }).click();
+  await p.getByLabel("Message").fill("Hi Aina, still looking?");
+  await p.getByRole("dialog").getByLabel(/Next follow-up/).fill(`${klDay(0)}T23:30`);
+  await p.getByRole("button", { name: "Open WhatsApp and record" }).click();
+  assert.match((await popup).url(), /wa\.me\/60123456789\?text=Hi%20Aina/);
+  await toast(p, "WhatsApp follow-up recorded");
+  await p.getByText("New → Contacted").waitFor();
+  assert.equal(await p.getByLabel("Lead status", { exact: true }).inputValue(), "Contacted");
+  await p.getByRole("tab", { name: "Notes" }).click();
+  await p.getByLabel("Add a note").fill("Prefers high floor");
+  await p.getByRole("button", { name: "Add note" }).click();
+  await toast(p, "Note added");
+  await p.getByRole("button", { name: "Log contact" }).click();
+  await p.getByLabel("What was discussed").fill("Called back, wants a viewing");
+  await p.getByRole("button", { name: "Save record" }).click();
+  await toast(p, "Contact recorded");
+  await p.getByRole("tab", { name: "Timeline" }).click();
+  await p.getByText("Prefers high floor").waitFor();
+  await p.getByText("Called back, wants a viewing").first().waitFor();
+  ok("WhatsApp opens and is recorded, status moved, note, call and timeline");
+
+  await p.goto(tenant);
+  await p.getByLabel("Lead status", { exact: true }).selectOption("Converted");
+  await toast(p, "Lead marked as Converted");
+  const names = async (q) => { await p.goto(`/leads?${q}`); await p.locator("main h1").waitFor(); return p.locator("tbody a").allInnerTexts(); };
+  assert.deepEqual(await names("category=Tenant&status=Converted&source=Facebook+Ads"), ["Tina Tenant"]);
+  assert.deepEqual(await names("classification=Hot"), ["Aina Buyer"]);
+  assert.equal((await names("stage=open")).length, 2);
+  assert.deepEqual(await names("stage=follow-up"), ["Aina Buyer"]);
+  for (const q of ["0123456789", "012-345", "%2B60 12 345 6789", "aina"]) assert.deepEqual(await names(`q=${q}`), ["Aina Buyer"], q);
+  assert.deepEqual(await names("sort=name"), ["Aina Buyer", "Omar Owner", "Tina Tenant"]);
+  ok("lead search, every filter and sorting");
+  await p.context().close();
+  return { buyer, tenant };
+}
+const [property, { buyer, tenant }] = await Promise.all([propertyFlow(), leadFlow()]);
+
+// ------------------------------------------------------------ links, tasks, calendar, reports
+await page.goto(buyer);
+await page.getByRole("button", { name: "Link property" }).click();
+await page.getByRole("combobox", { name: /Property/ }).fill("harmoni");
+await page.getByRole("option", { name: /Residensi Harmoni/ }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Link property" }).click();
+await toast(page, "Linked");
+await page.getByLabel(/Relationship with/).selectOption("Viewing");
+await toast(page, "Relationship updated");
+await shot(page, "lead-profile");
+await page.goto(property);
+await page.getByRole("link", { name: "Aina Buyer" }).first().waitFor();
+ok("lead and property linked, visible from both sides");
+
+const addTask = async (title, day) => {
+  await page.goto("/tasks");
+  await page.getByRole("button", { name: "Add follow-up" }).click();
+  await page.getByRole("dialog").getByRole("textbox", { name: /^Task/ }).fill(title);
+  await page.getByRole("dialog").getByLabel(/^Due/).fill(`${day}T09:00`);
+  await page.getByRole("dialog").getByRole("button", { name: "Add follow-up" }).click();
+  await toast(page, "Follow-up added");
+};
+await addTask("Overdue call", klDay(-2));
+await addTask("Later call", klDay(5));
+const counts = async () => (await page.getByLabel("Task lists").innerText()).replace(/\s+/g, " ").trim();
+await page.goto("/tasks?view=overdue");
+assert.equal(await counts(), "Today 1 Overdue 1 Upcoming 1 Completed 0");
+await page.getByRole("checkbox", { name: /Overdue call/ }).click();
+await toast(page, "Follow-up completed");
+await page.getByText("Nothing overdue").waitFor();
+assert.equal(await counts(), "Today 1 Overdue 0 Upcoming 1 Completed 1");
+await page.goto("/tasks?view=upcoming");
+await shot(page, "tasks");
+await page.getByLabel(/^Edit TASK/).click();
+await page.getByRole("dialog").getByRole("textbox", { name: /^Task/ }).fill("Later call edited");
+await page.getByRole("button", { name: "Save changes" }).click();
+await page.getByText("Later call edited").waitFor();
+ok("tasks: today, overdue, upcoming, completed, edit");
+
+await page.goto(`/calendar?date=${klDay(1)}`);
+await page.getByRole("button", { name: "Add event" , exact: true }).click();
+await page.getByLabel("Title").fill("Viewing with Aina");
+await page.getByLabel("Starts").fill(`${klDay(1)}T15:30`);
+assert.equal(await page.getByLabel("Ends").inputValue(), `${klDay(1)}T16:30`);
+await page.getByRole("dialog").getByRole("button", { name: "Add event" }).click();
+await toast(page, "Event added");
+await page.getByRole("button", { name: /Appointment: Omar Owner/ }).waitFor();
+await shot(page, "calendar-month");
+for (const v of ["week", "day"]) {
+  await page.goto(`/calendar?view=${v}&date=${klDay(1)}`);
+  await page.getByRole("button", { name: /Viewing with Aina/ }).waitFor();
+  await page.getByRole("button", { name: /Appointment: Omar Owner/ }).waitFor();
+  await shot(page, `calendar-${v}`);
+}
+await page.getByRole("button", { name: /Viewing with Aina/ }).click();
+await page.getByLabel("Title").fill("Viewing moved");
+await page.getByRole("button", { name: "Save changes" }).click();
+await page.getByRole("button", { name: /Viewing moved/ }).click();
+await page.getByRole("dialog").getByRole("button", { name: "Delete" }).click();
+await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+await toast(page, "Event deleted");
+ok("calendar: month, week, day; add, edit, delete; owner appointment shown");
+
+await page.goto(property);
+await page.getByLabel("Property status").selectOption("Sold");
+await toast(page, "Marked as Sold");
+await page.goto("/dashboard");
+const stat = async (l) => Number((await page.getByRole("link", { name: new RegExp(`^${l}\\s*\\d+$`) }).innerText()).match(/\d+$/)[0]);
+assert.deepEqual(await Promise.all(["Active listings", "Available", "Sold", "Total leads", "New leads", "Active buyers", "Active owners", "Hot leads", "Need follow-up"].map(stat)), [2, 2, 1, 3, 1, 1, 1, 1, 1]);
+await shot(page, "dashboard");
+ok("dashboard figures match the records");
+await page.goto("/reports");
+const tile = async (l) => page.getByText(l, { exact: true }).locator("..").innerText();
+assert.match(await tile("Lead conversion rate"), /33\.3%/);
+assert.match(await tile("Follow-up completion rate"), /50%/);
+await page.getByLabel("Terrace House: 1, 33% of total").waitFor();
+await shot(page, "reports");
+await page.getByLabel("Period").selectOption({ label: "Last month" });
+await page.waitForURL(/from=/);
+await page.getByText("0 of 0 leads converted").waitFor();
+ok("reports and date range");
+
+// ------------------------------------------------------------ small screens
+const overflows = [];
+const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
+await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
+  const p = await newPage(state, { viewport, hasTouch: true });
+  for (const path of ["/dashboard", "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+    await p.goto(path);
+    await p.locator("main h1").waitFor();
+    const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
+    if (over > 0) overflows.push(`${name} ${path} by ${over}px`);
+    await shot(p, `${name}-${path.replace(APP, "").replace(/[0-9a-f-]{36}/, "detail").replace(/\W+/g, "-").slice(1)}`);
+  }
+  await p.getByLabel("Open menu").click();
+  await p.getByRole("dialog").getByRole("link", { name: "Reports" }).click();
+  await p.waitForURL(/reports/);
+  await p.context().close();
+}));
+assert.deepEqual(overflows, []);
+ok("phone and tablet: no page overflows, menu works");
+
+// ------------------------------------------------------------ deletes and account security
+await page.goto(property);
+const photoUrl = await page.locator('img[alt*="photo 1"]').getAttribute("src");
+assert.equal((await fetch(photoUrl.split("?")[0])).ok, false, "photo needs a signed link");
+await page.getByRole("button", { name: "Delete" }).click();
+await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+await page.waitForURL(/\/properties$/);
+assert.equal((await fetch(photoUrl)).ok, false, "photo file is gone");
+assert.equal((await page.goto(property)).status() === 200 && (await page.getByText("Record not found").count()) === 0, false);
+await page.goto(tenant);
+await page.getByRole("button", { name: "Delete" }).click();
+await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+await page.waitForURL(/\/leads$/);
+ok("property (with photo files) and lead deleted after confirmation");
+
+await page.getByLabel("Sign out").click();
+await page.waitForURL(/\/login$/);
+await page.getByRole("heading", { name: "Sign in" }).waitFor();
+assert.equal(await page.getByLabel("Full name").count(), 0, "registration is closed");
+await page.goto("/dashboard");
+assert.match(page.url(), /\/login/);
+await page.goto("/forgot-password");
+await page.getByLabel("Email").fill(EMAIL);
+await page.getByRole("button", { name: "Send reset link" }).click();
+await page.getByText(/reset link is on its way/).waitFor();
+let link;
+for (let i = 0; i < 20 && !link; i++) {
+  const { messages } = await (await fetch(`${MAIL}/api/v1/messages`)).json();
+  if (messages?.[0]) link = (await (await fetch(`${MAIL}/api/v1/message/${messages[0].ID}`)).json()).Text.match(/https?:\/\/\S+verify\S+/)?.[0]?.replace(/[)\]]+$/, "");
+  else await new Promise((r) => setTimeout(r, 300));
+}
+await page.goto(link);
+await page.waitForURL(/reset-password/);
+await page.getByLabel("New password", { exact: true }).fill("second-password-2");
+await page.getByLabel("Confirm new password").fill("second-password-2");
+await page.getByRole("button", { name: "Change password" }).click();
+await page.waitForURL(/dashboard/);
+await page.getByLabel("Sign out").click();
+await page.waitForURL(/\/login$/);
+await page.getByLabel("Email").fill(EMAIL);
+await page.getByLabel("Password").fill("first-password-1");
+await page.getByRole("button", { name: "Sign in" }).click();
+await toast(page, "Email or password is incorrect.");
+await page.getByLabel("Password").fill("second-password-2");
+await page.getByRole("button", { name: "Sign in" }).click();
+await page.waitForURL(/dashboard/);
+ok("sign out, registration closed, password reset by email, sign in");
+
+await browser.close();
+const real = problems.filter((p) => !/status of 404/.test(p));
+assert.deepEqual(real, [], "browser errors");
+console.log("\nAll end-to-end checks passed.");

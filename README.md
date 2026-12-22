@@ -1,1 +1,98 @@
-# ikhwan-arif-property-os
+# Ikhwan Arif Property OS
+
+Manage Smarter. Close Better. Grow Faster.
+
+A private workspace for one real estate negotiator: property listings, CRM, follow-ups, calendar and reports.
+Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Storage).
+
+## Go live
+
+### 1. Database (Supabase)
+
+1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
+2. Open **SQL Editor** and run the three files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`).
+   With the CLI instead: `npx supabase link` then `npx supabase db push`.
+3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
+
+### 2. App (Vercel)
+
+1. Push this folder to a **private** GitHub repository and import it in Vercel.
+2. Add the environment variables from `.env.example`:
+
+| Name | Value |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL` | Project URL |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | Publishable key |
+| `NEXT_PUBLIC_SITE_URL` | Your app's address, e.g. `https://your-app.vercel.app` |
+
+3. Deploy. These values are built into the app, so redeploy after changing them.
+
+### 3. Connect the two
+
+In Supabase, under **Authentication → URL Configuration**:
+
+- **Site URL**: your app's address
+- **Redirect URLs**: `https://your-app.vercel.app/auth/callback**`
+
+Without this, confirmation and password-reset emails open the wrong page.
+
+### 4. Create your account straight away
+
+Open the app and register. **The first account becomes the owner, and the database refuses every sign-up after it**, so do this
+as soon as the app is live. Then fill in **Settings** (agency, REN number, phone, loan rate).
+
+Before relying on it daily, set up your own SMTP sender in Supabase (its built-in email is meant for testing) and check that your
+Supabase plan includes the backups you want.
+
+## Run locally
+
+Needs Node 20.9+ and Docker.
+
+```bash
+npm install
+npx supabase start
+cp .env.example .env.local   # fill in the URL and publishable key printed by the previous command
+npm run dev
+```
+
+## Tests
+
+Both use the local stack only. The end-to-end test needs an empty database (`npx supabase db reset`) and Playwright (`npm i -D playwright && npx playwright install chromium`).
+
+```bash
+npm run test:security   # one account cannot read, change or link another's data; rolls back
+npm run test:e2e        # every module in a real browser, plus phone and tablet layouts
+```
+
+## How it is organised
+
+```
+supabase/migrations/     tables, security rules, triggers, reporting functions
+src/proxy.ts             refreshes the session, sends signed-out visitors to login
+src/app/(auth)/          login, forgot password
+src/app/(app)/           one folder per module
+src/components/          ui/ is shadcn; the rest is grouped by module
+src/lib/actions/         every write: validate, then save as the signed-in user
+src/lib/queries.ts       list filters, sorting, photo links
+src/lib/constants.ts     option lists (mirror the CHECK constraints in the schema)
+src/lib/validation.ts    form rules
+```
+
+Behaviour worth knowing
+
+- **Expired** and **Overdue** are calculated from dates in Malaysian time, never stored, so nothing needs a nightly job.
+- **Active listings** means listing status Active, not expired, sold, rented or withdrawn.
+- **Needs follow-up** means status "Follow-Up Required", or a follow-up due today or earlier, for leads that are not converted or lost.
+- The same phone number can be saved once per category, whatever format it is typed in.
+- Record IDs never repeat, but a number can be skipped if a save is rejected.
+- Photos are resized in the browser, which also strips GPS data, and are only reachable through links that expire after an hour.
+
+## Adding modules later
+
+Create a migration with `user_id`, the "owner only" policy and composite foreign keys, as the existing tables do. Entry points:
+
+- **Industrial property**: add `Industrial` to the `property_type` check and to `PROPERTY_TYPES`; put specialised fields in a 1:1 table.
+- **Commission, documents**: new tables referencing `properties (id, user_id)` and `leads (id, user_id)`.
+- **AI matching and scoring**: buyer and tenant requirements are already typed columns comparable with `properties`.
+- **WhatsApp API**: write to `lead_activities` with type `WhatsApp`.
+- **Team**: replace the `enforce_single_owner` trigger with invitations and widen the policies.
