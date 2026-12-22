@@ -234,7 +234,115 @@ async function leadFlow() {
   await p.context().close();
   return { buyer, tenant };
 }
-const [property, { buyer, tenant }] = await Promise.all([propertyFlow(), leadFlow()]);
+async function masterFlow() {
+  const p = await newPage(state);
+  await p.goto("/settings");
+  await p.getByLabel("Short form").fill("SRC");
+  await p.locator('[name="meaning"]').fill("Seri Contoh");
+  await p.getByRole("button", { name: "Add", exact: true }).click();
+  await toast(p, "Short form added");
+  await p.goto("/master/new");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.locator('[name="title"][aria-invalid="true"]').waitFor();
+  const paste = async (text) => { await p.getByLabel("Listing text").fill(text); await p.getByRole("button", { name: "Fill the form" }).click(); };
+  await paste("DS Terrace Taman Contoh, Kajang\n22x70, FH, Non Bumi, 4R3B\nBU 1,800 sqft\nRM450K nego\nCOA welcome\nContact: Aminah 012-345 6780 REN 12345\nhttps://t.me/contoh/123");
+  await p.getByText("Land size worked out from 22 x 70 ft.").waitFor();
+  const val = (n) => p.locator(`[name="${n}"]`).inputValue();
+  assert.deepEqual([await val("ad_permission"), await val("furnishing"), await val("category")], ["Unknown", "", "Double Storey Terrace"]);
+  await shot(p, "master-new");
+  await p.getByRole("button", { name: "Save and add next" }).click();
+  const cleared = () => p.waitForFunction(() => document.querySelector('[name="title"]').value === "");
+  await cleared();
+  await paste("Seri Contoh Condo Wangsa Maju\nRM480k\n1,050 sqft, 3 bilik 2 bilik air\nNO COA");
+  await p.getByRole("button", { name: "Save and add next" }).click();
+  await cleared();
+  await paste("Factory Shah Alam\nBU 10,000 sqft\nRM3.2M\nCOA ok");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.waitForURL(/\/master\/[0-9a-f-]{36}$/);
+  ok("pasted listings fill the form, unknowns stay blank, unclear points are flagged");
+
+  // The other flows add records at the same time, so only this flow's listings are compared
+  const T = "DS Terrace Taman Contoh, Kajang", W = "Seri Contoh Condo Wangsa Maju", F = "Factory Shah Alam";
+  const find = async (q, extra = "") => {
+    await p.goto(`/master?view=compact&q=${encodeURIComponent(q)}${extra}`);
+    await p.getByText(/listings? found/).waitFor();
+    return (await p.locator("main ul li a.truncate").allInnerTexts()).filter((t) => [T, W, F].includes(t)).sort();
+  };
+  for (const [q, want] of [["Kajang rumah teres bawah 450k", [T]], ["Kajang rumah teres bawah 400k", []], ["Wangsa Maju condo 3 bilik", [W]], ["wm condo", [W]], ["KL condo above 1000 sqft", [W]],
+    ["Shah Alam factory 10000 sqft", [F]], ["kilang s alam", [F]], ["landed freehold", [T]], ["Property boleh COA", [T, F]], ["Property boleh advertise", []], ["src", [W]], ["kajnag", [T]],
+    ["industrial above 3 million", [F]], ["%' or zz=zz", []]]) assert.deepEqual(await find(q), want.sort(), q);
+  assert.deepEqual(await find("", "&area=Kajang|Shah+Alam&coa_status=COA+Allowed"), [T, F].sort());
+  assert.deepEqual(await find("", "&min=400000&max=500000&beds=4"), [T]);
+  ok("search bar: Malay, English, shorthand, own short forms, misspelling, filters");
+
+  await p.goto("/dashboard");
+  await p.getByLabel("Search the Master List").fill("Kajang teres");
+  await p.getByRole("search").getByRole("button", { name: "Search", exact: true }).click();
+  await p.waitForURL(/\/master\?q=Kajang/);
+  await p.getByText("1 listing found").waitFor();
+  await p.getByRole("button", { name: "Save search" }).click();
+  await p.getByLabel("Search name").fill("Mr Tan");
+  await p.getByRole("dialog").getByRole("button", { name: "Save" }).click();
+  await toast(p, "Search saved");
+  await shot(p, "master-search");
+  await p.getByRole("button", { name: /^Area/ }).click();
+  await p.getByRole("menuitemcheckbox", { name: "Shah Alam" }).click();
+  await p.getByText("No listings match").waitFor();
+  await p.keyboard.press("Escape");
+  await p.goto("/master");
+  await p.getByRole("link", { name: "Kajang teres" }).waitFor();
+  await p.getByRole("link", { name: "Mr Tan", exact: true }).click();
+  await p.getByText("1 listing found").waitFor();
+  ok("dashboard search, multi-select filter, saved and recent searches");
+
+  await p.getByRole("link", { name: T }).locator("visible=true").first().click();
+  await p.waitForURL(/\/master\/[0-9a-f-]{36}$/);
+  const url = p.url();
+  const message = new URL(await p.getByRole("link", { name: "Check availability" }).getAttribute("href"));
+  assert.equal(message.pathname, "/60123456780");
+  assert.equal(message.searchParams.get("text"), `Hi, Ikhwan here from Test Realty, REN 00000.\n\nMay I check whether this property is still available?\n\nProperty: ${T}\nLocation: Kajang, Selangor\nAsking Price: RM 450,000\n\nIs co-agency and advertising allowed?\n\nThank you.`);
+  await p.getByRole("button", { name: "Copy details" }).click();
+  await toast(p, "Property details copied");
+  const copied = await p.evaluate(() => navigator.clipboard.readText());
+  assert.match(copied, /RM 450,000/);
+  for (const secret of ["Aminah", "345 6780", "t.me", "12345"]) assert.ok(!copied.includes(secret), `copied text leaks ${secret}`);
+  await p.getByLabel("Availability", { exact: true }).selectOption("Available");
+  await toast(p, "Availability: Available");
+  await p.getByLabel("Advertising permission").selectOption("Allowed");
+  await toast(p, "Advertising permission: Allowed");
+  await p.getByLabel("New note").fill("Keys at guardhouse");
+  await p.getByRole("button", { name: "Add note" }).click();
+  await p.getByRole("listitem").getByText("Keys at guardhouse").waitFor();
+  await p.getByRole("link", { name: "Edit" }).click();
+  await p.getByLabel("Asking price").fill("430000");
+  await p.getByRole("button", { name: "Save changes" }).click();
+  await p.waitForURL(url);
+  await p.getByText("RM 430,000").first().waitFor();
+  await shot(p, "master-detail");
+  assert.deepEqual(await find("", "&tab=drops"), [T]);
+  assert.deepEqual(await find("Property boleh advertise"), [T]);
+  ok("agent message, copied details, status replies, notes, price drop");
+
+  await p.goto(url);
+  await p.getByRole("button", { name: "Archive" }).click();
+  await toast(p, "Listing archived");
+  assert.deepEqual(await find("kajang teres"), []);
+  assert.deepEqual(await find("", "&tab=archived"), [T]);
+  await p.goto(url);
+  await p.getByRole("button", { name: "Restore" }).click();
+  await toast(p, "Listing restored");
+  await p.goto("/master"); await shot(p, "master-home");
+  await p.goto("/master?view=cards"); await shot(p, "master-cards");
+  ok("archive and restore");
+  await p.context().close();
+  return url;
+}
+const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
+
+await page.goto("/master?q=harmoni");
+await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
+await page.waitForURL(property);
+ok("own listing appears in the Master List and opens the original");
 
 // ------------------------------------------------------------ links, tasks, calendar, reports
 await page.goto(buyer);
@@ -323,7 +431,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -347,6 +455,12 @@ await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).clic
 await page.waitForURL(/\/properties$/);
 assert.equal((await fetch(photoUrl)).ok, false, "photo file is gone");
 assert.equal((await page.goto(property)).status() === 200 && (await page.getByText("Record not found").count()) === 0, false);
+await page.goto("/master?q=harmoni");
+await page.getByText("0 listings found").waitFor();
+await page.goto(listing);
+await page.getByRole("button", { name: "Delete", exact: true }).click();
+await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+await page.waitForURL(/\/master$/);
 await page.goto(tenant);
 await page.getByRole("button", { name: "Delete" }).click();
 await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

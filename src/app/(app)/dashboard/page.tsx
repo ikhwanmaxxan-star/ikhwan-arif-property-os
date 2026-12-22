@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Building2, CheckSquare, History, List, Plus, UserPlus, Users } from "lucide-react";
+import { MasterSearchBar, SearchShortcuts } from "@/components/master/search-bar";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
 import { Thumb } from "@/components/properties/property-list";
 import { EmptyState, PageHeader, Panel, PanelLink, StatusBadge } from "@/components/shared/display";
@@ -8,6 +9,7 @@ import { TaskDialog } from "@/components/tasks/task-dialog";
 import { TaskItem } from "@/components/tasks/task-item";
 import { Button } from "@/components/ui/button";
 import { formatDate, isoDay } from "@/lib/format";
+import { getSearches } from "@/lib/master";
 import { asTasks, signThumbs } from "@/lib/queries";
 import { priceLabel } from "@/lib/share";
 import { getProfile, requireUser } from "@/lib/supabase/server";
@@ -35,8 +37,9 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
 
 export default async function DashboardPage() {
   const { supabase } = await requireUser();
-  const [profile, stats, tasks, activity, properties, leads] = await Promise.all([
+  const [profile, searches, stats, tasks, activity, properties, leads] = await Promise.all([
     getProfile(),
+    getSearches(),
     supabase.rpc("dashboard_stats"),
     supabase.from("follow_up_tasks_view").select("*").eq("status", "Pending").order("due_at").limit(6),
     supabase.from("lead_activities").select("*, leads(full_name)").in("activity_type", ["Call", "WhatsApp", "SMS", "Email", "Meeting", "Viewing", "Follow-Up Scheduled", "Follow-Up Completed"]).order("occurred_at", { ascending: false }).limit(6),
@@ -57,8 +60,12 @@ export default async function DashboardPage() {
         <TaskDialog trigger={<Button variant="outline" className="bg-card"><CheckSquare />Add follow-up</Button>} />
         <Button variant="outline" className="bg-card" asChild><Link href="/properties"><List />View all listings</Link></Button>
       </PageHeader>
+      <div className="mb-6">
+        <MasterSearchBar />
+        <SearchShortcuts {...searches} />
+      </div>
       <div className="grid gap-5 xl:grid-cols-2">
-        <StatGroup title="Property overview" href="/properties" items={[
+        <StatGroup title="My listings" href="/properties" items={[
           { label: "Active listings", value: p.active, href: "/properties?listing=Active" },
           { label: "Available", value: p.available, href: "/properties?status=Available" },
           { label: "Reserved", value: p.reserved, href: "/properties?status=Reserved" },

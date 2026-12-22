@@ -48,3 +48,17 @@ export const RELATIONSHIP_TYPES = ["Interested", "Viewing", "Offer Made", "Close
 
 export const IMAGE_BUCKET = "property-images";
 export const MAX_IMAGES = 30;
+
+// Property Master List
+export const MASTER_CATEGORIES = [
+  "Condominium", "Apartment", "Serviced Residence", "Flat", "Studio",
+  "Terrace House", "Single Storey Terrace", "Double Storey Terrace", "Triple Storey Terrace", "Townhouse", "Semi-Detached", "Bungalow",
+  "Shoplot", "Office", "Commercial Property", "Factory", "Warehouse", "Industrial Property",
+  "Land", "Residential Land", "Commercial Land", "Industrial Land", "Agricultural Land", "Other",
+] as const;
+export const AVAILABILITIES = ["Unverified", "Available", "Reserved", "Sold", "Rented", "Withdrawn", "Recheck Required"] as const;
+export const COA_STATUSES = ["Unknown", "COA Allowed", "No COA", "Subject to Discussion"] as const;
+export const AD_PERMISSIONS = ["Unknown", "Allowed", "Not Allowed", "Pending Approval"] as const;
+export const LOT_POSITIONS = ["Intermediate", "End Lot", "Corner Lot"] as const;
+export const RENOVATIONS = ["Original", "Partially Renovated", "Renovated"] as const;
+export const BUMI_STATUSES = ["Bumi Lot", "Non-Bumi Lot", "Malay Reserve"] as const;

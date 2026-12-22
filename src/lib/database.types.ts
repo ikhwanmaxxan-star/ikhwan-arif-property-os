@@ -451,6 +451,359 @@ export type Database = {
           },
         ];
       };
+      master_availability_history: {
+        Row: {
+          availability: string;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          availability: string;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          user_id?: string;
+        };
+        Update: {
+          availability?: string;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_availability_history_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_availability_history_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      master_listings: {
+        Row: {
+          ad_permission: string;
+          advertised_market_value: number | null;
+          agency_name: string | null;
+          agent_name: string | null;
+          agent_phone: string | null;
+          agent_ren: string | null;
+          archived: boolean;
+          area: string | null;
+          asking_price: number | null;
+          availability: string;
+          bathrooms: number | null;
+          bedrooms: number | null;
+          built_up_sqft: number | null;
+          bumi_status: string | null;
+          category: string | null;
+          city: string | null;
+          coa_status: string;
+          code: string;
+          commission: string | null;
+          condition: string | null;
+          created_at: string;
+          description: string | null;
+          district: string | null;
+          estimated_market_value: number | null;
+          facing: string | null;
+          floor_level: string | null;
+          full_address: string | null;
+          furnishing: string | null;
+          id: string;
+          is_favourite: boolean;
+          kind: string;
+          land_dimensions: string | null;
+          land_sqft: number | null;
+          lease_expiry: number | null;
+          listed_on: string;
+          lot_position: string | null;
+          maintenance_fee: number | null;
+          maps_url: string | null;
+          negotiable: boolean | null;
+          original_price: number | null;
+          owner_direct: boolean | null;
+          parking: number | null;
+          place_text: string | null;
+          postcode: string | null;
+          posted_on: string | null;
+          previous_price: number | null;
+          price_per_sqft: number | null;
+          project_name: string | null;
+          property_id: string | null;
+          renovation: string | null;
+          rental_price: number | null;
+          search_text: string | null;
+          source_channel: string | null;
+          source_url: string | null;
+          state: string | null;
+          storeys: number | null;
+          street: string | null;
+          subtype: string | null;
+          tenure: string | null;
+          title: string;
+          title_type: string | null;
+          transaction_type: string;
+          updated_at: string;
+          user_id: string;
+          verified_at: string | null;
+          video_url: string | null;
+        };
+        ComputedFields: never;
+        Insert: {
+          ad_permission?: string;
+          advertised_market_value?: number | null;
+          agency_name?: string | null;
+          agent_name?: string | null;
+          agent_phone?: string | null;
+          agent_ren?: string | null;
+          archived?: boolean;
+          area?: string | null;
+          asking_price?: number | null;
+          availability?: string;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          built_up_sqft?: number | null;
+          bumi_status?: string | null;
+          category?: string | null;
+          city?: string | null;
+          coa_status?: string;
+          code?: string;
+          commission?: string | null;
+          condition?: string | null;
+          created_at?: string;
+          description?: string | null;
+          district?: string | null;
+          estimated_market_value?: number | null;
+          facing?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string;
+          is_favourite?: boolean;
+          kind?: never;
+          land_dimensions?: string | null;
+          land_sqft?: number | null;
+          lease_expiry?: number | null;
+          listed_on?: string;
+          lot_position?: string | null;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          negotiable?: boolean | null;
+          original_price?: number | null;
+          owner_direct?: boolean | null;
+          parking?: number | null;
+          place_text?: never;
+          postcode?: string | null;
+          posted_on?: string | null;
+          previous_price?: number | null;
+          price_per_sqft?: never;
+          project_name?: string | null;
+          property_id?: string | null;
+          renovation?: string | null;
+          rental_price?: number | null;
+          search_text?: never;
+          source_channel?: string | null;
+          source_url?: string | null;
+          state?: string | null;
+          storeys?: number | null;
+          street?: string | null;
+          subtype?: string | null;
+          tenure?: string | null;
+          title: string;
+          title_type?: string | null;
+          transaction_type: string;
+          updated_at?: string;
+          user_id?: string;
+          verified_at?: string | null;
+          video_url?: string | null;
+        };
+        Update: {
+          ad_permission?: string;
+          advertised_market_value?: number | null;
+          agency_name?: string | null;
+          agent_name?: string | null;
+          agent_phone?: string | null;
+          agent_ren?: string | null;
+          archived?: boolean;
+          area?: string | null;
+          asking_price?: number | null;
+          availability?: string;
+          bathrooms?: number | null;
+          bedrooms?: number | null;
+          built_up_sqft?: number | null;
+          bumi_status?: string | null;
+          category?: string | null;
+          city?: string | null;
+          coa_status?: string;
+          code?: string;
+          commission?: string | null;
+          condition?: string | null;
+          created_at?: string;
+          description?: string | null;
+          district?: string | null;
+          estimated_market_value?: number | null;
+          facing?: string | null;
+          floor_level?: string | null;
+          full_address?: string | null;
+          furnishing?: string | null;
+          id?: string;
+          is_favourite?: boolean;
+          kind?: never;
+          land_dimensions?: string | null;
+          land_sqft?: number | null;
+          lease_expiry?: number | null;
+          listed_on?: string;
+          lot_position?: string | null;
+          maintenance_fee?: number | null;
+          maps_url?: string | null;
+          negotiable?: boolean | null;
+          original_price?: number | null;
+          owner_direct?: boolean | null;
+          parking?: number | null;
+          place_text?: never;
+          postcode?: string | null;
+          posted_on?: string | null;
+          previous_price?: number | null;
+          price_per_sqft?: never;
+          project_name?: string | null;
+          property_id?: string | null;
+          renovation?: string | null;
+          rental_price?: number | null;
+          search_text?: never;
+          source_channel?: string | null;
+          source_url?: string | null;
+          state?: string | null;
+          storeys?: number | null;
+          street?: string | null;
+          subtype?: string | null;
+          tenure?: string | null;
+          title?: string;
+          title_type?: string | null;
+          transaction_type?: string;
+          updated_at?: string;
+          user_id?: string;
+          verified_at?: string | null;
+          video_url?: string | null;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_listings_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_listings_property_id_user_id_fkey";
+            columns: ["property_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "properties_view";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_listings_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      master_notes: {
+        Row: {
+          body: string;
+          created_at: string;
+          id: string;
+          listing_id: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_notes_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_notes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      master_price_history: {
+        Row: {
+          created_at: string;
+          id: string;
+          listing_id: string;
+          price: number;
+          price_type: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          price: number;
+          price_type: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          price?: number;
+          price_type?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_price_history_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_price_history_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       properties: {
         Row: {
           area: string;
@@ -735,6 +1088,75 @@ export type Database = {
           },
           {
             foreignKeyName: "property_lead_relationships_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      saved_searches: {
+        Row: {
+          created_at: string;
+          id: string;
+          name: string | null;
+          query: string;
+          used_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          name?: string | null;
+          query: string;
+          used_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          name?: string | null;
+          query?: string;
+          used_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "saved_searches_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      search_aliases: {
+        Row: {
+          alias: string;
+          created_at: string;
+          id: string;
+          meaning: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          alias: string;
+          created_at?: string;
+          id?: string;
+          meaning: string;
+          user_id?: string;
+        };
+        Update: {
+          alias?: string;
+          created_at?: string;
+          id?: string;
+          meaning?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "search_aliases_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "users";
@@ -1110,10 +1532,15 @@ export type Database = {
       is_registration_open: { Args: Record<PropertyKey, never>; Returns: boolean };
       kl_today: { Args: Record<PropertyKey, never>; Returns: string };
       make_code: { Args: { n: number; prefix: string }; Returns: string };
+      master_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
+      master_stats: { Args: Record<PropertyKey, never>; Returns: Json };
+      master_term: { Args: { alts: Json; col: string; fuzzy: boolean }; Returns: string };
       normalize_phone: { Args: { p: string }; Returns: string };
       normalize_text: { Args: { p: string }; Returns: string };
       property_filter_options: { Args: Record<PropertyKey, never>; Returns: Json };
+      remember_search: { Args: { p_query: string }; Returns: undefined };
       report_data: { Args: { p_from?: string; p_to?: string }; Returns: Json };
+      search_master: { Args: { p: Json }; Returns: Json };
       set_main_image: { Args: { p_image: string }; Returns: undefined };
       task_counts: { Args: Record<PropertyKey, never>; Returns: Json };
     };

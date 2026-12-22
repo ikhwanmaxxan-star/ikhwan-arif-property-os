@@ -1,5 +1,5 @@
 import { formatNumber, formatRM } from "./format";
-import type { Profile, Property } from "./types";
+import type { MasterRow, Profile, Property } from "./types";
 
 export function priceLabel(p: Pick<Property, "transaction_type" | "asking_price" | "rental_price">) {
   const sale = p.transaction_type !== "For Rent" && p.asking_price != null ? formatRM(p.asking_price) : null;
@@ -40,4 +40,29 @@ export function marketingText(p: Property, agent: Profile) {
     "",
     `Ref: ${p.code}`,
   ].join("\n");
+}
+
+type Listing = Pick<MasterRow, "title" | "project_name" | "area" | "city" | "state" | "transaction_type" | "asking_price" | "rental_price">;
+const placeOf = (l: Listing) => [...new Set([l.project_name, l.area, l.city, l.state].filter(Boolean))].join(", ");
+
+/** Prepared WhatsApp message to the listing agent. The user reviews it and presses send. */
+export function agentMessage(l: Listing, me: Profile, ask: "availability" | "advertising") {
+  const who = [me.agency_name, me.ren_number].filter(Boolean).join(", ");
+  const details = [`Property: ${l.title}`, placeOf(l) && `Location: ${placeOf(l)}`, priceLabel(l) !== "–" && `Asking Price: ${priceLabel(l)}`].filter(Boolean).join("\n");
+  const intro = `Hi, ${me.full_name.split(" ")[0] || "I'm an agent"} here${who ? ` from ${who}` : ""}.`;
+  return ask === "availability"
+    ? `${intro}\n\nMay I check whether this property is still available?\n\n${details}\n\nIs co-agency and advertising allowed?\n\nThank you.`
+    : `${intro}\n\nMay I have your permission to advertise this property?\n\n${details}\n\nIf yes, may I also use your photos?\n\nThank you.`;
+}
+
+/** Facts only: the other agent's contact, the unit address and the original text are left out. */
+export function listingFacts(l: MasterRow) {
+  const rows: [string, string | null | undefined | false][] = [
+    ["Location", placeOf(l)], ["Price", priceLabel(l) !== "–" && priceLabel(l)], ["Type", l.category],
+    ["Built-up", l.built_up_sqft != null && formatNumber(l.built_up_sqft, "sqft")],
+    ["Land", l.land_sqft != null && `${formatNumber(l.land_sqft, "sqft")}${l.land_dimensions ? ` (${l.land_dimensions})` : ""}`],
+    ["Bedrooms", l.bedrooms != null && String(l.bedrooms)], ["Bathrooms", l.bathrooms != null && String(l.bathrooms)], ["Parking", l.parking != null && String(l.parking)],
+    ["Position", l.lot_position], ["Furnishing", l.furnishing], ["Renovation", l.renovation], ["Tenure", l.tenure], ["Lot", l.bumi_status],
+  ];
+  return [`*${l.title}*`, l.transaction_type, "", ...rows.filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`), "", `Ref: ${l.code}`].join("\n");
 }

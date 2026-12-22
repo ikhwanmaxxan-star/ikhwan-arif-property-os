@@ -44,7 +44,7 @@ export function DeleteProperty({ id, code }: { id: string; code: string }) {
   );
 }
 
-export async function copyText(text: string) {
+export async function copyText(text: string, done = "Marketing details copied") {
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -56,7 +56,7 @@ export async function copyText(text: string) {
     t.remove();
     if (!ok) return void toast.error("Could not copy. Your browser blocked clipboard access.");
   }
-  toast.success("Marketing details copied");
+  toast.success(done);
 }
 
 export function ShareButtons({ title, text }: { title: string; text: string }) {

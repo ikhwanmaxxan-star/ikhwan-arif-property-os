@@ -3,14 +3,15 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Menu, Settings, Users } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Menu, Search, Settings, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
 
 const ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-  { href: "/properties", label: "Property Listings", icon: Building2 },
+  { href: "/master", label: "Master List", icon: Search },
+  { href: "/properties", label: "My Listings", icon: Building2 },
   { href: "/leads", label: "CRM & Leads", icon: Users },
   { href: "/tasks", label: "Follow-Up Tasks", icon: CheckSquare },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },
@@ -41,7 +42,7 @@ function NavContent({ name, due, onNavigate }: { name: string; due: number; onNa
           const active = path === href || path.startsWith(`${href}/`);
           return (
             <Link key={href} href={href} onClick={onNavigate} aria-current={active ? "page" : undefined}
-              className={cn("flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active && "bg-sidebar-active font-medium text-white")}>
+              className={cn("flex h-9 items-center gap-3 rounded-md px-3 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active && "bg-sidebar-active font-medium text-white [&>svg]:text-[#4cc79a]")}>
               <Icon className="size-4 shrink-0" />
               <span className="flex-1">{label}</span>
               {href === "/tasks" && due > 0 && (

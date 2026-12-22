@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the three files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`).
+2. Open **SQL Editor** and run the four files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -56,6 +56,8 @@ npm run dev
 Both use the local stack only. The end-to-end test needs an empty database (`npx supabase db reset`) and Playwright (`npm i -D playwright && npx playwright install chromium`).
 
 ```bash
+npm run test:unit       # search words and pasted listings are read correctly
+npm run test:speed      # searches over 100,000 synthetic listings; rolls back, takes about a minute
 npm run test:security   # one account cannot read, change or link another's data; rolls back
 npm run test:e2e        # every module in a real browser, plus phone and tablet layouts
 ```
