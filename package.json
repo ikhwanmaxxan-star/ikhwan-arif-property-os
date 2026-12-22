@@ -9,13 +9,15 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node tests/e2e.mjs",
-    "test:unit": "node --test --experimental-strip-types tests/listing-text.test.mjs tests/import.test.mjs tests/telegram.test.mjs tests/ads.test.mjs tests/buyer.test.mjs tests/telegram-export.test.mjs tests/market.test.mjs tests/assistant-rules.test.mjs tests/assistant-webhook.test.mjs tests/assistant-run.test.mjs",
+    "test:unit": "node --test --experimental-strip-types tests/listing-text.test.mjs tests/import.test.mjs tests/telegram.test.mjs tests/ads.test.mjs tests/buyer.test.mjs tests/telegram-export.test.mjs tests/telegram-live.test.mjs tests/market.test.mjs tests/assistant-rules.test.mjs tests/assistant-webhook.test.mjs tests/assistant-run.test.mjs",
     "test:speed": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -At -f tests/search-perf.sql",
     "test:security": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -q -f tests/security.sql"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^1.24.0",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.1",
+    "@mtcute/wasm": "^0.32.9",
+    "@mtcute/web": "^0.32.9",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7.1",

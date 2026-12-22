@@ -106,8 +106,8 @@ export default async function TelegramPage() {
             )}
           </Panel>
         )}
-        <h2 className="flex flex-wrap items-center gap-3 pt-3 text-lg font-bold tracking-tight">Your Telegram account <StatusBadge value="Not available" /></h2>
-        <Panel><p className="text-sm">Signing in with your own account, so the app could read every channel you joined, is not built. <a href="https://telegram.org/tos/content-licensing" target="_blank" rel="noreferrer" className="text-brand underline">Telegram&apos;s terms</a> only allow channel content to be used the ordinary way, or as its owners agreed, and an account that collects it can be limited. Exports and your bot cover the channels that agreed.</p></Panel>
+        <h2 className="pt-3 text-lg font-bold tracking-tight">Your Telegram account</h2>
+        <Panel><p className="text-sm">You can search every channel and group you joined without saving anything. Open <Link href="/telegram" className="font-medium text-brand underline">Telegram Search</Link>. Copying whole channels into the app is not built, because <a href="https://telegram.org/tos/content-licensing" target="_blank" rel="noreferrer" className="text-brand underline">Telegram&apos;s terms</a> do not allow it.</p></Panel>
       </div>
     </>
   );

@@ -133,12 +133,15 @@ one hour. The owner accepts each one before it becomes a listing, with only the 
 saved messages are never listed, forwarded posts are left out unless ticked, and the owner confirms that the channels' admins agreed. `src/lib/classify.ts`
 sorts messages with fixed rules. The same advertisement in several channels is one listing with several `listing_sources`.
 
-**Personal account (assessed, not built).** An MTProto client would need a server that is always on (Vercel functions stop after each request), an API ID from
-my.telegram.org and a stored login session that opens the whole account. The reason it is not built is permission, not hosting:
-Telegram's terms do not allow collecting channel content that way.
+**Telegram Search (`/telegram`).** The owner signs in with their own Telegram account and searches the channels and groups they joined. It is a small Telegram
+client that runs in the browser (`src/lib/telegram-client.ts`, mtcute): the API ID and the login session stay in that browser and never reach the server or the
+database. It only asks Telegram when the owner presses Search, one request at a time, and never requests private chats. `src/lib/telegram-live.ts` reads the
+answers with fixed rules; results link to the original post and are not saved. Do not add background reading, bulk copying, storage or AI here: Telegram's
+terms allow a client, not a collection. Sponsored messages show in the official app, where every post is opened. `public/mtcute.wasm` must match the installed
+`@mtcute/wasm` (a unit test checks it).
 
 **Bot.** Telegram Sources also connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin
-added the bot and whose permission was recorded. The app never signs in to a Telegram account, reads channel history, or saves
+added the bot and whose permission was recorded. The bot never reads channel history or saves
 protected or re-shared posts, and message text is read by fixed rules only. Telegram's terms (content licensing, API and bot
 developer terms, read December 2026) forbid scraping channels and any AI use of the data without each user's consent; keep it out
 of any AI module added later. The bot token is used once and never stored. The end-to-end test needs the app started with

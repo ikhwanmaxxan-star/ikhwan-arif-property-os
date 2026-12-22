@@ -1,0 +1,105 @@
+// The owner's own Telegram sign-in, kept in this browser only. Nothing here goes to the app's server.
+// It searches when the owner presses Search, in channels and groups only: private chats are never requested.
+import type { BaseTelegramClient } from "@mtcute/web";
+import type { LiveMessage } from "./telegram-live";
+
+const KEY = "hartaos-telegram-app", STORE = "hartaos-telegram";
+export type AppKeys = { id: number; hash: string };
+export type Cursor = { rate: number; id: number; peer: unknown } | null;
+export type Page = { messages: LiveMessage[]; next: Cursor };
+
+export const readKeys = (): AppKeys | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? "null"); } catch { return null; } };
+export const saveKeys = (k: AppKeys) => localStorage.setItem(KEY, JSON.stringify(k));
+
+let client: BaseTelegramClient | null = null;
+const lib = () => import("@mtcute/web");
+const auth = () => import("@mtcute/web/methods.js");
+
+async function open() {
+  if (client) return client;
+  const keys = readKeys();
+  if (!keys) throw new Error("API_ID_INVALID");
+  const { BaseTelegramClient, WebCryptoProvider } = await lib();
+  return (client ??= new BaseTelegramClient({
+    apiId: keys.id, apiHash: keys.hash, storage: STORE, updates: false, crypto: new WebCryptoProvider({ wasmInput: "/mtcute.wasm" }),
+    initConnectionOptions: { deviceModel: "HartaOS search", appVersion: "1.0" },
+  }));
+}
+
+const TEXT: [RegExp, string][] = [
+  [/API_ID|API_HASH/, "Telegram does not accept this App ID or App hash. Check both and try again."],
+  [/PHONE_NUMBER_INVALID/, "Telegram does not know this phone number. Start with +60."],
+  [/PHONE_NUMBER_BANNED/, "Telegram has blocked this phone number."],
+  [/PHONE_CODE_EXPIRED/, "This code has expired. Ask for a new one."],
+  [/PHONE_CODE/, "The code is wrong. Check it in your Telegram app."],
+  [/PASSWORD_HASH_INVALID/, "The password is wrong."],
+  [/AUTH_KEY|SESSION_(REVOKED|EXPIRED)|USER_DEACTIVATED/, "You are signed out of Telegram. Sign in again."],
+  [/TIMEOUT|network|connect/i, "Telegram could not be reached. Check your internet and try again."],
+];
+export class TelegramProblem extends Error {
+  code: string;
+  constructor(e: unknown) {
+    const x = e as { text?: string; message?: string; seconds?: number }, code = x?.text ?? x?.message ?? "";
+    const wait = /FLOOD/.test(code) ? x.seconds ?? Number(/\d+/.exec(code)?.[0] ?? 60) : 0;
+    super(wait ? `Telegram asks you to wait ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`} before trying again.` : TEXT.find(([re]) => re.test(code))?.[1] ?? "Telegram did not accept this. Try again.");
+    this.code = code;
+  }
+}
+/** The library keeps trying for ever when it is offline, so every request has a limit. */
+async function run<T>(work: () => Promise<T>, seconds = 30): Promise<T> {
+  let t: ReturnType<typeof setTimeout> | undefined;
+  try { return await Promise.race([work(), new Promise<never>((_, no) => { t = setTimeout(() => no(new Error("TIMEOUT")), seconds * 1000); })]); }
+  catch (e) { throw new TelegramProblem(e); } finally { clearTimeout(t); }
+}
+
+/** The signed-in person's name, or null when a sign-in is needed. */
+export async function whoAmI(): Promise<string | null> {
+  try { return await run(async () => (await (await auth()).getMe(await open())).displayName); }
+  catch (e) { if (/AUTH_KEY|SESSION|USER_DEACTIVATED/.test((e as TelegramProblem).code)) return null; throw e; }
+}
+export const askCode = (phone: string) => run(async () => { const r = await (await auth()).sendCode(await open(), { phone }); return "phoneCodeHash" in r ? r.phoneCodeHash : null; });
+/** True when signed in, false when the account also has a password. */
+export const enterCode = (phone: string, phoneCodeHash: string, phoneCode: string) => run(async () => {
+  try { await (await auth()).signIn(await open(), { phone, phoneCodeHash, phoneCode }); return true; }
+  catch (e) { if ((e as { text?: string }).text === "SESSION_PASSWORD_NEEDED") return false; throw e; }
+});
+export const enterPassword = (password: string) => run(async () => { await (await auth()).checkPassword(await open(), password); });
+
+/** Ends the sign-in at Telegram and removes it from this browser. */
+export async function disconnect() {
+  try { await run(async () => { await (await auth()).logOut(await open()); }, 10); }
+  finally {
+    await client?.destroy().catch(() => {});
+    client = null;
+    localStorage.removeItem(KEY);
+    indexedDB.deleteDatabase(STORE);
+  }
+}
+/** Another App ID needs a fresh connection. */
+export async function changeKeys(k: AppKeys) { await client?.destroy().catch(() => {}); client = null; saveKeys(k); }
+
+export const search = (q: string, where: "channels" | "groups", since: number, from: Cursor): Promise<Page> => run(async () => {
+  const c = await open();
+  const r = await c.call({
+    _: "messages.searchGlobal", broadcastsOnly: where === "channels", groupsOnly: where === "groups", q, filter: { _: "inputMessagesFilterEmpty" }, minDate: since, maxDate: 0,
+    offsetRate: from?.rate ?? 0, offsetPeer: (from?.peer as { _: "inputPeerEmpty" }) ?? { _: "inputPeerEmpty" }, offsetId: from?.id ?? 0, limit: 100,
+  });
+  if (r._ === "messages.messagesNotModified") return { messages: [], next: null };
+  const chats = new Map(r.chats.map((x) => [x.id, x]));
+  const messages: LiveMessage[] = [];
+  for (const m of r.messages) {
+    if (m._ !== "message" || !m.message || m.peerId._ === "peerUser") continue;
+    const id = m.peerId._ === "peerChannel" ? m.peerId.channelId : m.peerId.chatId, chat = chats.get(id);
+    if (!chat || !("title" in chat)) continue;
+    const channel = chat._ === "channel" ? chat : null;
+    messages.push({ id: m.id, date: m.date, text: m.message, chat: { id, title: chat.title, username: channel?.username ?? channel?.usernames?.find((u) => u.active)?.username, group: !channel?.broadcast, linkable: Boolean(channel) } });
+  }
+  const last = r.messages.at(-1);
+  let next: Cursor = null;
+  if (r._ === "messages.messagesSlice" && last && "peerId" in last && last.peerId && last.peerId._ !== "peerUser") {
+    const id = last.peerId._ === "peerChannel" ? last.peerId.channelId : last.peerId.chatId, chat = chats.get(id);
+    const peer = last.peerId._ === "peerChat" ? { _: "inputPeerChat", chatId: id } : chat?._ === "channel" && chat.accessHash ? { _: "inputPeerChannel", channelId: id, accessHash: chat.accessHash } : null;
+    if (peer) next = { rate: r.nextRate ?? ("date" in last ? last.date : 0), id: last.id, peer };
+  }
+  return { messages, next };
+});

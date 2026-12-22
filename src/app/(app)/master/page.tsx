@@ -42,6 +42,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
     <FilterProvider>
       <PageHeader title="Smart Search" description="Every listing you have saved, in one place.">{add}</PageHeader>
       <MasterSearchBar q={q} />
+      {q && <Link href={`/telegram?${new URLSearchParams({ q })}`} className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-brand hover:underline"><Send className="size-4" />Search the same words in Telegram</Link>}
       {used.length === 0 && (
         <>
           <SearchShortcuts {...searches} examples={s.total > 0} />

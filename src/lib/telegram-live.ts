@@ -1,0 +1,101 @@
+// Turns a buyer's words into Telegram searches, and Telegram's answers into listings that fit.
+// Everything happens in the browser with fixed rules. Results are shown once and never stored.
+import { readMessage } from "./classify.ts";
+import { formatRM } from "./format.ts";
+import { hash, type Draft } from "./import.ts";
+import { PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
+
+export type LiveMessage = { id: number; date: number; text: string; chat: { id: number; title: string; username?: string; group: boolean; linkable: boolean } };
+export type Hit = {
+  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[];
+};
+export type LiveResults = { good: Hit[]; check: Hit[]; gone: number; other: number };
+export type Plan = { intent: SearchIntent; queries: string[]; places: string[][] };
+
+const plain = (s: string) => ` ${s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim()} `;
+const has = (low: string, words: string[]) => words.some((w) => low.includes(plain(w)));
+
+/** Words about the enquiry, not about the property. */
+const FILLER = /\b(?:lead|buyer|client|customer|pembeli|penyewa|tenant|ada|saya|aku|nak|mahu|cari|carikan|looking|for|bajet|budget|budjet|max|tempat|kawasan|area|rumah yang|property|properti|dekat|kat)\b(?!\s*:)/gi;
+
+const BY_LENGTH = PLACE_NAMES.flatMap((g) => g.map((w): [string, string[]] => [w, g])).sort((a, b) => b[0].length - a[0].length);
+const at = (q: string, g: string[]) => Math.min(...g.map((w) => plain(q).indexOf(plain(w))).filter((i) => i >= 0));
+
+/** Telegram finds words, not prices. It is asked for the place, in each spelling agents use; the rest is checked here. */
+export function planSearch(q: string): Plan {
+  const intent = parseSearch(q.replace(FILLER, " "));
+  // Several places mean any of them: "Shah Alam atau Setia Alam"
+  const known: string[][] = [];
+  let low = plain(q);
+  for (const [w, group] of BY_LENGTH) if (low.includes(plain(w))) { low = low.replaceAll(plain(w), " | "); if (!known.includes(group)) known.push(group); }
+  known.sort((a, b) => at(q, a) - at(q, b));
+  const named = known.flat().join(" ").split(" ");
+  intent.terms = intent.terms.filter((t) => !t.every((w) => w.split(" ").every((x) => named.includes(x))));
+  const title = (w: string) => (w.length < 4 ? w.toUpperCase() : w.replace(/\b\w/g, (c) => c.toUpperCase()));
+  const left = intent.terms.map((t) => title(t[0]));
+  intent.understood = [...known.map((g) => title(g[0])), ...left, ...intent.understood.filter((u) => !u.startsWith("“") && !known.some((g) => g.includes(u.toLowerCase())) && !left.some((l) => l.toLowerCase() === u.toLowerCase()))];
+  const places = known.length ? known : intent.terms.length ? [] : intent.places;
+  const spelled = (g: string[]) => g.filter((w) => w.length > 3 || w === "pj").slice(0, 3);
+  const queries = places.length ? places.flatMap(spelled)
+    : intent.terms.length ? [intent.terms.map((t) => t[0]).join(" ")]
+    : intent.filters.category?.length ? [intent.filters.category[0]] : [];
+  return { intent, places, queries: [...new Set(queries)].slice(0, 6) };
+}
+
+export const linkTo = ({ chat, id }: LiveMessage) => (chat.username ? `https://t.me/${chat.username}/${id}` : chat.linkable ? `https://t.me/c/${chat.id}/${id}` : null);
+
+const GONE = ["Reserved", "Sold", "Rented", "Withdrawn"];
+const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_position"] as const;
+
+export function readHits(messages: LiveMessage[], { intent, places }: Plan): LiveResults {
+  const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
+  const seen = new Map<string, Hit>(), rest = intent.terms;
+  const met = new Set<string>();
+  for (const m of [...messages].sort((a, b) => b.date - a.date)) {
+    const id = `${m.chat.id}/${m.id}`;
+    if (met.has(id)) continue; // the same post, found by two spellings
+    met.add(id);
+    let drafts: Draft[];
+    try { drafts = readMessage(m.text).drafts; } catch { drafts = []; }
+    if (!drafts.length) { out.other++; continue; }
+    const whole = plain(m.text);
+    let used = false;
+    for (const [n, d] of drafts.entries()) {
+      const v = d.fields, rent = f.txn ? f.txn === "For Rent" : v.transaction_type === "For Rent";
+      if (d.error) continue;
+      const num = (k: string) => (v[k] ? Number(v[k]) : null);
+      const price = num(rent ? "rental_price" : "asking_price"), beds = num("bedrooms");
+      const outside = (x: number | null, lo?: number, hi?: number) => x !== null && ((lo !== undefined && x < lo) || (hi !== undefined && x > hi));
+      const txnWrong = f.txn && v.transaction_type && v.transaction_type !== f.txn && v.transaction_type !== "For Sale / Rent";
+      if (txnWrong || outside(price, f.price_min, f.price_max) || outside(beds, f.bedrooms_min) || outside(num("bathrooms"), f.bathrooms_min)
+        || outside(num("storeys"), f.storeys_min, f.storeys_max) || outside(num("built_up_sqft"), f.built_up_sqft_min, f.built_up_sqft_max) || outside(num("land_sqft"), f.land_sqft_min, f.land_sqft_max)
+        || outside(num("built_up_sqft") ?? num("land_sqft"), f.size_min, f.size_max)
+        || (f.category && v.category && !f.category.includes(v.category)) || CHOICES.some((k) => f[k] && v[k] && !f[k]!.includes(v[k]))
+        || rest.some((t) => !has(whole, t))) continue;
+      used = true;
+      if (GONE.includes(v.availability)) { out.gone++; continue; }
+      // The name or area says where it is. A place found only further down is often just nearby.
+      const where = plain([v.title, v.project_name, v.area, v.full_address].filter(Boolean).join(" "));
+      const missing: string[] = [];
+      if (places.length && !places.some((p) => has(where, p) || p[0] === v.state?.toLowerCase())) missing.push("Place is only mentioned, it may be nearby");
+      if (price === null) missing.push(rent ? "Rent not stated" : "Price not stated");
+      if (f.category && !v.category) missing.push("Type not stated");
+      if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
+      const size = num("built_up_sqft"), land = num("land_sqft");
+      const hit: Hit = {
+        key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing,
+        facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],
+      };
+      // Agents post one advertisement in many groups: the newest is shown, the others are counted
+      const same = hash(`${plain(v.title)}|${price}|${size}|${v.agent_phone?.replace(/\D/g, "").replace(/^6/, "") ?? whole}|${v.floor_level ?? ""}`), first = seen.get(same);
+      if (first) { first.copies++; continue; }
+      seen.set(same, hit);
+      out[missing.length ? "check" : "good"].push(hit);
+    }
+    if (!used) out.other++;
+  }
+  if (f.sort === "price_asc") out.good.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
+  return out;
+}
+
+export const priceText = (h: Hit) => (h.price === null ? "Price not stated" : `${formatRM(h.price)}${h.rent ? " / month" : ""}`);
