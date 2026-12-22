@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
+import { BuyersWhoFit } from "@/components/matching/buyers-who-fit";
 import { FlipCalculator } from "@/components/radar/flip-calculator";
 import { RadarRefresher } from "@/components/radar/refresher";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
@@ -67,6 +68,7 @@ export default async function RadarListing({ params }: { params: Promise<{ id: s
       {watched.data ? !values.data!.length && <RadarRefresher /> : <p className="mb-5 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">This listing is outside the radar: it is sold or archived, is farm land, or is not in Kuala Lumpur, Selangor or Negeri Sembilan.</p>}
       <div className="space-y-5">
         <Panel><DetailList blank="Unknown" className="sm:grid-cols-3 lg:grid-cols-6" items={[["Asking price", formatRM(l.asking_price)], ["Type", l.category], ["Land size", formatNumber(l.land_sqft, "sqft")], ["Built-up", formatNumber(l.built_up_sqft, "sqft")], ["Tenure", l.tenure], ["Renovation", l.renovation]]} /></Panel>
+        <BuyersWhoFit listing={{ ...l, bmv: sale?.discount }} />
         <Compared source="Transaction" v={sale} rows={sales.data!} price={l.asking_price} />
         <Compared source="Asking" v={ask} rows={asking.data!} price={l.asking_price} />
         <Panel title="Flipping costs and profit"><FlipCalculator key={`${sale?.value}|${ask?.value}`} price={l.asking_price} value={sale?.value ?? ask?.value ?? null} basis={sale?.value ? "Transaction" : ask?.value ? "Asking" : null} costs={readCosts(profile.flip_costs, profile)} /></Panel>

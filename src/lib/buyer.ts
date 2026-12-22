@@ -5,7 +5,7 @@ import type { MasterRow } from "./types";
 // Reads a buyer's message with fixed rules (no AI, nothing leaves the app), and scores listings against it.
 export type Level = "must" | "prefer" | "ignore";
 export type ReqKey = "location" | "price_max" | "price_min" | "category" | "storeys" | "bedrooms" | "bathrooms" | "parking" | "tenure" | "bumi_status" | "title_type" | "built_up" | "land"
-  | "renovation" | "furnishing" | "lot_position" | "gated" | "lrt" | "mrt" | "school" | "hospital" | "extended" | "vacant" | "keyword" | "exclude";
+  | "renovation" | "furnishing" | "lot_position" | "gated" | "lrt" | "mrt" | "school" | "hospital" | "extended" | "vacant" | "keyword" | "exclude" | "bmv";
 /** Numbers are plain; choices and words are lists; a location is a list of places, each with its spellings. */
 export type Req = { key: ReqKey; level: Level; value: number | string[] | string[][] };
 export type Criteria = { txn: "For Sale" | "For Rent"; reqs: Req[]; flex: number; states?: string[] };
@@ -13,10 +13,10 @@ export type BuyerMessage = { criteria: Criteria; phone: string; name: string; ti
 
 export const REQ_LABEL: Record<ReqKey, string> = {
   location: "Location", price_max: "Maximum budget", price_min: "Minimum price", category: "Property type", storeys: "Storeys", bedrooms: "Bedrooms, at least", bathrooms: "Bathrooms, at least", parking: "Car parks, at least",
-  tenure: "Tenure", bumi_status: "Lot status", title_type: "Title", built_up: "Built-up, at least", land: "Land, at least", renovation: "Renovation", furnishing: "Furnishing", lot_position: "Lot position",
+  tenure: "Tenure", bumi_status: "Lot status", title_type: "Title", built_up: "Built-up, at least", land: "Land, at least", bmv: "% below market, at least", renovation: "Renovation", furnishing: "Furnishing", lot_position: "Lot position",
   gated: "Gated and guarded", lrt: "Near LRT", mrt: "Near MRT", school: "Near school", hospital: "Near hospital", extended: "Extended", vacant: "Vacant soon", keyword: "Mentions", exclude: "Must not mention",
 };
-export const NUMBER_KEYS: ReqKey[] = ["price_max", "price_min", "storeys", "bedrooms", "bathrooms", "parking", "built_up", "land"];
+export const NUMBER_KEYS: ReqKey[] = ["price_max", "price_min", "storeys", "bedrooms", "bathrooms", "parking", "built_up", "land", "bmv"];
 const FEATURES: [ReqKey, RegExp, string[]][] = [
   ["gated", /\b(gated|guarded|g ?& ?g|gng)\b/i, ["gated", "guarded", "g&g"]], ["lrt", /\blrt\b/i, ["lrt"]], ["mrt", /\bmrt\b/i, ["mrt"]],
   ["school", /\b(school|sekolah|sek ?men|srk)\b/i, ["school", "sekolah"]], ["hospital", /\bhospital\b/i, ["hospital"]],
@@ -85,6 +85,8 @@ export function parseBuyer(raw: string): BuyerMessage {
     if (cp) add("parking", level, +cp[1]);
     if (f.built_up_sqft_min ?? f.size_min) add("built_up", level, (f.built_up_sqft_min ?? f.size_min)!);
     if (f.land_sqft_min) add("land", level, f.land_sqft_min);
+    if (f.bmv_min) add("bmv", level, f.bmv_min);
+    else if (/\b(bmv|(below|bawah) (market|harga pasaran|nilai pasaran))\b/i.test(body)) add("bmv", "prefer", 15);
     for (const k of ["tenure", "bumi_status", "title_type", "furnishing", "lot_position", "renovation"] as const) if (f[k]) add(k, level, f[k]);
     for (const t of terms) { const known = PLACE_NAMES.find((g) => g[0] === t[0]); if (known) place(level, known); }
     // Areas that have one spelling only
@@ -124,20 +126,23 @@ export function reqText(r: Req): string {
   if (r.key === "location") return (r.value as string[][]).map(placeName).join(", ");
   if (r.key === "price_max" || r.key === "price_min") return formatRM(r.value as number);
   if (r.key === "built_up" || r.key === "land") return formatNumber(r.value as number, "sqft");
+  if (r.key === "bmv") return `${r.value}%`;
   if (typeof r.value === "number") return String(r.value);
   if (r.key === "category") return groupOf(r.value as string[]);
   return FEATURE_WORDS[r.key] ? "Yes" : (r.value as string[]).join(" or ");
 }
 
 // ---------------------------------------------------------------- scoring
-export type Candidate = MasterRow & { group: "pass" | "check" | "near"; miss: ReqKey[]; unknown: ReqKey[]; main_image_path: string | null };
+/** bmv: percent below completed sales, from the radar. */
+export type Scored = MasterRow & { bmv?: number | null };
+export type Candidate = Scored & { group: "pass" | "check" | "near"; miss: ReqKey[]; unknown: ReqKey[]; main_image_path: string | null };
 export type Line = { state: "yes" | "no" | "unknown"; text: string };
 export const WEIGHTS = { location: 30, budget: 25, type: 15, rooms: 10, tenure: 10, size: 5, extras: 5 };
 const PART: Partial<Record<ReqKey, keyof typeof WEIGHTS>> = { location: "location", price_max: "budget", price_min: "budget", category: "type", storeys: "type", bedrooms: "rooms", bathrooms: "rooms", tenure: "tenure", bumi_status: "tenure", title_type: "tenure", built_up: "size", land: "size" };
 
 const wordIn = (text: string, w: string) => (w.length < 3 ? new RegExp(`(?<![a-z0-9])${w.replace(/[^a-z0-9]/g, "")}(?![a-z0-9])`).test(text) : text.includes(w));
 /** Same tests as buyer_test() in the database: true, false, or null when the listing does not say. */
-export function testReq(r: Req, l: MasterRow, c: Criteria): boolean | null {
+export function testReq(r: Req, l: Scored, c: Criteria): boolean | null {
   const price = c.txn === "For Rent" ? l.rental_price : l.asking_price, n = r.value as number, list = r.value as string[];
   const least = (v: number | null) => (v == null ? null : v >= n), one = (v: string | null) => (v == null ? null : list.includes(v));
   const placeText = (l.place_text ?? [l.code, l.title, l.project_name, l.full_address, l.street, l.area, l.district, l.city, l.state, l.postcode].map((x) => x ?? "").join(" ")).toLowerCase();
@@ -148,6 +153,7 @@ export function testReq(r: Req, l: MasterRow, c: Criteria): boolean | null {
     case "bedrooms": case "bathrooms": case "parking": return least(l[r.key]);
     case "built_up": return least(l.built_up_sqft);
     case "land": return least(l.land_sqft);
+    case "bmv": return c.txn === "For Rent" ? null : least(l.bmv ?? null);
     case "storeys": return l.storeys == null ? null : Math.floor(l.storeys) === n;
     case "category": case "tenure": case "bumi_status": case "title_type": case "furnishing": case "renovation": case "lot_position": return one(l[r.key]);
     case "location": return (r.value as string[][]).some((g) => g.some((w) => wordIn(placeText, w))) ? true : l.area ?? l.city ?? l.district ?? l.project_name ? false : null;
@@ -156,8 +162,9 @@ export function testReq(r: Req, l: MasterRow, c: Criteria): boolean | null {
   }
 }
 
-function lineFor(r: Req, ok: boolean | null, l: MasterRow, c: Criteria): string {
+function lineFor(r: Req, ok: boolean | null, l: Scored, c: Criteria): string {
   const want = reqText(r), price = c.txn === "For Rent" ? l.rental_price : l.asking_price, n = r.value as number;
+  if (r.key === "bmv") return ok === null ? "No completed sales to compare the price with" : `Price ${l.bmv! < 0 ? `${Math.round(-l.bmv!)}% above` : `${Math.round(l.bmv!)}% below`} completed sales`;
   if (ok === null) return `${REQ_LABEL[r.key].replace(", at least", "")} not stated`;
   switch (r.key) {
     case "price_max": { const d = n - price!; return d > 0 ? `Below budget by ${formatRM(d)}` : d === 0 ? "Exactly on budget" : `Over budget by ${formatRM(-d)}`; }
@@ -180,7 +187,7 @@ function lineFor(r: Req, ok: boolean | null, l: MasterRow, c: Criteria): string 
  * Each part of the request counts by its weight; parts that were not asked about are left out and the rest scaled up.
  * Unstated facts earn nothing, so a listing is never scored higher than what is known.
  */
-export function scoreListing(l: Candidate, c: Criteria) {
+export function scoreListing(l: Scored, c: Criteria) {
   const used = c.reqs.filter((r) => r.level !== "ignore").map((r) => ({ r, ok: testReq(r, l, c) }));
   const parts = new Map<keyof typeof WEIGHTS, number[]>();
   for (const { r, ok } of used) {

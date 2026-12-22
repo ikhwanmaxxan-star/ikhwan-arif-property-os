@@ -40,7 +40,7 @@ function MultiSelect({ k, label, options }: { k: string; label: string; options:
   );
 }
 
-const MORE = ["state", "district", "project", "title_type", "bumi_status", "furnishing", "renovation", "lot_position", "tenure", "ad_permission", "source", "beds", "baths", "bu_min", "bu_max", "land_min", "land_max", "owner_direct", "dropped"];
+const MORE = ["state", "district", "project", "title_type", "bumi_status", "furnishing", "renovation", "lot_position", "tenure", "ad_permission", "source", "beds", "baths", "bu_min", "bu_max", "land_min", "land_max", "owner_direct", "dropped", "bmv"];
 const ALL = [...MORE, "area", "category", "min", "max", "coa_status", "availability", "days", "txn"];
 
 export function MasterFilters({ options }: { options: MasterOptions }) {
@@ -63,7 +63,7 @@ export function MasterFilters({ options }: { options: MasterOptions }) {
         <MultiSelect k="coa_status" label="Co-agency" options={C.COA_STATUSES} />
         <MultiSelect k="availability" label="Availability" options={C.AVAILABILITIES} />
         <FilterSelect k="days" label="Date posted" all="Any date" options={[["1", "Today"], ["3", "Last 3 days"], ["7", "Last 7 days"], ["14", "Last 14 days"], ["30", "Last 30 days"], ["90", "Last 90 days"]]} />
-        <FilterSelect k="sort" label="Sort by" options={[["", "Best match"], ["newest", "Newest"], ["price_asc", "Lowest price"], ["price_desc", "Highest price"], ["psf_asc", "Lowest RM/sqft"], ["size_desc", "Largest"], ["size_asc", "Smallest"], ["oldest", "Oldest"]]} />
+        <FilterSelect k="sort" label="Sort by" options={[["", "Best match"], ["newest", "Newest"], ["price_asc", "Lowest price"], ["price_desc", "Highest price"], ["psf_asc", "Lowest RM/sqft"], ["bmv", "Most below market"], ["size_desc", "Largest"], ["size_asc", "Smallest"], ["oldest", "Oldest"]]} />
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <Button variant="outline" size="sm" className="bg-card" aria-expanded={more} onClick={() => setMore(!more)}><SlidersHorizontal /><span className="max-md:hidden">More filters</span><span className="md:hidden">Filters</span>{active > 0 && ` (${active})`}</Button>
@@ -96,6 +96,7 @@ export function MasterFilters({ options }: { options: MasterOptions }) {
           <DebouncedInput k="land_max" inputMode="numeric" placeholder="Land max sqft" aria-label="Maximum land size" />
           <FilterSelect k="owner_direct" label="Owner direct" all="Agent or owner" options={[["1", "Direct owner only"]]} />
           <FilterSelect k="dropped" label="Price reduction" all="Any price change" options={[["1", "Price reduced"]]} />
+          <FilterSelect k="bmv" label="Below market" all="Any market gap" options={["10", "15", "20", "25", "30"].map((n) => [n, `${n}%+ below sold prices`] as [string, string])} />
         </div>
       )}
     </div>

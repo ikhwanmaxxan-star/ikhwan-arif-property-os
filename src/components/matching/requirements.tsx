@@ -17,7 +17,7 @@ const CHOICES: Partial<Record<ReqKey, string[][]>> = {
   tenure: one(TENURES), bumi_status: one(BUMI_STATUSES), title_type: one(TITLE_TYPES), furnishing: one(FURNISHINGS), lot_position: [...one(LOT_POSITIONS), ["Corner Lot", "End Lot"]],
   renovation: [["Renovated", "Partially Renovated"], ...one(RENOVATIONS)],
 };
-const START: Partial<Record<ReqKey, Req["value"]>> = { price_max: 500_000, price_min: 100_000, bedrooms: 3, bathrooms: 2, parking: 1, storeys: 2, built_up: 1000, land: 1300 };
+const START: Partial<Record<ReqKey, Req["value"]>> = { price_max: 500_000, price_min: 100_000, bedrooms: 3, bathrooms: 2, parking: 1, storeys: 2, built_up: 1000, land: 1300, bmv: 15 };
 const LEVELS: [Level, string][] = [["must", "Mandatory"], ["prefer", "Preferred"], ["ignore", "Ignore"]];
 
 function Value({ req, set }: { req: Req; set: (v: Req["value"]) => void }) {

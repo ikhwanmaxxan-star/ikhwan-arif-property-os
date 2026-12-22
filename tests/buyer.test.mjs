@@ -51,3 +51,15 @@ test("budget flexibility only when switched on, and it costs score", () => {
 test("weights are scaled to what was asked", () => {
   assert.equal(score({ tenure: null }, { txn: "For Sale", flex: 0, reqs: [{ key: "location", level: "must", value: [["setia alam"]] }, { key: "tenure", level: "prefer", value: ["Freehold"] }] }).score, 75);
 });
+
+test("a price below market is read, and compared only when it is known", () => {
+  assert.deepEqual(show("Nak BMV 20%, Shah Alam, bawah 600k"), { location: ["must", "shah alam"], price_max: ["must", 600000], bmv: ["must", 20] });
+  assert.deepEqual(show("WTB Klang\nat least 15% below market value").bmv, ["must", 15]);
+  assert.deepEqual(show("WTB Klang below market").bmv, ["prefer", 15]);
+  assert.equal(show("WTB Klang below 500k").bmv, undefined);
+  const want = { txn: "For Sale", flex: 0, reqs: [{ key: "bmv", level: "must", value: 20 }] };
+  assert.equal(score({ bmv: 24.6 }, want).group === "excellent" || score({ bmv: 24.6 }, want).score === 100, true);
+  assert.equal(score({ bmv: 12 }, want).relaxed.length, 1);
+  assert.equal(score({}, want).group, "verify");
+  assert.ok(score({ bmv: -8 }, want).lines.some((x) => x.text === "Price 8% above completed sales"));
+});

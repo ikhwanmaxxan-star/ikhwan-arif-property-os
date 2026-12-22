@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Database, Radar } from "lucide-react";
+import { Database, Radar, Users } from "lucide-react";
 import { RadarRefresher } from "@/components/radar/refresher";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { buyersFor, openBuyers } from "@/lib/buyers-for";
 import { flip, readCosts, type FlipCosts } from "@/lib/flip";
 import { formatNumber, formatRM } from "@/lib/format";
 import { MARKET_GROUPS, RADAR_STATES } from "@/lib/market";
@@ -27,7 +28,7 @@ function Estimate({ label, v }: { label: string; v: Valuation | null }) {
   );
 }
 
-function Card({ l, costs }: { l: RadarRow; costs: FlipCosts }) {
+function Card({ l, costs, buyers }: { l: RadarRow; costs: FlipCosts; buyers: string[] }) {
   const profit = l.sale?.value ? Math.round(flip(l.asking_price, l.sale.value, costs).profit) : null, main = l.sale?.value ? l.sale : l.ask;
   return (
     <li className="rounded-xl border bg-card p-5 shadow-soft" data-radar={l.code}>
@@ -43,6 +44,7 @@ function Card({ l, costs }: { l: RadarRow; costs: FlipCosts }) {
         <Estimate label="NAPIC completed sales" v={l.sale} /><Estimate label="Portal asking prices" v={l.ask} />
         <div><p className="text-xs text-muted-foreground">Estimated flipping profit</p><p className={cn("mt-0.5 font-semibold tabular-nums", profit !== null && profit < 0 && "text-bad")}>{profit === null ? "–" : `${profit < 0 ? "−" : ""}${formatRM(Math.abs(profit))}`}</p><p className="text-sm text-muted-foreground">{profit === null ? "Needs completed sales" : "After your costs"}</p></div>
       </div>
+      {buyers.length > 0 && <p className="mt-4 flex items-start gap-1.5 text-sm"><Users className="mt-0.5 size-4 shrink-0 text-brand" /><span className="min-w-0 break-words">Fits {buyers.slice(0, 3).join(", ")}{buyers.length > 3 && ` and ${buyers.length - 3} more`}</span></p>}
       <Link href={`/radar/${l.id}`} className="mt-4 inline-block text-sm font-medium text-brand hover:underline">See the comparables and costs</Link>
     </li>
   );
@@ -56,6 +58,9 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const [profile, result] = await Promise.all([getProfile(), supabase.rpc("radar_page", { p_tab: tab, p_discount: min, p_price: max, p_states: state ? [state] : [], p_group: group })]);
   if (result.error) throw new Error(result.error.message);
   const { records, counts, rows } = result.data as unknown as RadarPage, costs = readCosts(profile.flip_costs, profile), empty = !records.transactions && !records.asking;
+  const [buyers, full] = rows.length ? await Promise.all([openBuyers(), supabase.from("master_listings").select("*").in("id", rows.map((r) => r.id))]) : [[], { data: [], error: null }];
+  if (full.error) throw new Error(full.error.message);
+  const fits = new Map(full.data.map((l) => [l.id, buyersFor({ ...l, bmv: rows.find((r) => r.id === l.id)!.sale?.discount }, buyers).map((b) => b.name)]));
   const href = (t: string) => { const q = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "tab" ? [[k, v]] : []))); if (t !== "shortlist") q.set("tab", t); return `/radar${q.size ? `?${q}` : ""}`; };
   return (
     <>
@@ -76,7 +81,7 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
           <Link key={k} href={href(k)} aria-current={tab === k ? "page" : undefined} className={cn("rounded-full border bg-card px-3.5 py-2 text-sm font-medium whitespace-nowrap hover:bg-accent", tab === k && "border-brand bg-brand-soft text-brand")}>{label} <span className="tabular-nums opacity-70">{n.toLocaleString()}</span></Link>
         ))}</nav>
         <p className="mb-4 text-sm text-muted-foreground">{tab === "asking" ? "These have no completed sales to compare with. Sellers often ask for more than they get, so treat them as leads to check." : tab === "none" ? `${counts.no_type.toLocaleString()} need an exact property type and ${counts.no_size.toLocaleString()} need a size. The rest need more market data for their project or area.` : `${counts.valued.toLocaleString()} of ${counts.checked.toLocaleString()} listings could be compared with ${records.transactions.toLocaleString()} completed sales.`}</p>
-        {rows.length ? <ul className="space-y-4">{rows.map((l) => <Card key={l.id} l={l} costs={costs} />)}</ul> : <EmptyState icon={Radar} title="Nothing here" description={tab === "shortlist" ? "No listing is far enough below completed sales. Try a smaller percentage, or add market data for more projects." : "No listings in this list."} />}
+        {rows.length ? <ul className="space-y-4">{rows.map((l) => <Card key={l.id} l={l} costs={costs} buyers={fits.get(l.id) ?? []} />)}</ul> : <EmptyState icon={Radar} title="Nothing here" description={tab === "shortlist" ? "No listing is far enough below completed sales. Try a smaller percentage, or add market data for more projects." : "No listings in this list."} />}
         {rows.length === 100 && <p className="mt-4 text-sm text-muted-foreground">Showing the first 100. Narrow the filters to see others.</p>}
       </>}
     </>

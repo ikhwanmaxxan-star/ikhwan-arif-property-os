@@ -73,3 +73,10 @@ NO COA`,
 has("price in millions", "Factory Shah Alam\nLA: 10,000 sqft\nBU: 6000sf\nRM1.2M\nLeasehold until 2089", { category: "Factory", asking_price: "1200000", land_sqft: "10000", built_up_sqft: "6000", tenure: "Leasehold", lease_expiry: "2089" });
 has("several properties", "Listing Cheras\n1. Condo A RM400k\n2. Condo B RM500k", { asking_price: "400000", area: "Cheras" }, ["several properties", "More than one price", "State is not stated"], ["state"]);
 has("nothing useful", "hello there", {}, ["No price", "Property type not found", "Area not found"], ["asking_price", "transaction_type", "area", "state", "coa_status"]);
+
+test("BMV with a percentage is a filter; the word alone is searched for", () => {
+  assert.equal(parseSearch("shah alam bmv 20%").filters.bmv_min, 20);
+  assert.deepEqual([parseSearch("20% below market klang").filters.bmv_min, parseSearch("20% below market klang").filters.price_max], [20, undefined]);
+  assert.equal(parseSearch("klang bmv").filters.bmv_min, undefined);
+  assert.equal(parseSearch("klang below 500k").filters.price_max, 500000);
+});

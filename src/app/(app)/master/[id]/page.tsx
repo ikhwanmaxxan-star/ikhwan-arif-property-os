@@ -5,6 +5,7 @@ import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone, Radar } from "lu
 import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
 import { MATCH_COLUMNS, MatchCard, type MatchRow } from "@/components/master/match-card";
 import { AskLink, MatchButtons, MatchByCode, SeparateButton, StillAvailable } from "@/components/master/matches";
+import { BuyersWhoFit } from "@/components/matching/buyers-who-fit";
 import { ListingPhotos } from "@/components/advertising/photos";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
@@ -25,7 +26,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
-  const [listing, prices, checks, notes, me, pairs, photoRows, sources] = await Promise.all([
+  const [listing, prices, checks, notes, me, pairs, photoRows, sources, sale] = await Promise.all([
     supabase.from("master_listings").select("*").eq("id", id).maybeSingle(),
     supabase.from("master_price_history").select("id, price_type, price, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("master_availability_history").select("id, availability, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
@@ -34,8 +35,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
     supabase.from("master_pairs").select("listing_id, other_id, status, reasons, score").or(`listing_id.eq.${id},other_id.eq.${id}`).neq("status", "Different").order("score", { ascending: false }).limit(100),
     supabase.from("master_photos").select("id, storage_path").eq("listing_id", id).order("created_at"),
     supabase.from("listing_sources").select("id, source_channel, source_url, posted_on").eq("listing_id", id).order("posted_on", { ascending: false }).limit(100),
+    supabase.from("valuations").select("discount").eq("listing_id", id).eq("source", "Transaction").maybeSingle(),
   ]);
-  const error = [listing, prices, checks, notes, pairs, photoRows, sources].find((r) => r.error)?.error;
+  const error = [listing, prices, checks, notes, pairs, photoRows, sources, sale].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const l = listing.data;
   if (!l) notFound();
@@ -120,6 +122,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               ["Tenure", l.tenure], ["Lease expiry", l.lease_expiry], ["Bumi status", l.bumi_status], ["Title", l.title_type], ["Maintenance fee", l.maintenance_fee == null ? null : `${formatRM(l.maintenance_fee)}/month`],
             ]} />
           </Panel>
+          {!l.archived && !["Sold", "Rented", "Withdrawn"].includes(l.availability) && <BuyersWhoFit listing={{ ...l, bmv: sale.data?.discount }} />}
           <Panel title="Photos"><ListingPhotos id={l.id} photos={photos} allowed={l.photo_permission === "Allowed"} /></Panel>
           <Panel title="Location"><DetailList className="sm:grid-cols-3" items={[["Full address", l.full_address], ["Project", l.project_name], ["Street", l.street], ["Area", l.area], ["District", l.district], ["City", l.city], ["State", l.state], ["Postcode", l.postcode], ["Map", ext(l.maps_url, "Open in Google Maps")]]} /></Panel>
           <Panel title="Source">

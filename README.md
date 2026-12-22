@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the twelve files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`).
+2. Open **SQL Editor** and run the thirteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -117,6 +117,9 @@ Nothing is collected from a portal automatically. `comparables()` picks similar 
 fewer than three, same area within 20%. Sales go back three years, asking prices one. `value_listings()` stores the median, adjusted for size, in `valuations`,
 separately for each source, and rows are dropped when the listing or the market data changes. Fewer than three records give no estimate.
 The file reader is `src/lib/market.ts`; flipping costs and tax rates are in `src/lib/flip.ts` and need checking when a Budget changes them.
+
+The estimate from completed sales is also a search filter ("bmv 20%"), a buyer requirement (`bmv` in `buyer.ts` and `buyer_test()`) and a dashboard count.
+`src/lib/buyers-for.ts` finds the owner's own buyers for one listing with the same scoring as Buyer Matching.
 
 ## Agent submissions
 

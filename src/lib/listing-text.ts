@@ -160,7 +160,7 @@ export type SearchIntent = {
     built_up_sqft_min?: number; built_up_sqft_max?: number; land_sqft_min?: number; land_sqft_max?: number;
     bedrooms_min?: number; bedrooms_max?: number; bathrooms_min?: number; storeys_min?: number; storeys_max?: number;
     tenure?: string[]; title_type?: string[]; bumi_status?: string[]; furnishing?: string[]; lot_position?: string[]; renovation?: string[];
-    coa_status?: string[]; ad_permission?: string[]; owner_direct?: boolean; sort?: string;
+    coa_status?: string[]; ad_permission?: string[]; owner_direct?: boolean; bmv_min?: number; sort?: string;
   };
   /** Each entry is one word or place with its other spellings; every entry must match. */
   terms: string[][];
@@ -183,6 +183,11 @@ export function parseSearch(q: string, aliases: { alias: string; meaning: string
   // The owner's own shorthand comes first and is searched as written
   for (const a of [...aliases].sort((x, y) => y.alias.length - x.alias.length))
     if (s.take(`(?<![\\w])${escapeRe(a.alias)}(?![\\w])`)) { out.terms.push([a.meaning.toLowerCase(), a.alias]); say(a.meaning); }
+
+  // "BMV 20%", "20% below market". Without a number, BMV stays a word to look for in the advertisement.
+  const market = "(?:bmv|(?:below|bawah)\\s+(?:market(?:\\s+(?:value|price))?|harga pasaran|nilai pasaran))", pc = "(\\d{1,2}(?:\\.\\d+)?)\\s*(?:%|percent|peratus)";
+  const off = s.take(`\\b${market}\\s*(?:at least|min(?:imum)?|sekurang-kurangnya|>=?)?\\s*${pc}\\+?`) ?? s.take(`(?:(?:at least|min(?:imum)?|sekurang-kurangnya)\\s+)?\\b${pc}\\+?\\s*${market}\\b`);
+  if (off) { f.bmv_min = +off[1]; say(`At least ${off[1]}% below completed sales`); }
 
   // Sizes
   const sized = `(?:\\s*(built[ -]?up|bu|land(?: area| size)?|la|tanah))?`;

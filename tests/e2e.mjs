@@ -729,7 +729,7 @@ async function exportFlow() {
   await p.goto("/deals?tab=closed"); await card.waitFor();
   ok("Deal Matcher: match, budget difference, sources, both WhatsApp messages, saved, contacted, closed");
 
-  await p.goto("/settings");
+  await p.goto("/settings", { waitUntil: "networkidle" });  // typing before the page is ready is overwritten
   await p.getByLabel("To the listing agent").fill("Salam, {property} ada lagi?");
   await p.getByRole("button", { name: "Save messages" }).click();
   await toast(p, "Messages saved");
@@ -892,7 +892,7 @@ const addTask = async (title, day) => {
 };
 await addTask("Overdue call", klDay(-2));
 await addTask("Later call", klDay(5));
-const counts = async () => (await page.getByLabel("Task lists").innerText()).replace(/\s+/g, " ").trim();
+const counts = async () => (await page.getByLabel("Task lists").waitFor(), await page.getByLabel("Task lists").innerText()).replace(/\s+/g, " ").trim();
 await page.goto("/tasks?view=overdue");
 assert.equal(await counts(), "Today 1 Overdue 1 Upcoming 1 Completed 0");
 await page.getByRole("checkbox", { name: /Overdue call/ }).click();
@@ -989,6 +989,35 @@ async function radarFlow() {
   const text = await card.innerText();
   assert.match(text, /High confidence/); assert.match(text, /RM 601,000/); assert.match(text, /25% below/); assert.match(text, /RM 710,000/); assert.match(text, /37% below/);
   await shot(p, "radar");
+  await p.goto("/dashboard");
+  assert.match(await p.getByRole("link", { name: /Potential BMV Opportunities/ }).innerText(), /\n1\n/);
+  await p.goto("/master?q=" + encodeURIComponent("rawang bmv 20%"));
+  await p.getByText("At least 20% below completed sales").waitFor();
+  await p.locator("table").getByText("BMV 25%").waitFor();
+  await p.goto("/master?bmv=30&q=rawang"); await p.getByText("0 listings found").waitFor();
+  // An investor's message turns into a lead whose requirement uses the radar
+  await p.goto("/leads/new");
+  await p.getByRole("radio", { name: "Buyer" }).click();
+  for (const [k, v] of [["Full name", "Investor Rawang"], ["Phone number", "012-555 0199"], ["Preferred location", "Rawang"], ["Maximum budget", "600000"]]) await p.getByLabel(k, { exact: false }).first().fill(v);
+  await p.getByLabel("Lead source").selectOption("Referral");
+  await p.getByRole("button", { name: "Save lead" }).click();
+  await p.waitForURL(/\/leads\/[0-9a-f-]{36}$/);
+  const investor = p.url().split("/").pop();
+  await p.goto(`/matching?lead=${investor}`);
+  await p.getByLabel("Add a requirement").selectOption("bmv");
+  await p.locator('[data-req="bmv"]').getByRole("textbox").fill("20"); await p.keyboard.press("Enter");
+  await p.getByText("Price 25% below completed sales").first().waitFor();
+  ok("radar in search, dashboard and buyer matching");
+  await p.goto("/radar"); await card.getByText(/Fits .*Investor Rawang/).waitFor();
+  await card.getByRole("link", { name: "See the comparables and costs" }).click();
+  const keep = p.getByRole("button", { name: "Shortlist for Investor Rawang" });
+  await keep.click(); await toast(p, "Shortlisted for Investor Rawang");
+  await p.locator('[aria-pressed="true"][aria-label="Shortlist for Investor Rawang"]').waitFor();
+  await shot(p, "radar-buyers");
+  await p.goto(`/leads/${investor}`); await p.getByRole("link", { name: /Teres Radar murah/ }).first().waitFor();
+  await p.goto("/radar"); await card.getByRole("link", { name: "Teres Radar murah" }).click();
+  await p.getByRole("link", { name: "Open listing" }).click(); await p.getByRole("heading", { name: /Your buyers who fit/ }).waitFor();
+  ok("radar: buyers who fit are named and shortlisted, and show on the lead");
   await p.goto("/radar?min=40"); await p.getByText("Nothing here").waitFor();
   await p.goto("/radar?max=400000"); await p.getByText("Nothing here").waitFor();
   await p.goto("/radar"); await card.getByRole("link", { name: "See the comparables and costs" }).click();

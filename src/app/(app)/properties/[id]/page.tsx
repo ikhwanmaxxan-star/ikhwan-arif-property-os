@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckSquare, ExternalLink, ImageIcon, Megaphone, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CheckSquare, ExternalLink, ImageIcon, Megaphone, Pencil, Plus, Radar } from "lucide-react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { DeleteProperty, FavouriteButton, Gallery, ShareButtons, StatusSelect } from "@/components/properties/controls";
 import { DetailList, EmptyState, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
@@ -52,6 +52,7 @@ export default async function PropertyPage({ params }: Props) {
         <FavouriteButton id={p.id} value={p.is_favourite} />
         <ShareButtons title={p.title} text={marketingText(p, profile)} />
         {mirror.data && <Button asChild variant="outline"><Link href={`/master/${mirror.data.id}/advertise`}><Megaphone />Advertise</Link></Button>}
+        {mirror.data && p.asking_price && p.transaction_type !== "For Rent" && <Button asChild variant="outline"><Link href={`/radar/${mirror.data.id}`}><Radar />Compare price</Link></Button>}
         <Button asChild><Link href={`/properties/${p.id}/edit`}><Pencil />Edit</Link></Button>
         <DeleteProperty id={p.id} code={p.code} />
       </PageHeader>

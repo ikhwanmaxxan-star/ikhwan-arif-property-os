@@ -60,7 +60,8 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
 
 export default async function DashboardPage() {
   const { supabase } = await requireUser();
-  const [deals, profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+  const [bmv, deals, profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+    supabase.rpc("bmv_count"),
     supabase.rpc("source_stats"),
     getProfile(),
     supabase.rpc("master_stats"),
@@ -72,7 +73,7 @@ export default async function DashboardPage() {
     supabase.from("properties_view").select("*").order("created_at", { ascending: false }).limit(5),
     supabase.from("leads").select("id, code, full_name, category, status, classification, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
-  const error = [deals, master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
+  const error = [bmv, deals, master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const { properties: p, leads: l, tasks: t } = stats.data as unknown as Stats;
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
@@ -89,7 +90,7 @@ export default async function DashboardPage() {
       </header>
       <DashboardHero />
       <DealRefresher />
-      <div className="mb-8 grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
+      <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Tile href="/master" label="Total WTS Listings" value={m.total} note="For sale and for rent" />
         <Tile href="/wanted" label="Total WTB Requirements" value={d.wanted} note="From other agents" />
         <Tile href="/deals" label="New Matching Opportunities" value={d.new} note="Found today" />
@@ -97,6 +98,7 @@ export default async function DashboardPage() {
         <Tile href="/master?days=1" label="New Listings Today" value={m.today} note="See what came in" />
         <Tile href="/master?tab=drops" label="Price Reductions" value={m.dropped} note="Now cheaper" />
         <Tile href="/master?tab=due" label="Listings Needing Verification" value={m.due} note="Ask the agents" />
+        <Tile href="/radar" label="Potential BMV Opportunities" value={bmv.data ?? 0} note="15% or more below sold prices" />
         <Tile href="/master/telegram" label="Total Telegram Sources" value={d.sources} note="Import more" />
       </div>
       <Suspense><BuyerMatches /></Suspense>

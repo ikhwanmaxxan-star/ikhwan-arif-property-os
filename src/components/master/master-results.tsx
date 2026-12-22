@@ -24,6 +24,7 @@ function Badges({ r }: { r: Row }) {
     <>
       {r.kind === "Own" && <StatusBadge value="My listing" className="bg-primary text-primary-foreground" />}
       <StatusBadge value={r.availability} />
+      {r.bmv != null && r.bmv >= 10 && <StatusBadge value={`BMV ${Math.floor(r.bmv)}%${r.bmv_confidence === "Low" ? ", low confidence" : ""}`} className={r.bmv_confidence === "Low" ? "" : "bg-ok-soft text-ok"} />}
       {r.coa_status !== "Unknown" && <StatusBadge value={r.coa_status} />}
       {r.kind !== "Own" && r.ad_permission === "Allowed" && <StatusBadge value="Ads allowed" className="bg-ok-soft text-ok" />}
       {r.ads && <StatusBadge value={`Ad on ${r.ads.join(", ")}`} className="bg-info-soft text-info" />}

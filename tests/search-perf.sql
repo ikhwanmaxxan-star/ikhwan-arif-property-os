@@ -114,7 +114,15 @@ begin
   t := clock_timestamp(); r := radar_page('shortlist', 15, 1450000, '{}', ''); ms := extract(epoch from clock_timestamp() - t) * 1000;
   raise notice 'radar page: % ms, %', round(ms), r -> 'counts';
   if ms > 3000 then raise exception 'FAILED: radar page'; end if;
+  t := clock_timestamp(); perform bmv_count(); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'radar count for the dashboard: % ms', round(ms);
+  if ms > 1500 then raise exception 'FAILED: radar count'; end if;
+  t := clock_timestamp(); r := match_buyer('{"txn":"For Sale","flex":0,"reqs":[{"key":"location","level":"must","value":[["shah alam"],["klang"]]},{"key":"bmv","level":"must","value":15}]}'); ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'radar in buyer matching: % ms, %', round(ms), r -> 'totals';
+  if ms > 3000 then raise exception 'FAILED: buyer matching below market'; end if;
 end $$;
+select pg_temp.time_search('radar filter: 15% below market in cheras', '{"terms":[["cheras"]],"bmv_min":15}');
+select pg_temp.time_search('radar sort: most below market first', '{"sort":"bmv"}');
 \timing on
 select master_stats();
 select length(duplicate_queue(20, 0)::text);

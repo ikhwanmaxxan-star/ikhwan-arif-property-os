@@ -71,6 +71,6 @@ export async function setShortlist(leadId: string, listingId: string, on: boolea
     ? await supabase.from("buyer_shortlist").upsert({ lead_id: leadId, listing_id: listingId }, { ignoreDuplicates: true })
     : await supabase.from("buyer_shortlist").delete().eq("lead_id", leadId).eq("listing_id", listingId);
   if (error) return dbFail("setShortlist", error);
-  revalidatePath(`/leads/${leadId}`);
+  for (const p of [`/leads/${leadId}`, `/master/${listingId}`, `/radar/${listingId}`]) revalidatePath(p);
   return { ok: true, data: undefined };
 }

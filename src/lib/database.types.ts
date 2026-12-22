@@ -2967,6 +2967,7 @@ export type Database = {
         Returns: boolean;
       };
       agent_list: { Args: { p_due: boolean; p_limit: number; p_offset: number; p_query: string }; Returns: Json };
+      bmv_count: { Args: Record<PropertyKey, never>; Returns: number };
       buyer_alerts: { Args: Record<PropertyKey, never>; Returns: Json };
       buyer_test: { Args: { k: string; rent: boolean; v: Json }; Returns: string };
       clear_demo: { Args: Record<PropertyKey, never>; Returns: undefined };

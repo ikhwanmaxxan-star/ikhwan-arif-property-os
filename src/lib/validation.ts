@@ -290,7 +290,7 @@ export const criteriaSchema = z.object({
   flex: z.number().min(0).max(50),
   states: z.array(z.enum(C.STATES)).max(16).optional(),
   reqs: z.array(z.union([
-    z.object({ key: z.enum(["price_max", "price_min", "storeys", "bedrooms", "bathrooms", "parking", "built_up", "land"]), level: reqLevel, value: z.number().min(0).max(1e10) }),
+    z.object({ key: z.enum(["price_max", "price_min", "storeys", "bedrooms", "bathrooms", "parking", "built_up", "land", "bmv"]), level: reqLevel, value: z.number().min(0).max(1e10) }),
     z.object({ key: z.literal("location"), level: reqLevel, value: z.array(words).min(1).max(20) }),
     z.object({ key: z.enum(["category", "tenure", "bumi_status", "title_type", "renovation", "furnishing", "lot_position", "gated", "lrt", "mrt", "school", "hospital", "extended", "vacant", "keyword", "exclude"]), level: reqLevel, value: words }),
   ])).max(25).refine((r) => new Set(r.map((x) => x.key)).size === r.length, "Each requirement can appear once"),

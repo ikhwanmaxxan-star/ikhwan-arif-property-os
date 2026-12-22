@@ -83,6 +83,9 @@ export default async function DealsPage({ searchParams }: { searchParams: Promis
   const [profile, result] = await Promise.all([getProfile(), supabase.rpc("deal_page", { p_tab: tab, p_limit: SIZE, p_offset: (page - 1) * SIZE })]);
   if (result.error) throw new Error(result.error.message);
   const { counts, rows } = result.data as unknown as { counts: Record<string, number>; rows: Deal[] };
+  const sold = rows.length ? await supabase.from("valuations").select("listing_id, discount").eq("source", "Transaction").in("listing_id", rows.map((d) => d.listing.id)) : { data: [], error: null };
+  if (sold.error) throw new Error(sold.error.message);
+  for (const d of rows) d.listing.bmv = sold.data.find((v) => v.listing_id === d.listing.id)?.discount;
   const me = [profile.full_name, profile.ren_number, profile.phone].filter(Boolean).join("\n");
   const deals = rows.flatMap((d) => { const c = criteriaSchema.safeParse(d.criteria); return c.success ? [{ d, c: c.data as Criteria }] : []; });
   return (

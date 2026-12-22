@@ -10,7 +10,7 @@ const MULTI = ["category", "state", "area", "district", "project", "tenure", "ti
 const COLUMN: Record<string, string> = { project: "project_name", source: "source_channel" };
 const RANGES: Record<string, string> = {
   min: "price_min", max: "price_max", bu_min: "built_up_sqft_min", bu_max: "built_up_sqft_max", land_min: "land_sqft_min", land_max: "land_sqft_max",
-  beds: "bedrooms_min", baths: "bathrooms_min",
+  bmv: "bmv_min", beds: "bedrooms_min", baths: "bathrooms_min",
 };
 export const MASTER_TABS = [
   ["", "All"], ["new", "New this week"], ["sale", "For sale"], ["rent", "For rent"], ["own", "My own"], ["agent", "Co-agent"],

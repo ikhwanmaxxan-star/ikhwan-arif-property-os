@@ -4,10 +4,13 @@ import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { findDeals } from "@/lib/actions/deals";
+import { valueListings } from "@/lib/actions/radar";
 
 /** Runs until every requirement has been checked against the newest listings. Returns how many matches were found. */
 export async function matchAll(onStep: (done: number, left: number) => void, alive: () => boolean = () => true) {
   let done = 0, found = 0;
+  // Estimates first: a buyer may ask for a price below market. Without them the match says that the price could not be compared.
+  while (alive()) { const v = await valueListings(); if (!v.ok || !v.data.left || !v.data.checked) break; }
   while (alive()) {
     const r = await findDeals();
     if (!r.ok) throw new Error(r.error);
