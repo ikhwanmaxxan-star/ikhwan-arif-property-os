@@ -144,6 +144,12 @@ developer terms, read December 2026) forbid scraping channels and any AI use of 
 of any AI module added later. The bot token is used once and never stored. The end-to-end test needs the app started with
 `TELEGRAM_API_URL=http://127.0.0.1:3999`.
 
+## Backup
+
+**Settings > Backup** saves every real record as one JSON file, read with the owner's own access. It leaves out photo files, the bot and
+submission-link keys, and price estimates, which are worked out again. To put it back, see the top of `scripts/restore-backup.mjs`.
+A new table must be listed in `src/lib/backup.ts` or the app does not compile.
+
 ## Adding modules later
 
 Create a migration with `user_id`, the "owner only" policy and composite foreign keys, as the existing tables do. Entry points:
