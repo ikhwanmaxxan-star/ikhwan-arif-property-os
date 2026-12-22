@@ -11,7 +11,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
    `vercel.json` runs the app in Singapore too, so each page does not cross the world to reach the database. Change both together.
-2. Open **SQL Editor** and run the thirteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`).
+2. Open **SQL Editor** and run the fourteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_assistant`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -142,7 +142,24 @@ added the bot and whose permission was recorded. The app never signs in to a Tel
 protected or re-shared posts, and message text is read by fixed rules only. Telegram's terms (content licensing, API and bot
 developer terms, read December 2026) forbid scraping channels and any AI use of the data without each user's consent; keep it out
 of any AI module added later. The bot token is used once and never stored. The end-to-end test needs the app started with
-`TELEGRAM_API_URL=http://127.0.0.1:3999`.
+the addresses listed at the top of `tests/e2e.mjs`.
+
+## Owner Assistant
+
+Answers owners who tap a Click-to-WhatsApp ad, qualifies them into Leads and hands them over. Off until switched on.
+
+**Settings (Vercel, never the repository or `.env.production`):** `ANTHROPIC_API_KEY`, `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`, optional `WHATSAPP_KEY_HEADER`,
+`WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`, and `TELEGRAM_BOT_TOKEN` for alerts. See `.env.example`. The app shows a checklist under Owner Assistant, Settings.
+
+**WhatsApp.** A number that must keep working in the WhatsApp Business app can only be connected by a Meta partner that offers "coexistence". Registering it directly on
+the Cloud API takes it off the phone. The partner needs the fields `messages` and `smb_message_echoes` sent to the address created in Settings. The payload field names
+come from published descriptions and must be checked against the partner's first real messages.
+
+**How it decides.** `src/app/api/whatsapp/[secret]` passes each event to `assistant_receive`, which drops everything that is not a chat from an ad marked "Owner ad".
+After six quiet seconds `src/lib/assistant/run.ts` asks Claude for one structured answer. `rules.ts` scores the owner, checks the reply (no value, promise, confirmed
+time or second question) and decides when a person is needed; `assistant_save_turn` has the last word on whether it may still be sent. A send with an uncertain result is never repeated.
+
+**Live** needs all sixteen test conversations in `scenarios.ts` to pass on the current instructions. Changing `prompt.ts`, the model or the service text returns it to Draft.
 
 ## Adding modules later
 
@@ -151,5 +168,4 @@ Create a migration with `user_id`, the "owner only" policy and composite foreign
 - **Industrial property**: add `Industrial` to the `property_type` check and to `PROPERTY_TYPES`; put specialised fields in a 1:1 table.
 - **Commission, documents**: new tables referencing `properties (id, user_id)` and `leads (id, user_id)`.
 - **AI matching and scoring**: buyer and tenant requirements are already typed columns comparable with `properties`.
-- **WhatsApp API**: write to `lead_activities` with type `WhatsApp`.
 - **Team**: replace the `enforce_single_owner` trigger with invitations and widen the policies.

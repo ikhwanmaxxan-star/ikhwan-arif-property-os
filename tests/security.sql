@@ -396,7 +396,7 @@ select pg_temp.must_be('the outdated draft is dropped', $$select pg_temp.look('s
 select pg_temp.wa('m0', '60137770002', '{}', '1 hour');
 select pg_temp.must_be('a late older message does not take over', $$select pg_temp.look('select wa_id from assistant_messages where id = pg_temp.last_msg(''60137770002'')')$$, 'm2');
 
-select pg_temp.owner_sql($$update public.assistant_settings set tested_version = 'v1', tested_at = now()$$);
+select pg_temp.owner_sql($$update public.assistant_settings set prompt_version = 'v1.' || md5(services), tested_version = 'v1.' || md5(services), tested_at = now()$$);
 select pg_temp.owner_sql($$update public.assistant_settings set mode = 'Live'$$);
 select pg_temp.must_be('live after the tests', $$select pg_temp.look('select mode from assistant_settings')$$, 'Live');
 select pg_temp.claim('60137770002');
@@ -448,6 +448,10 @@ select set_config('test.reply', pg_temp.turn('60137770010') ->> 'message_id', tr
 select assistant_mark('wa-secret', current_setting('test.reply')::uuid, 'Unknown', null);
 select pg_temp.must_be('an uncertain send goes to Ikhwan', $$select pg_temp.look('select m.state || c.handler from assistant_messages m join assistant_chats c on c.id = m.chat_id where m.author = ''AI'' and c.contact = ''60137770010''')$$, 'UnknownHuman');
 
+select pg_temp.must_be('live survives a message', $$select pg_temp.look('select mode from assistant_settings')$$, 'Live');
+select pg_temp.wa('z1', '60137770012', pg_temp.ad('A1'));
+select pg_temp.must_be('an updated app is untested: back to draft', $$select (assistant_claim('wa-secret', pg_temp.chat('60137770012'), pg_temp.last_msg('60137770012'), 'v9') is not null)::text || pg_temp.look('select mode from assistant_settings')$$, 'trueDraft');
+select pg_temp.owner_sql($$update public.assistant_settings set prompt_version = tested_version, mode = 'Live'$$);
 select pg_temp.wa('b1', '60137770011', pg_temp.ad('A1')), pg_temp.claim('60137770011');
 select pg_temp.turn('60137770011', '{}', '{"reply":"Baik tuan"}');
 select pg_temp.must_be('the app''s own message echoed back does not stop it', $$select pg_temp.res(public.assistant_receive('wa-secret', jsonb_build_object('kind','echo','number_id','777','message_id','own','contact','60137770011','phone','60137770011','at',now(),'text','Baik tuan')))$$, 'repeated');

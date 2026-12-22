@@ -1,5 +1,5 @@
 // A live turn from webhook to sent reply. Everything outside comes in through Deps, so the tests can play it.
-import type { Line } from "./prompt.ts";
+import { APP_VERSION, type Line } from "./prompt.ts";
 import { EMPTY_FACTS, isOptOut, type Facts } from "./rules.ts";
 import { answer, type Ask } from "./turn.ts";
 import type { readWebhook } from "./webhook.ts";
@@ -10,7 +10,7 @@ export type Deps = {
   alert: (chatId: string | null, reasons: string[]) => Promise<boolean>;
   rpc: (fn: string, args: Record<string, unknown>) => Promise<unknown>;
 };
-type Claim = { alert?: string; facts: Partial<Facts>; services: string; lines: Line[]; number_id: string; contact: string; phone: string | null; version?: string };
+type Claim = { alert?: string; facts: Partial<Facts>; services: string; lines: Line[]; number_id: string; contact: string; phone: string | null };
 type Saved = { send: boolean; stale?: boolean; message_id?: string | null };
 type Received = { result: string; first?: boolean; chat_id?: string; message_id?: string; alert?: string | null };
 
@@ -24,10 +24,10 @@ async function tell(deps: Deps, chatId: string | null, reasons: string[]) {
   try { if (!(await deps.alert(chatId, reasons))) console.error("[assistant] alert not delivered"); } catch { console.error("[assistant] alert not delivered"); }
 }
 
-export async function runTurn(deps: Deps, chatId: string, messageId: string, version = "") {
+export async function runTurn(deps: Deps, chatId: string, messageId: string) {
   await deps.wait(PAUSE);
   const at = { p_chat: chatId, p_message: messageId };
-  const c = (await deps.rpc("assistant_claim", { ...at, p_version: version })) as Claim | null;
+  const c = (await deps.rpc("assistant_claim", { ...at, p_version: APP_VERSION })) as Claim | null;
   if (!c) return;
   if (c.alert) return tell(deps, chatId, [c.alert]);
   const a = await answer(deps.ask, c.lines, { ...EMPTY_FACTS, ...c.facts, phone: c.facts.phone ?? c.phone }, c.services);
@@ -44,11 +44,11 @@ export async function runTurn(deps: Deps, chatId: string, messageId: string, ver
 }
 
 /** Stores one event. What is left to do, if anything, runs after WhatsApp has been answered. */
-export async function handleEvent(deps: Deps, event: ReturnType<typeof readWebhook>[number], version = ""): Promise<(() => Promise<void>) | null> {
+export async function handleEvent(deps: Deps, event: ReturnType<typeof readWebhook>[number]): Promise<(() => Promise<void>) | null> {
   const p_event = event.kind === "message" ? { ...event, opt_out: isOptOut(event.text ?? "") } : event;
   const r = (await deps.rpc("assistant_receive", { p_event })) as Received;
   if (r.alert) return () => tell(deps, r.chat_id ?? null, [r.alert!]);
   if (r.result === "new_ad" && r.first) return () => tell(deps, null, ["A new ad brought a chat. Mark it as an owner ad or ignore it."]);
-  if (r.result === "stored" && r.chat_id && r.message_id) return () => runTurn(deps, r.chat_id!, r.message_id!, version);
+  if (r.result === "stored" && r.chat_id && r.message_id) return () => runTurn(deps, r.chat_id!, r.message_id!);
   return null;
 }

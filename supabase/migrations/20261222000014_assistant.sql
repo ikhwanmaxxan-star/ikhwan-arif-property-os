@@ -11,6 +11,8 @@ create table public.assistant_settings (
   prompt_version text not null check (length(prompt_version) <= 64),
   tested_version text check (length(tested_version) <= 64),
   tested_at timestamptz,
+  suite_version text check (length(suite_version) <= 64),
+  suite_passed int[] not null default '{}', -- which test conversations passed on suite_version
   last_received_at timestamptz,
   created_at timestamptz not null default now()
 );
@@ -230,8 +232,9 @@ create function public.assistant_claim(p_secret text, p_chat uuid, p_message uui
 declare s public.assistant_settings; c public.assistant_chats;
 begin
   s := public.assistant_enter(p_secret);
-  if s.mode = 'Live' and s.tested_version is distinct from p_version then
-    update public.assistant_settings set prompt_version = p_version where user_id = s.user_id returning * into s; -- the app was updated: back to Draft
+  -- The app knows its own instructions, this table the text he can edit; the tests passed on both together
+  if s.mode = 'Live' and s.tested_version is distinct from p_version || '.' || md5(s.services) then
+    update public.assistant_settings set prompt_version = p_version || '.' || md5(services) where user_id = s.user_id returning * into s; -- the app was updated: back to Draft
   end if;
   select * into c from public.assistant_chats where id = p_chat and user_id = s.user_id for update;
   if c.id is null or s.mode = 'Off' or c.handler <> 'AI' or c.last_in_id is distinct from p_message or c.claimed_id is not distinct from p_message then return null; end if;

@@ -1,4 +1,6 @@
-// Start the app with TELEGRAM_API_URL=http://127.0.0.1:3999: this file plays the part of Telegram.
+// This file plays the part of Telegram, Claude and WhatsApp. Start the app with:
+//   TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
+//   WHATSAPP_API_URL=http://127.0.0.1:3998/wa/{number}/messages WHATSAPP_API_KEY=test
 // End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
 import assert from "node:assert/strict";
@@ -1076,6 +1078,165 @@ async function submissionFlow() {
 let radarListing, submitLink;
 await Promise.all([radarFlow(), submissionFlow()]);
 
+// ------------------------------------------------------------ owner assistant
+let assistantChat;
+async function assistantFlow() {
+  const sent = [], asks = []; let slow = 0;
+  // A small stand-in for the AI: enough for the sixteen test conversations
+  const think = (all) => {
+    const t = all.join("\n"), has = (re) => re.test(t), pick = (list) => list.find(([re]) => has(re))?.[1] ?? null;
+    return {
+      reply: "Hi, I am the AI assistant to Ikhwan Arif (REN 35921). I can't promise a result, but Ikhwan will gladly help you.",
+      facts: {
+        ownership: pick([[/dibeli/i, "buyer"], [/an agent/i, "agent"], [/menyewa/i, "tenant"], [/owner|i own/i, "owner"]]) ?? "unknown", name: null, phone: null,
+        location: t.match(/kajang|mont kiara|setia alam|cheras|bangi|klang|puchong|shah alam|nilai|seremban/i)?.[0] ?? null,
+        property_type: pick([[/condo/i, "Condominium"], [/apartment/i, "Apartment"], [/teres|terrace/i, "Terrace House"]]),
+        expected_price: pick([[/550k/, 550000], [/1\.2 million/, 1200000], [/380k/, 380000], [/480k/, 480000]]),
+        timeline: pick([[/belum plan/, "Just Exploring"], [/bulan depan/, "Within 1 Month"], [/5 bulan/, "3-6 Months"], [/2 months|3 bulan|secepat/, "1-3 Months"]]),
+        motivation: pick([[/pindah kerja/, "pindah kerja"], [/relocating/, "relocating"], [/upgrade/, "upgrade"]]), wants_consultation: has(/jumpa|consultation/i) || null, preferred_time: t.match(/esok pukul 3 petang/)?.[0] ?? null,
+      },
+      signals: { opt_out: has(/jangan hantar/), wants_human: has(/dengan Ikhwan terus/), complaint: has(/teruk/i), cannot_answer: false },
+    };
+  };
+  const outside = createServer((req, res) => {
+    let body = "";
+    req.on("data", (d) => (body += d)).on("end", async () => {
+      const b = JSON.parse(body || "{}"), json = (x) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(x)); };
+      if (req.url.startsWith("/wa/")) { sent.push({ url: req.url, to: b.to, text: b.text.body }); return json({ messages: [{ id: `wamid.out${sent.length}` }] }); }
+      asks.push(b);
+      if (slow) await new Promise((r) => setTimeout(r, slow));
+      json({ id: "msg_1", type: "message", role: "assistant", model: b.model, stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 200 },
+        content: [{ type: "text", text: JSON.stringify(think(b.messages.filter((m) => m.role === "user").map((m) => m.content))) }] });
+    });
+  }).listen(3998);
+  const until = async (label, test, ms = 20_000) => { for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 200))) if (await test()) return; throw new Error(`Never happened: ${label}`); };
+  const p = await newPage(state);
+  const open = (path) => p.goto(path, { waitUntil: "networkidle" });
+  const mode = (name) => p.getByRole("group", { name: "Assistant mode" }).getByRole("button", { name });
+  const setMode = async (name) => { await mode(name).click(); await p.locator(`[data-mode="${name}"]`).waitFor(); };
+
+  await open("/assistant/settings");
+  await p.getByRole("button", { name: "Create address" }).click();
+  const hook = await p.getByLabel("Address for WhatsApp messages").inputValue();
+  let n = 0;
+  const post = async (value, field = "messages") => {
+    const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field, value: { messaging_product: "whatsapp", metadata: { phone_number_id: "777" }, ...value } }] }] }) });
+    return r.status;
+  };
+  const says = (from, text, ad) => post({ contacts: [{ wa_id: from, profile: { name: from === "60131112222" ? "Aminah Contoh" : "Klien Contoh" } }],
+    messages: [{ from, id: `wamid.in${++n}`, timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: text }, ...(ad ? { referral: { source_type: "ad", source_id: ad, headline: "Nak jual rumah?", ctwa_clid: "c" } } : {}) }] });
+  assert.equal((await fetch(hook.replace(/[0-9a-f]{64}$/, "0".repeat(64)), { method: "POST", body: JSON.stringify({ entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "7" }, messages: [{ from: "1", id: "x", timestamp: "1", type: "text", text: { body: "x" } }] } }] }] }) })).status, 401);
+
+  assert.equal(await says("60131110000", "Mak, dah makan?"), 200);
+  await open("/assistant");
+  await p.getByText("No conversations yet").waitFor();
+  assert.equal(await says("60131112222", "Salam", "AD-1"), 200);
+  await open("/assistant");
+  await p.getByText("Nak jual rumah?").waitFor();
+  await p.getByText("No conversations yet").waitFor();
+  await mode("Live").click();
+  await toast(p, "Mark an owner ad first");
+  await p.getByRole("button", { name: "Owner ad" }).click();
+  await toast(p, "Marked as an owner ad");
+  await mode("Live").click();
+  await toast(p, "Run the test conversations first");
+  await setMode("Draft");
+  ok("assistant: personal chat leaves no trace, a new ad waits to be marked, Live refused before the tests");
+
+  await says("60131112222", "Salam, saya owner rumah teres di Kajang", "AD-1");
+  await until("a draft", async () => { await open("/assistant"); return p.getByText("Reply to approve").count(); });
+  assert.equal(sent.length, 0);
+  await p.getByRole("link", { name: /Aminah Contoh/ }).click();
+  await p.waitForURL(/assistant\/[0-9a-f-]{36}/);
+  assistantChat = new URL(p.url()).pathname;
+  await p.getByLabel("Suggested reply").fill("Salam Aminah, saya pembantu AI Ikhwan Arif (REN 35921).");
+  await p.getByRole("button", { name: "Send this reply" }).click();
+  await toast(p, "Reply sent");
+  assert.deepEqual(sent, [{ url: "/wa/777/messages", to: "60131112222", text: "Salam Aminah, saya pembantu AI Ikhwan Arif (REN 35921)." }]);
+  await p.getByText("Kajang").first().waitFor();
+  await shot(p, "assistant-chat");
+  ok("assistant: a draft is edited, approved and sent once");
+
+  await open("/assistant/practice");
+  await p.getByLabel("Your message").fill("Salam, saya owner condo di Cheras. Nak jual 480k dalam 3 bulan, boleh jumpa");
+  await p.getByRole("button", { name: "Send", exact: true }).click();
+  await p.getByTestId("practice-score").getByText("Hot").waitFor();
+  await p.getByRole("button", { name: "Run all tests" }).click();
+  await p.getByText("16 of 16 passed").waitFor({ timeout: 90_000 });
+  assert.equal(sent.length, 1, "practice never reaches WhatsApp");
+  await shot(p, "assistant-practice");
+  await setMode("Live");
+  await says("60131112222", "Nak jual 550k bulan depan");
+  await until("a live reply", () => sent.length === 2);
+  await open("/assistant");
+  await p.locator('[data-mode="Live"]').waitFor();
+  ok("assistant: sixteen test conversations pass, then replies go out by themselves");
+
+  slow = 4000;
+  const before = asks.length;
+  await says("60131112222", "Rumah saya lot tepi");
+  await until("the AI is writing", () => asks.length > before);
+  await open(assistantChat);
+  await p.getByRole("button", { name: "Take over" }).click();
+  await toast(p, "You have taken over");
+  await new Promise((r) => setTimeout(r, 5000));
+  slow = 0;
+  assert.equal(sent.length, 2, "nothing is sent after taking over");
+  await p.getByLabel("Your reply").fill("Saya Ikhwan sendiri di sini.");
+  await p.getByRole("button", { name: "Send", exact: true }).click();
+  await until("a typed reply", () => sent.length === 3);
+  await open(assistantChat);
+  await p.getByRole("button", { name: "Hand back to AI" }).click();
+  await toast(p, "The assistant will answer");
+  await post({ message_echoes: [{ from: "60100000000", to: "60131112222", id: "wamid.echo1", timestamp: String(Math.floor(Date.now() / 1000)), type: "text", text: { body: "Saya call sekejap lagi" } }] }, "smb_message_echoes");
+  await open(assistantChat);
+  await p.getByText("You replied from your phone").first().waitFor();
+  await p.getByText("Saya call sekejap lagi").waitFor();
+  ok("assistant: taking over stops a reply being written, so does replying from the phone");
+
+  await says("60133334444", "Salam, saya owner banglo di Seremban, boleh jumpa esok pukul 3 petang?", "AD-1");
+  await until("a reply to the second client", () => sent.length === 4);
+  await open("/assistant");
+  await p.getByText("Meeting to confirm").waitFor();
+  await shot(p, "assistant-inbox");
+  await p.getByRole("link", { name: /Klien Contoh/ }).click();
+  await p.getByLabel("Meeting time").fill(`${klDay(1)}T15:00`);
+  await p.getByRole("button", { name: "Accept meeting" }).click();
+  await toast(p, "Added to your calendar");
+  assert.match(await p.getByLabel("Suggested reply").inputValue(), /3:00 pm/);
+  const second = p.url();
+  await p.goto(`/calendar?view=day&date=${klDay(1)}`);
+  await p.getByText("Appointment: Klien Contoh").first().waitFor();
+  await p.goto(second, { waitUntil: "networkidle" });
+  await p.getByRole("link", { name: "Open lead" }).click();
+  await p.waitForURL(/leads\/[0-9a-f-]{36}/);
+  await p.getByRole("link", { name: "WhatsApp chat" }).click();
+  await p.waitForURL(second);
+  await p.getByRole("button", { name: "Personal chat" }).click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Delete chat" }).click();
+  await p.waitForURL(/\/assistant$/);
+  await says("60133334444", "Hai", "AD-1");
+  await open("/assistant");
+  assert.equal(await p.getByRole("link", { name: /Klien Contoh/ }).count(), 0);
+  ok("assistant: meeting accepted into the calendar, lead linked, personal chat deleted for good");
+
+  await open("/assistant/settings");
+  await p.getByLabel("How your service helps").fill("Gambar profesional dan iklan di portal hartanah.");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await toast(p, "Saved");
+  await p.locator('[data-mode="Draft"]').waitFor();
+  await shot(p, "assistant-settings");
+  await setMode("Off");
+  const quiet = asks.length;
+  await says("60135556666", "Salam, saya owner di Nilai", "AD-1");
+  await new Promise((r) => setTimeout(r, 7500));
+  assert.deepEqual([asks.length, sent.length], [quiet, 4], "Off means off");
+  ok("assistant: new instructions end Live, Off answers nobody");
+  outside.close();
+  await p.context().close();
+}
+await assistantFlow();
+
 // ------------------------------------------------------------ small screens
 const overflows = [];
 // Visible things that stick out past the edge of the screen, leaving out rows that scroll sideways
@@ -1083,7 +1244,7 @@ const cutOff = () => [...document.querySelectorAll("main *")].filter(e=>{const r
 const sizes = { small: { width: 320, height: 568 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/assistant", assistantChat, "/assistant/practice", "/assistant/settings", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

@@ -40,7 +40,9 @@ What you return
 - signals: opt_out when the client wants no more messages (not when they only decline an offer or a price); wants_human when they ask for Ikhwan or a person to take over now (agreeing to a consultation is not that); complaint when they are upset or complaining; cannot_answer when they need an answer you are not allowed to give or do not know. A question about the value of their own property is not cannot_answer.
 - When wants_human, complaint, cannot_answer, agent, buyer or tenant applies, the reply tells the client kindly that Ikhwan will contact them, and asks nothing.`;
 
-export const promptVersion = (services: string) => createHash("sha256").update(`${MODEL}\n${systemPrompt(services)}`).digest("hex").slice(0, 32);
+/** The app's part of the version. The database adds the service text's part itself, so an update of the app is noticed at the next message. */
+export const APP_VERSION = createHash("sha256").update(`${MODEL}\n${systemPrompt("")}`).digest("hex").slice(0, 16);
+export const promptVersion = (services: string) => `${APP_VERSION}.${createHash("md5").update(services).digest("hex")}`;
 
 export type Prompted = { role: "user" | "assistant" | "system"; content: string };
 /** The chat as the AI sees it. It always ends with the client's newest message, followed by what is known. */

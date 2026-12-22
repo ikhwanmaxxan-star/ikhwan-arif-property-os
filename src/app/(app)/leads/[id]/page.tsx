@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckSquare, MessageCircle, Pencil, Plus, Sparkles, StickyNote } from "lucide-react";
+import { Bot, CalendarDays, CheckSquare, MessageCircle, Pencil, Plus, Sparkles, StickyNote } from "lucide-react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { ContactDialog, DeleteEntry, DeleteLead, LeadSelect, NoteForm } from "@/components/leads/controls";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
@@ -42,7 +42,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
   const activitySelect = "*, properties(code, title)" as const;
-  const [lead, activities, contacts, notes, tasks, links, events, profile] = await Promise.all([
+  const [lead, activities, contacts, notes, tasks, links, events, profile, chat] = await Promise.all([
     supabase.from("leads_view").select("*").eq("id", id).maybeSingle(),
     supabase.from("lead_activities").select(activitySelect).eq("lead_id", id).order("occurred_at", { ascending: false }).order("created_at", { ascending: false }).limit(200),
     supabase.from("lead_activities").select(activitySelect).eq("lead_id", id).eq("is_system", false).order("occurred_at", { ascending: false }).limit(200),
@@ -51,6 +51,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     supabase.from("property_lead_relationships").select("id, relationship_type, properties(id, code, title, area, property_status, expiry_date)").eq("lead_id", id).order("created_at", { ascending: false }),
     supabase.from("calendar_events").select("id, title, event_type, starts_at").eq("lead_id", id).gte("starts_at", new Date().toISOString()).order("starts_at").limit(5),
     getProfile(),
+    supabase.from("assistant_chats").select("id").eq("lead_id", id).limit(1).maybeSingle(),
   ]);
   if (lead.error) throw new Error(lead.error.message);
   if (!lead.data) notFound();
@@ -63,6 +64,7 @@ export default async function LeadPage({ params }: { params: Promise<{ id: strin
     <>
       <PageHeader title={l.full_name} description={<span className="flex flex-wrap items-center gap-2"><span className="font-mono text-xs">{l.code}</span><span>{l.category}</span><StatusBadge value={l.classification} /><StatusBadge value={l.status} /></span>}>
         {l.category !== "Owner" && <Button className="bg-brand hover:bg-brand/90" asChild><Link href={`/matching?lead=${l.id}`}><Sparkles />Find matches</Link></Button>}
+        {chat.data && <Button variant="outline" asChild><Link href={`/assistant/${chat.data.id}`}><Bot />WhatsApp chat</Link></Button>}
         <ContactDialog lead={l} mode="whatsapp" agent={agent} />
         <ContactDialog lead={l} mode="log" />
         <Button variant="outline" asChild><Link href={`/leads/${l.id}/edit`}><Pencil />Edit</Link></Button>

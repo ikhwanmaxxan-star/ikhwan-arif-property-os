@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Bell, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Inbox, Megaphone, Menu, MessagesSquare, PanelLeft, Radar, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
+import { BarChart3, Bell, Bot, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Inbox, Megaphone, Menu, MessagesSquare, PanelLeft, Radar, Search, Send, Settings, Sparkles, Upload, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -12,7 +12,7 @@ const GROUPS = [
   { title: "Main", items: [
     { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard }, { href: "/master", label: "Smart Search", icon: Search }, { href: "/matching", label: "Buyer Matching", icon: Sparkles },
     { href: "/deals", label: "Deal Matcher", icon: Handshake }, { href: "/radar", label: "BMV Radar", icon: Radar }, { href: "/wanted", label: "WTB Posts", icon: MessagesSquare },
-    { href: "/leads", label: "WTB Leads", icon: Users }, { href: "/master?tab=fav", label: "Favourites", icon: Heart }, { href: "/alerts", label: "Alerts", icon: Bell },
+    { href: "/leads", label: "WTB Leads", icon: Users }, { href: "/assistant", label: "Owner Assistant", icon: Bot }, { href: "/master?tab=fav", label: "Favourites", icon: Heart }, { href: "/alerts", label: "Alerts", icon: Bell },
   ] },
   { title: "My work", items: [
     { href: "/properties", label: "My Listings", icon: Building2 }, { href: "/advertising", label: "Advertising", icon: Megaphone }, { href: "/tasks", label: "Follow-Up Tasks", icon: CheckSquare }, { href: "/calendar", label: "Calendar", icon: CalendarDays },

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { EMPTY_FACTS } from "../src/lib/assistant/rules.ts";
-import { DEFAULT_SERVICES, messagesFor, promptVersion, systemPrompt } from "../src/lib/assistant/prompt.ts";
+import { APP_VERSION, DEFAULT_SERVICES, messagesFor, promptVersion, systemPrompt } from "../src/lib/assistant/prompt.ts";
 import { play, SCENARIOS } from "../src/lib/assistant/scenarios.ts";
 import { answer } from "../src/lib/assistant/turn.ts";
 
@@ -14,6 +14,8 @@ const client = (body) => ({ author: "Client", body });
 test("the version follows the instructions", () => {
   assert.equal(promptVersion("a"), promptVersion("a"));
   assert.notEqual(promptVersion("a"), promptVersion("b"));
+  // The database adds the second part itself: md5(services)
+  assert.equal(promptVersion("a"), `${APP_VERSION}.0cc175b9c0f1b6a831c399e269772661`);
 });
 test("the instructions state every limit", () => {
   const p = systemPrompt(DEFAULT_SERVICES);
@@ -89,6 +91,7 @@ test("a turn waits for more bubbles, answers, sends and records it", async () =>
   const w = world(); await runTurn(w.deps, "c1", "m1");
   assert.deepEqual(w.names(), ["wait", "assistant_claim", "ask", "assistant_save_turn", "send", "assistant_mark"]);
   assert.equal(w.log[0][1], 6000);
+  assert.equal(w.of("assistant_claim")[0][1].p_version, APP_VERSION);
   assert.deepEqual(w.of("send")[0][1], ["777", "MY.a", "60123", INTRO]);
   assert.deepEqual([w.of("assistant_mark")[0][1].p_state, w.of("assistant_mark")[0][1].p_wa_id], ["Sent", "w1"]);
 });
@@ -154,4 +157,33 @@ test("sending: address, key and every way it can end", async () => {
     globalThis.fetch = async () => { throw new Error("timeout"); }; assert.deepEqual(await sendText("777", "a", "1", "x"), { ok: false, unknown: true });
     delete process.env.WHATSAPP_API_KEY; assert.deepEqual(await sendText("777", "a", "1", "x"), { ok: false, unknown: false });
   } finally { globalThis.fetch = real; process.env = env; }
+});
+
+// ---------------------------------------------------------------- inbox
+import { confirmText, needsYou, scoreReason } from "../src/lib/assistant/inbox.ts";
+
+test("what needs Ikhwan, and what does not", () => {
+  const now = Date.parse("2026-12-22T04:00:00Z"), at = (min) => new Date(now - min * 60_000).toISOString();
+  const chat = (x = {}) => ({ handler: "AI", handler_reason: null, appointment: "None", ...x }), msg = (author, min, state = "Received") => ({ author, state, at: at(min) });
+  for (const [c, m, expected] of [
+    [chat(), [msg("Client", 1)], null],
+    [chat(), [msg("Client", 3)], "Waiting for a reply"],
+    [chat(), [msg("Client", 5), msg("AI", 4, "Sent")], null],
+    [chat(), [msg("Client", 5), msg("AI", 4, "Draft")], "Reply to approve"],
+    [chat(), [msg("Client", 5), msg("AI", 4, "Rejected")], "Waiting for a reply"],
+    [chat({ appointment: "Proposed" }), [msg("Client", 5), msg("AI", 4, "Sent")], "Meeting to confirm"],
+    [chat({ handler: "Human", handler_reason: "Has a complaint" }), [msg("Client", 1)], "Has a complaint"],
+    [chat({ handler: "Human", handler_reason: "Has a complaint" }), [msg("Client", 5), msg("Ikhwan", 1, "Sent")], null],
+    [chat({ handler: "Human" }), [msg("Client", 5), msg("AI", 1, "Unknown")], "A reply may not have been sent"],
+    [chat({ handler: "Opted Out" }), [msg("Client", 5)], null],
+  ]) assert.equal(needsYou(c, m, now), expected, JSON.stringify([c, m]));
+});
+test("the score is explained", () => {
+  assert.equal(scoreReason({ ...EMPTY_FACTS }), "Ownership is not confirmed yet");
+  assert.equal(scoreReason({ ...EMPTY_FACTS, ownership: "owner", timeline: "Immediate", wants_consultation: true }), "Confirmed owner, wants to sell: Immediate, wants a consultation");
+  assert.equal(scoreReason({ ...EMPTY_FACTS, ownership: "family" }), "Family of the owner, no timeline yet, no consultation agreed yet");
+});
+test("the meeting confirmation follows the client's language", () => {
+  assert.match(confirmText("22 Dec 2026, 3:00 pm", ["Boleh jumpa esok?"]), /^Baik.*22 Dec 2026, 3:00 pm/);
+  assert.match(confirmText("22 Dec 2026, 3:00 pm", ["Can we meet tomorrow?"]), /^Your meeting.*22 Dec 2026, 3:00 pm/);
 });

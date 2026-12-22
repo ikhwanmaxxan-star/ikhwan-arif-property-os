@@ -195,14 +195,14 @@ isOneToOne: false
                   ]
                 },"assistant_settings": {
                   Row: {
-                    "created_at": string,"last_received_at": string | null,"mode": string,"prompt_version": string,"secret_hash": string,"services": string,"tested_at": string | null,"tested_version": string | null,"user_id": string
+                    "created_at": string,"last_received_at": string | null,"mode": string,"prompt_version": string,"secret_hash": string,"services": string,"suite_passed": (number)[],"suite_version": string | null,"tested_at": string | null,"tested_version": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"last_received_at"?: string | null,"mode"?: string,"prompt_version": string,"secret_hash": string,"services": string,"tested_at"?: string | null,"tested_version"?: string | null,"user_id"?: string
+                    "created_at"?: string,"last_received_at"?: string | null,"mode"?: string,"prompt_version": string,"secret_hash": string,"services": string,"suite_passed"?: (number)[],"suite_version"?: string | null,"tested_at"?: string | null,"tested_version"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"last_received_at"?: string | null,"mode"?: string,"prompt_version"?: string,"secret_hash"?: string,"services"?: string,"tested_at"?: string | null,"tested_version"?: string | null,"user_id"?: string
+                    "created_at"?: string,"last_received_at"?: string | null,"mode"?: string,"prompt_version"?: string,"secret_hash"?: string,"services"?: string,"suite_passed"?: (number)[],"suite_version"?: string | null,"tested_at"?: string | null,"tested_version"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -1302,6 +1302,8 @@ isOneToOne: false
 "prompt_version": string,
 "secret_hash": string,
 "services": string,
+"suite_passed": (number)[],
+"suite_version": string | null,
 "tested_at": string | null,
 "tested_version": string | null,
 "user_id": string

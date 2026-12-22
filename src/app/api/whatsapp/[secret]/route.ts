@@ -3,7 +3,6 @@ import { createClient } from "@supabase/supabase-js";
 import { after, type NextRequest } from "next/server";
 import { askClaude } from "@/lib/assistant/ai";
 import { sendTelegram } from "@/lib/assistant/notify";
-import { promptVersion } from "@/lib/assistant/prompt";
 import { alertText, handleEvent, type Deps } from "@/lib/assistant/run";
 import { readWebhook, validSignature } from "@/lib/assistant/webhook";
 import { sendText } from "@/lib/assistant/whatsapp";
