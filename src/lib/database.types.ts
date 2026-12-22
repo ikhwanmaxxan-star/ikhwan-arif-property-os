@@ -1282,6 +1282,9 @@ isOneToOne: false
 "agent_list":
 { Args: { "p_due": boolean,"p_limit": number,"p_offset": number,"p_query": string }; Returns: Json
                            },
+"assistant_alert_info":
+{ Args: { "p_chat": string,"p_secret": string }; Returns: Json
+                           },
 "assistant_begin_send":
 { Args: { "p_body": string,"p_message": string }; Returns: Json
                            },

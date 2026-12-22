@@ -170,6 +170,10 @@ begin
 
   if kind = 'echo' then
     if c.id is null then return '{"result":"ignored"}'; end if;
+    -- A message the app itself sent, reported back by the provider
+    if exists (select 1 from public.assistant_messages where chat_id = c.id and wa_id is null and author <> 'Client' and state in ('Sending', 'Unknown') and body = p_event ->> 'text' and at > now() - interval '10 minutes') then
+      return '{"result":"repeated"}';
+    end if;
     insert into public.assistant_messages (user_id, chat_id, wa_id, author, body, state, at)
       values (s.user_id, c.id, p_event ->> 'message_id', 'Ikhwan', left(p_event ->> 'text', 4000), 'Sent', stamp) on conflict (user_id, wa_id) do nothing returning id into m;
     if m is null then return '{"result":"repeated"}'; end if;
@@ -231,6 +235,12 @@ begin
   end if;
   select * into c from public.assistant_chats where id = p_chat and user_id = s.user_id for update;
   if c.id is null or s.mode = 'Off' or c.handler <> 'AI' or c.last_in_id is distinct from p_message or c.claimed_id is not distinct from p_message then return null; end if;
+  -- Another business's auto-reply could otherwise keep two machines talking
+  if (select count(*) from public.assistant_messages where chat_id = c.id and author = 'AI' and state <> 'Rejected' and at > now() - interval '24 hours') >= 25 then
+    update public.assistant_chats set handler = 'Human', handler_reason = 'The chat became very long' where id = c.id;
+    perform public.assistant_call_in(c.id, array['The chat became very long']);
+    return '{"alert":"The chat became very long"}';
+  end if;
   update public.assistant_chats set claimed_id = p_message where id = c.id;
   return jsonb_build_object('facts', c.facts, 'services', s.services, 'name', c.name, 'score', c.score, 'number_id', c.number_id, 'contact', c.contact, 'phone', c.phone,
     'lines', (select jsonb_agg(jsonb_build_object('author', x.author, 'body', x.body) order by x.at, x.seen)
@@ -307,6 +317,15 @@ begin
   end if;
 end $$;
 
+-- Where an alert goes and whom it is about; never what was said
+create function public.assistant_alert_info(p_secret text, p_chat uuid) returns jsonb language plpgsql security definer set search_path = '' as $$
+declare s public.assistant_settings; c public.assistant_chats;
+begin
+  s := public.assistant_enter(p_secret);
+  select * into c from public.assistant_chats where id = p_chat and user_id = s.user_id;
+  return jsonb_build_object('telegram', (select owner_chat_id from public.telegram_bots where user_id = s.user_id), 'name', coalesce(nullif(c.facts ->> 'name', ''), c.name), 'score', c.score);
+end $$;
+
 -- ---------------------------------------------------------------- called by the signed-in owner; row level security applies
 create function public.assistant_begin_send(p_message uuid, p_body text) returns jsonb language plpgsql set search_path = '' as $$
 declare c public.assistant_chats;
@@ -339,7 +358,7 @@ begin
 end $$;
 
 revoke execute on function public.guard_assistant_mode(), public.guard_assistant_handler(), public.assistant_enter(text), public.assistant_call_in(uuid, text[]), public.assistant_receive(text, jsonb),
-  public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text),
+  public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid),
   public.assistant_begin_send(uuid, text), public.assistant_write(uuid, text), public.assistant_forget(uuid) from public, anon, authenticated;
-grant execute on function public.assistant_receive(text, jsonb), public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text) to anon;
+grant execute on function public.assistant_receive(text, jsonb), public.assistant_claim(text, uuid, uuid, text), public.assistant_save_turn(text, uuid, uuid, jsonb), public.assistant_mark(text, uuid, text, text), public.assistant_alert_info(text, uuid) to anon;
 grant execute on function public.assistant_begin_send(uuid, text), public.assistant_write(uuid, text), public.assistant_forget(uuid) to authenticated;

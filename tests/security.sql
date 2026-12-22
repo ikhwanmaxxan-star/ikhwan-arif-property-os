@@ -448,6 +448,15 @@ select set_config('test.reply', pg_temp.turn('60137770010') ->> 'message_id', tr
 select assistant_mark('wa-secret', current_setting('test.reply')::uuid, 'Unknown', null);
 select pg_temp.must_be('an uncertain send goes to Ikhwan', $$select pg_temp.look('select m.state || c.handler from assistant_messages m join assistant_chats c on c.id = m.chat_id where m.author = ''AI'' and c.contact = ''60137770010''')$$, 'UnknownHuman');
 
+select pg_temp.wa('b1', '60137770011', pg_temp.ad('A1')), pg_temp.claim('60137770011');
+select pg_temp.turn('60137770011', '{}', '{"reply":"Baik tuan"}');
+select pg_temp.must_be('the app''s own message echoed back does not stop it', $$select pg_temp.res(public.assistant_receive('wa-secret', jsonb_build_object('kind','echo','number_id','777','message_id','own','contact','60137770011','phone','60137770011','at',now(),'text','Baik tuan')))$$, 'repeated');
+select pg_temp.look('insert into assistant_messages (user_id, chat_id, author, body, state) select user_id, id, ''AI'', ''x'', ''Sent'' from assistant_chats, generate_series(1, 25) where contact = ''60137770011'' returning ''1''');
+select pg_temp.wa('b2', '60137770011');
+select pg_temp.must_be('an endless chat goes to Ikhwan', $$select (assistant_claim('wa-secret', pg_temp.chat('60137770011'), pg_temp.last_msg('60137770011'), 'v1') ->> 'alert') || pg_temp.look('select handler from assistant_chats where contact = ''60137770011''')$$, 'The chat became very longHuman');
+select pg_temp.must_be('an alert knows the name only', $$select string_agg(k, ',' order by k) from jsonb_object_keys(assistant_alert_info('wa-secret', pg_temp.chat('60137770011'))) k$$, 'name,score,telegram');
+select pg_temp.must_fail('alert details with a wrong secret', $$select assistant_alert_info('wrong', null)$$);
+
 reset role;
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 set local role authenticated;
