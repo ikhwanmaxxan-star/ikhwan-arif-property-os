@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the seven files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`).
+2. Open **SQL Editor** and run the eight files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -85,6 +85,8 @@ Behaviour worth knowing
 - **To verify** means a co-agent listing never confirmed, or last confirmed more than 14 days ago.
 - Suspected duplicates are only paired for review. A stated fact that differs (rooms, floor, size, position) rules a pair out.
 - Agents are recognised by phone number; a listing without one is not in the agent list.
+- **Ready to advertise** needs a unit confirmed within 14 days, advertising and photo permission, a price and a place. Own listings need only be available and not expired.
+- Ad text comes from templates (Advertising → Templates). Another agent's wording and contact are never used, and nothing is ever posted by the app.
 - Record IDs never repeat, but a number can be skipped if a save is rejected.
 - Photos are resized in the browser, which also strips GPS data, and are only reachable through links that expire after an hour.
 

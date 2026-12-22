@@ -555,8 +555,106 @@ async function duplicateFlow() {
   ok("agents: one per phone number, one message for several listings, waiting list, checked again, notes");
   await p.context().close();
 }
+let agentPhoto;
+async function advertiseFlow(property, listing) {
+  const p = await newPage(state);
+  await p.goto(`${listing}/advertise`);
+  await p.getByRole("heading", { name: "Not ready to advertise" }).waitFor();
+  assert.equal(await p.getByRole("button", { name: "Copy text" }).count(), 0);
+  await p.getByRole("button", { name: "Update Facebook" }).click();
+  await p.getByLabel("Status").selectOption("Published");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await toast(p, "This listing is not ready to advertise.");
+  await shot(p, "ad-not-ready");
+  await p.goto(listing, { waitUntil: "networkidle" });
+  await p.getByLabel("Photo permission").selectOption("Allowed");
+  await toast(p, "Photo permission: Allowed");
+  const png = Buffer.from((await p.evaluate(() => { const k = document.createElement("canvas"); k.width = 1200; k.height = 900; const x = k.getContext("2d"); x.fillStyle = "#7a9"; x.fillRect(0, 0, 1200, 900); return k.toDataURL("image/png"); })).split(",")[1], "base64");
+  await p.getByLabel("Choose listing photos").setInputFiles([1, 2].map((n) => ({ name: `${n}.png`, mimeType: "image/png", buffer: png })));
+  await toast(p, "Photos added");
+  await p.getByAltText("Listing photo 2").waitFor();
+  await p.getByRole("button", { name: "Delete photo 2" }).click();
+  await p.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
+  await p.getByAltText("Listing photo 2").waitFor({ state: "detached" });
+  agentPhoto = await p.getByAltText("Listing photo 1").getAttribute("src");
+  await p.getByRole("link", { name: "Advertise", exact: true }).click();
+  await p.waitForURL(/advertise$/);
+  const box = p.getByRole("textbox", { name: "Facebook text" });
+  const text = await box.inputValue();
+  assert.match(text, /^🏡 DS Terrace Taman Contoh, Kajang\nUntuk Dijual\n\n💰 RM 430,000\n📍 Kajang, Selangor\n[\s\S]*Bilik tidur: 4[\s\S]*REN 00000\nTest Realty\n📞 012-000 0000\nhttps:\/\/wa\.me\/60120000000\n\nRef: ML-/);
+  assert.doesNotMatch(text, /Aminah|345 6780|12345\n|t\.me/);
+  await box.fill(`${text}\nCall 0123456780`);
+  await p.getByText("Phone number 0123456780 is not yours").waitFor();
+  assert.ok(await p.getByRole("button", { name: "Copy text" }).isDisabled());
+  await p.getByRole("button", { name: "Undo my changes" }).click();
+  await p.getByRole("button", { name: "Copy text" }).click();
+  await toast(p, "Facebook text copied");
+  assert.equal(await p.evaluate(() => navigator.clipboard.readText()), text);
+  await p.getByRole("button", { name: "PropertyGuru", exact: true }).click();
+  assert.match(await p.getByRole("textbox", { name: "PropertyGuru text" }).inputValue(), /For Sale in Kajang, Selangor/);
+  const [file] = await Promise.all([p.waitForEvent("download"), p.getByRole("button", { name: "Download 1 photo" }).click()]);
+  assert.match(file.suggestedFilename(), /^ML-\d+-01\.jpg$/);
+  ok("ad text and photos open only with every permission; another agent's number blocks copying");
+
+  await p.getByRole("button", { name: "Update Facebook" }).click();
+  await p.getByLabel("Status").selectOption("Published");
+  await p.getByLabel("Ad expires on").fill(klDay(-5));
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await p.getByText("This is before the publish date").waitFor();
+  await p.getByLabel("Ad expires on").fill(klDay(30));
+  await p.getByLabel("Link to the ad").fill("https://www.facebook.com/x/1");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await toast(p, "Facebook: Published");
+  await p.getByRole("link", { name: "Open ad" }).waitFor();
+  await p.getByRole("button", { name: "Update Mudah" }).click();
+  await p.getByLabel("Status").selectOption("Ready to Advertise");
+  await p.getByRole("button", { name: "Save", exact: true }).click();
+  await toast(p, "Mudah: Ready to Advertise");
+  await p.evaluate(() => scrollTo(0, 0)); await shot(p, "advertise");
+  await p.goto("/master?view=compact&tab=advertised&q=kajang"); await p.getByText("Ad on Facebook").waitFor();
+  await p.goto(`${listing}/edit`);
+  await p.getByLabel("Asking price").fill("425000");
+  await p.getByRole("button", { name: "Save changes" }).click();
+  await p.waitForURL(listing);
+  await p.goto("/advertising");
+  await p.getByText("Price changed").waitFor();
+  await shot(p, "advertising");
+  await p.getByRole("button", { name: "I updated the ad" }).click();
+  await p.getByText("Nothing needs attention").waitFor();
+  await p.goto(listing, { waitUntil: "networkidle" });
+  await p.getByLabel("Availability", { exact: true }).selectOption("Sold");
+  await toast(p, "Availability: Sold");
+  await p.goto("/advertising"); await p.getByText("Unit is sold").first().waitFor();
+  assert.equal(await p.getByText("Unit is sold").count(), 2);
+  await p.goto(`${listing}/advertise`);
+  for (const [name, status] of [["Facebook", "Removed"], ["Mudah", "Not Advertised"]]) {
+    await p.getByRole("button", { name: `Update ${name}` }).click();
+    await p.getByLabel("Status").selectOption(status);
+    await p.getByRole("button", { name: "Save", exact: true }).click();
+    await toast(p, `${name}: ${status}`);
+  }
+  await p.goto("/advertising?tab=ended"); await p.getByText("Removed", { exact: true }).waitFor();
+  ok("ads recorded per platform; a changed price and a sold unit are flagged until dealt with");
+
+  await p.goto("/advertising/templates?platform=Mudah", { waitUntil: "networkidle" });
+  await p.getByLabel("Mudah template").fill("{title} {harga}");
+  await p.getByRole("button", { name: "Save template" }).click();
+  await p.getByText("{harga} is not in the list of fields").waitFor();
+  await p.getByLabel("Mudah template").fill("Rumah: {title}\n{price_ms}\n{ren} {agency}\n{land}");
+  await p.getByRole("button", { name: "Save template" }).click();
+  await toast(p, "Template saved");
+  await shot(p, "ad-templates");
+  await p.goto(property);
+  await p.getByRole("link", { name: "Advertise", exact: true }).click();
+  await p.waitForURL(/advertise$/);
+  await p.getByRole("button", { name: "Mudah", exact: true }).click();
+  assert.match(await p.getByRole("textbox", { name: "Mudah text" }).inputValue(), /^Rumah: Residensi Harmoni[^\n]*\nRM [\d,]+/);
+  await p.getByRole("button", { name: /^Download \d+ photo/ }).waitFor();
+  ok("own templates, and own listings ready without asking an agent");
+  await p.context().close();
+}
 const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
-await Promise.all([importFlow(), telegramFlow(), duplicateFlow()]);
+await Promise.all([importFlow(), telegramFlow(), duplicateFlow(), advertiseFlow(property, listing)]);
 
 await page.goto("/master?q=harmoni");
 await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
@@ -650,7 +748,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -680,6 +778,7 @@ await page.goto(listing);
 await page.getByRole("button", { name: "Delete", exact: true }).click();
 await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 await page.waitForURL(/\/master$/);
+assert.equal((await fetch(agentPhoto)).ok, false, "photo of a co-agent listing is gone");
 await page.goto(tenant);
 await page.getByRole("button", { name: "Delete" }).click();
 await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();

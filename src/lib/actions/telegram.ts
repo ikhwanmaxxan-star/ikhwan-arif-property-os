@@ -7,7 +7,7 @@ import { z } from "zod";
 import { requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { uuid } from "@/lib/validation";
-import { dbFail, fail, invalid } from "./helpers";
+import { cleaningPhotos, dbFail, fail, invalid } from "./helpers";
 
 const PAGE = "/master/telegram";
 const tokenSchema = z.object({ token: z.string().trim().regex(/^\d{5,20}:[\w-]{30,100}$/, "This is not a bot token. Copy the whole line from BotFather.") });
@@ -84,7 +84,7 @@ export async function forgetChannel(id: string): Promise<Result> {
   const { supabase } = await requireUser();
   const { data, error } = await supabase.from("telegram_channels").update({ status: "Paused" }).eq("id", id).select("import_id").single();
   if (error) return dbFail("forgetChannel", error);
-  const undo = data.import_id ? await supabase.rpc("undo_import", { p_job: data.import_id }) : null;
+  const undo = data.import_id ? await cleaningPhotos(supabase, "import_id", data.import_id, () => supabase.rpc("undo_import", { p_job: data.import_id! })) : null;
   if (undo?.error) return dbFail("forgetChannel", undo.error);
   const gone = await supabase.from("telegram_channels").delete().eq("id", id);
   if (gone.error) return dbFail("forgetChannel", gone.error);

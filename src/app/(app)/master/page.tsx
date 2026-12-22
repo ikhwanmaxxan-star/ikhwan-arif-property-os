@@ -36,7 +36,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
   );
   const cards = [
     ["Total listings", s.total, ""], ["Posted today", s.today, "days=1"], ["This week", s.week, "tab=new"], ["Available", s.available, "availability=Available"],
-    ["To verify", s.due, "tab=due"], ["COA allowed", s.coa, "coa_status=COA Allowed"], ["Available, ads allowed", s.ad_allowed, "availability=Available&ad_permission=Allowed"], ["Price reduced", s.dropped, "tab=drops"],
+    ["To verify", s.due, "tab=due"], ["COA allowed", s.coa, "coa_status=COA Allowed"], ["Ready to advertise", s.ready, "tab=ready"], ["Price reduced", s.dropped, "tab=drops"],
   ] as const;
   return (
     <FilterProvider>
@@ -57,7 +57,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
       <nav aria-label="Listing groups" className="mt-4 flex gap-1 overflow-x-auto border-b">
         {MASTER_TABS.map(([t, label]) => (
           <Link key={label} href={tabHref(t)} scroll={false} aria-current={tab === t ? "page" : undefined}
-            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}{(t === "review" || t === "waiting") && s[t] > 0 && ` (${s[t].toLocaleString()})`}</Link>
+            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}{(["review", "waiting", "ready", "advertised"] as string[]).includes(t) && s[t] > 0 && ` (${s[t].toLocaleString()})`}</Link>
         ))}
       </nav>
       {(s.total > 0 || used.length > 0) && <MasterFilters options={options.data as unknown as MasterOptions} />}

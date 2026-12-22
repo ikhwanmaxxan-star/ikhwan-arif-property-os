@@ -108,6 +108,32 @@ select pg_temp.must_be('separating removes it from the whole group', $$select pg
 select pg_temp.must_be('all listings still exist', $$select count(*)::text from master_listings where title like 'Dup %'$$, '6');
 insert into agents (phone_key, note) values ('60129998888', 'private');
 
+-- Advertising: only a confirmed, permitted listing, and changes are flagged
+create function pg_temp.ad() returns text language sql as $$ select effective_status || ':' || array_to_string(attention, ',') from advertising_view where listing_id = pg_temp.dup(1) $$;
+update master_listings set availability = 'Available', ad_permission = 'Allowed' where id = pg_temp.dup(1);
+select pg_temp.must_fail('ad without photo permission', $$insert into advertising_records (listing_id, platform, status) values (pg_temp.dup(1), 'Facebook', 'Published')$$);
+update master_listings set photo_permission = 'Allowed' where id = pg_temp.dup(1);
+select pg_temp.must_be('ready filter', $$select search_master('{"ready":true,"terms":[["dup one"]]}') ->> 'total'$$, '1');
+insert into advertising_records (listing_id, platform, status) values (pg_temp.dup(1), 'Facebook', 'Published');
+select pg_temp.must_be('a new ad is dated and clean', $$select pg_temp.ad() || (select (published_on = kl_today())::text || ad_price::int from advertising_records)$$, 'Published:true495000');
+select pg_temp.must_be('advertised filter and platform', $$select r ->> 'total' || (r -> 'rows' -> 0 ->> 'ads') from search_master('{"advertised":true}') r$$, '1["Facebook"]');
+select pg_temp.must_be('an expired listing of my own is not ready', $$select ad_ready(m)::text from master_listings m where property_id is not null$$, 'false');
+select pg_temp.must_be('stats agree', $$select (master_stats() ->> 'ready') || (master_stats() ->> 'advertised')$$, '11');
+update master_listings set asking_price = 480000, availability = 'Sold' where id = pg_temp.dup(1);
+select pg_temp.must_be('sold unit and new price are flagged', 'select pg_temp.ad()', 'Published:Unit is sold,Price changed');
+update advertising_records set url = 'https://x.test/1', ad_price = null;
+select pg_temp.must_be('a posted ad can still be corrected', 'select pg_temp.ad()', 'Published:Unit is sold');
+update advertising_records set status = 'Removed';
+select pg_temp.must_be('a removed ad needs nothing', 'select pg_temp.ad()', 'Removed:');
+select pg_temp.must_fail('sold unit advertised again', $$update advertising_records set status = 'Published'$$);
+update master_listings set availability = 'Available' where id = pg_temp.dup(1);
+update advertising_records set status = 'Published', published_on = kl_today() - 9, expires_on = kl_today() - 1;
+select pg_temp.must_be('expiry is derived', $$select pg_temp.ad() || (search_master('{"advertised":true}') ->> 'total')$$, 'Expired:Ad expired0');
+select pg_temp.must_fail('unsafe ad link', $$update advertising_records set url = 'javascript:alert(1)'$$);
+insert into ad_templates (platform, body) values ('Facebook', 'my template');
+insert into master_photos (listing_id, storage_path) values (pg_temp.dup(1), '00000000-0000-4000-8000-00000000000a/60000000-0000-4000-8000-000000000001/x.jpg');
+select pg_temp.must_fail('photo outside the listing folder', $$insert into master_photos (listing_id, storage_path) values (pg_temp.dup(1), '00000000-0000-4000-8000-00000000000b/x/x.jpg')$$);
+
 -- Account B sees and changes nothing
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 do $$
@@ -115,7 +141,7 @@ declare t text; n int;
 begin
   foreach t in array array['properties','property_images','leads','lead_notes','lead_activities','follow_up_tasks',
     'calendar_events','property_lead_relationships',
-    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','master_pairs','agents','properties_view','leads_view','follow_up_tasks_view'] loop
+    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','master_pairs','agents','master_photos','ad_templates','advertising_records','properties_view','leads_view','follow_up_tasks_view'] loop
     execute format('select count(*) from %I', t) into n;
     if n <> 0 then raise exception 'FAILED: B reads % rows of %', n, t; end if;
     if t not like '%_view' then
@@ -136,6 +162,8 @@ select pg_temp.must_fail('B imports into A''s import', $$select pg_temp.import('
 select pg_temp.must_be('B cannot undo A''s import', $$select undo_import('40000000-0000-4000-8000-000000000001')::text$$, '0');
 select pg_temp.must_fail('B decides on A''s listings', $$select decide_match(pg_temp.dup(1), array[pg_temp.dup(2)], false)$$);
 select pg_temp.must_be('B sees no duplicates or agents of A', $$select (duplicate_queue(20, 0) ->> 'total') || (agent_list('', false, 50, 0) ->> 'total')$$, '00');
+select pg_temp.must_be('B sees no ads of A', 'select count(*)::text from advertising_view', '0');
+select pg_temp.must_fail('B advertises a listing of A', $$insert into advertising_records (listing_id, platform, status) values (pg_temp.dup(1), 'Mudah', 'Removed')$$);
 select pg_temp.must_fail('B adds a listing as A', $$insert into master_listings (user_id, title, transaction_type) values ('00000000-0000-4000-8000-00000000000a', 'xxx', 'For Sale')$$);
 select pg_temp.must_fail('B calls the spelling helper directly', $$select correct_terms('00000000-0000-4000-8000-00000000000a', '[["x"]]')$$);
 select pg_temp.must_fail('B inserts as A', $$insert into leads (user_id, full_name, phone, category) values ('00000000-0000-4000-8000-00000000000a', 'x y', '0111111111', 'Buyer')$$);
@@ -153,6 +181,7 @@ select pg_temp.must_fail('anon reads properties_view', 'select * from properties
 select pg_temp.must_fail('anon searches', $$select search_master('{}')$$);
 select pg_temp.must_fail('anon imports', $$select import_master('40000000-0000-4000-8000-000000000001', '[]', 0)$$);
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
+select pg_temp.must_fail('anon reads ads', 'select 1 from advertising_view');
 select pg_temp.must_fail('anon reads the agent list', $$select agent_list('', false, 50, 0)$$);
 select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
 select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');

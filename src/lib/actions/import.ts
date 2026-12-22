@@ -6,7 +6,7 @@ import { checkRows } from "@/lib/import-check";
 import { requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { uuid } from "@/lib/validation";
-import { dbFail, fail } from "./helpers";
+import { cleaningPhotos, dbFail, fail } from "./helpers";
 
 const jobSchema = z.object({ file_name: z.string().trim().min(1).max(200), kind: z.enum(["CSV", "Excel", "JSON", "Text"]), source_channel: z.string().trim().max(160).nullable() });
 export async function startImport(input: z.input<typeof jobSchema>): Promise<Result<{ id: string }>> {
@@ -35,7 +35,7 @@ export async function importBatch(job: string, rows: unknown, last: boolean): Pr
 export async function undoImport(job: string): Promise<Result> {
   if (!uuid.safeParse(job).success) return fail("Import not found.");
   const { supabase } = await requireUser();
-  const { error } = await supabase.rpc("undo_import", { p_job: job });
+  const { error } = await cleaningPhotos(supabase, "import_id", job, () => supabase.rpc("undo_import", { p_job: job }));
   if (error) return dbFail("undoImport", error);
   revalidatePath("/", "layout");
   return { ok: true, data: undefined };

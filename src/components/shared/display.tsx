@@ -56,7 +56,7 @@ const TONE_OF: Record<string, keyof typeof TONES> = {
   Pending: "amber", Reserved: "amber", Warm: "amber", "In Progress": "amber", "Follow-Up Required": "amber", Medium: "amber",
   Expired: "red", Overdue: "red", Hot: "red", High: "red",
   New: "blue", Contacted: "blue", Qualified: "blue", "Viewing Arranged": "blue", Negotiation: "blue",
-  Sold: "navy", Rented: "navy",
+  Sold: "navy", Rented: "navy", Published: "green", "Ready to Advertise": "blue",
   "COA Allowed": "green", Allowed: "green", "No COA": "red", "Not Allowed": "red",
   "Subject to Discussion": "amber", "Pending Approval": "amber", "Recheck Required": "amber",
 };

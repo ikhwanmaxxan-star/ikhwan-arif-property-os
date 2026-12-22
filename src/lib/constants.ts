@@ -62,3 +62,9 @@ export const AD_PERMISSIONS = ["Unknown", "Allowed", "Not Allowed", "Pending App
 export const LOT_POSITIONS = ["Intermediate", "End Lot", "Corner Lot"] as const;
 export const RENOVATIONS = ["Original", "Partially Renovated", "Renovated"] as const;
 export const BUMI_STATUSES = ["Bumi Lot", "Non-Bumi Lot", "Malay Reserve"] as const;
+
+// Advertising
+export const AD_PLATFORMS = ["Facebook", "PropertyGuru", "iProperty", "Mudah", "WhatsApp"] as const;
+export type AdPlatform = (typeof AD_PLATFORMS)[number];
+export const AD_STATUSES = ["Not Advertised", "Ready to Advertise", "Published", "Expired", "Removed"] as const;
+export const VERIFY_DAYS = 14;

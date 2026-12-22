@@ -33,6 +33,7 @@ function Badges({ r }: { r: Row }) {
       <StatusBadge value={r.availability} />
       {r.coa_status !== "Unknown" && <StatusBadge value={r.coa_status} />}
       {r.kind !== "Own" && r.ad_permission === "Allowed" && <StatusBadge value="Ads allowed" className="bg-[#e8f5ee] text-[#17633b]" />}
+      {r.ads && <StatusBadge value={`Ad on ${r.ads.join(", ")}`} className="bg-[#e9f0fc] text-[#1f4fa8]" />}
       {r.same_count > 0 && <StatusBadge value={`${r.same_count + 1} listings, same property`} />}
       {r.owner_direct && <StatusBadge value="Direct owner" />}
     </>

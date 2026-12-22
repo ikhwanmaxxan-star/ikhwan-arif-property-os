@@ -6,7 +6,7 @@ import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES } from "@/lib/constants";
 import { requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { masterSchema, uuid } from "@/lib/validation";
-import { dbFail, fail, invalid } from "./helpers";
+import { cleaningPhotos, dbFail, fail, invalid } from "./helpers";
 
 const done = (): Result => { revalidatePath("/", "layout"); return { ok: true, data: undefined }; };
 const missing = () => fail("This listing no longer exists, or it is one of your own. Edit your own listings under My Listings.");
@@ -32,6 +32,7 @@ const quick = z.discriminatedUnion("field", [
   z.object({ field: z.literal("availability"), value: z.enum(AVAILABILITIES) }),
   z.object({ field: z.literal("coa_status"), value: z.enum(COA_STATUSES) }),
   z.object({ field: z.literal("ad_permission"), value: z.enum(AD_PERMISSIONS) }),
+  z.object({ field: z.literal("photo_permission"), value: z.enum(AD_PERMISSIONS) }),
   z.object({ field: z.literal("review_note"), value: z.null() }),
   z.object({ field: z.literal("archived"), value: z.boolean() }),
 ]);
@@ -57,7 +58,7 @@ export async function setListingFavourite(id: string, propertyId: string | null,
 export async function deleteListing(id: string): Promise<Result> {
   if (!uuid.safeParse(id).success) return missing();
   const { supabase } = await requireUser();
-  const { data, error } = await supabase.from("master_listings").delete().eq("id", id).is("property_id", null).select("id");
+  const { data, error } = await cleaningPhotos(supabase, "id", id, () => supabase.from("master_listings").delete().eq("id", id).is("property_id", null).select("id"));
   if (error) return dbFail("deleteListing", error);
   return data.length ? done() : missing();
 }

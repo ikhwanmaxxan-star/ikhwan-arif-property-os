@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BarChart3, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Menu, Search, Settings, Users } from "lucide-react";
+import { BarChart3, Building2, CalendarDays, CheckSquare, LayoutDashboard, LogOut, Megaphone, Menu, Search, Settings, Users } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -12,6 +12,7 @@ const ITEMS = [
   { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { href: "/master", label: "Master List", icon: Search },
   { href: "/properties", label: "My Listings", icon: Building2 },
+  { href: "/advertising", label: "Advertising", icon: Megaphone },
   { href: "/leads", label: "CRM & Leads", icon: Users },
   { href: "/tasks", label: "Follow-Up Tasks", icon: CheckSquare },
   { href: "/calendar", label: "Calendar", icon: CalendarDays },

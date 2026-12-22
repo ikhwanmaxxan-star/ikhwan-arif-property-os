@@ -65,6 +65,8 @@ select pg_temp.time_search('one project by name', (select jsonb_build_object('te
 select pg_temp.time_search('misspelt: semeyih', '{"terms":[["semeyih"]]}');
 select pg_temp.time_search('misspelt: puchung', '{"terms":[["puchung"]]}');
 select pg_temp.time_search('no such place', '{"terms":[["zzyzx"]]}');
+select pg_temp.time_search('ready to advertise', '{"ready":true}');
+select pg_temp.time_search('advertised', '{"advertised":true}');
 select pg_temp.time_search('last page', '{"offset":79000}');
 \timing on
 select master_stats();

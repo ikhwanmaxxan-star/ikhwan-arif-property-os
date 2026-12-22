@@ -5,10 +5,12 @@ import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone } from "lucide-re
 import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
 import { MATCH_COLUMNS, MatchCard, type MatchRow } from "@/components/master/match-card";
 import { AskLink, MatchButtons, MatchByCode, SeparateButton, StillAvailable } from "@/components/master/matches";
+import { ListingPhotos } from "@/components/advertising/photos";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES } from "@/lib/constants";
 import { formatDate, formatDateTime, formatNumber, formatRM, whatsappUrl } from "@/lib/format";
+import { signImages } from "@/lib/queries";
 import { agentMessage, listingFacts, priceLabel } from "@/lib/share";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import { uuid } from "@/lib/validation";
@@ -23,15 +25,16 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
-  const [listing, prices, checks, notes, me, pairs] = await Promise.all([
+  const [listing, prices, checks, notes, me, pairs, photoRows] = await Promise.all([
     supabase.from("master_listings").select("*").eq("id", id).maybeSingle(),
     supabase.from("master_price_history").select("id, price_type, price, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("master_availability_history").select("id, availability, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("master_notes").select("id, body, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(100),
     getProfile(),
     supabase.from("master_pairs").select("listing_id, other_id, status, reasons, score").or(`listing_id.eq.${id},other_id.eq.${id}`).neq("status", "Different").order("score", { ascending: false }).limit(100),
+    supabase.from("master_photos").select("id, storage_path").eq("listing_id", id).order("created_at"),
   ]);
-  const error = [listing, prices, checks, notes, pairs].find((r) => r.error)?.error;
+  const error = [listing, prices, checks, notes, pairs, photoRows].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const l = listing.data;
   if (!l) notFound();
@@ -41,6 +44,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   if (found.error) throw new Error(found.error.message);
   const matches = links.flatMap((x) => { const row = (found.data as MatchRow[]).find((r) => r.id === x.id); return row ? [{ ...x, row }] : []; });
   const same = matches.filter((m) => m.status === "Same"), suspected = matches.filter((m) => m.status === "Suspected");
+  const photos = await signImages(photoRows.data!.map((x) => ({ ...x, is_main: false })));
   const waiting = l.asked_at && (!l.verified_at || l.asked_at > l.verified_at);
   const wa = (ask: "availability" | "advertising") => whatsappUrl(l.agent_phone, agentMessage(l, me, ask));
   return (
@@ -53,6 +57,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
       }>
         <MasterFavourite id={l.id} propertyId={null} value={l.is_favourite} />
         <CopyButton text={listingFacts(l)} />
+        <Button asChild variant="outline" className="bg-card"><Link href={`/master/${l.id}/advertise`}><Megaphone />Advertise</Link></Button>
         <Button asChild><Link href={`/master/${l.id}/edit`}><Pencil />Edit</Link></Button>
         <ArchiveButton id={l.id} archived={l.archived} />
         <DeleteListing id={l.id} code={l.code} />
@@ -89,6 +94,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <QuickSelect id={l.id} field="availability" label="Availability" value={l.availability} options={AVAILABILITIES} />
               <QuickSelect id={l.id} field="coa_status" label="Co-agency" value={l.coa_status} options={COA_STATUSES} />
               <QuickSelect id={l.id} field="ad_permission" label="Advertising permission" value={l.ad_permission} options={AD_PERMISSIONS} />
+              <QuickSelect id={l.id} field="photo_permission" label="Photo permission" value={l.photo_permission} options={AD_PERMISSIONS} />
               <StillAvailable id={l.id} />
               <p className="text-xs text-muted-foreground">Last verified: {l.verified_at ? formatDateTime(l.verified_at) : "never"}{waiting && <><br />Asked {formatDateTime(l.asked_at!)}, waiting for a reply</>}</p>
             </div>
@@ -112,6 +118,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               ["Tenure", l.tenure], ["Lease expiry", l.lease_expiry], ["Bumi status", l.bumi_status], ["Title", l.title_type], ["Maintenance fee", l.maintenance_fee == null ? null : `${formatRM(l.maintenance_fee)}/month`],
             ]} />
           </Panel>
+          <Panel title="Photos"><ListingPhotos id={l.id} photos={photos} allowed={l.photo_permission === "Allowed"} /></Panel>
           <Panel title="Location"><DetailList className="sm:grid-cols-3" items={[["Full address", l.full_address], ["Project", l.project_name], ["Street", l.street], ["Area", l.area], ["District", l.district], ["City", l.city], ["State", l.state], ["Postcode", l.postcode], ["Map", ext(l.maps_url, "Open in Google Maps")]]} /></Panel>
           <Panel title="Source">
             <DetailList className="sm:grid-cols-3" items={[["Channel", l.source_channel], ["Original message", ext(l.source_url, "Open message")], ["Date posted", formatDate(l.posted_on)], ["Date added", formatDateTime(l.created_at)], ["Last updated", formatDateTime(l.updated_at)], ["Video", ext(l.video_url, "Open video")]]} />

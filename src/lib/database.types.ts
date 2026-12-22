@@ -20,6 +20,94 @@ export type Database = {
   };
   public: {
     Tables: {
+      ad_templates: {
+        Row: {
+          body: string;
+          platform: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          body: string;
+          platform: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          body?: string;
+          platform?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "ad_templates_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      advertising_records: {
+        Row: {
+          ad_price: number | null;
+          created_at: string;
+          expires_on: string | null;
+          id: string;
+          listing_id: string;
+          platform: string;
+          published_on: string | null;
+          status: string;
+          updated_at: string;
+          url: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          ad_price?: number | null;
+          created_at?: string;
+          expires_on?: string | null;
+          id?: string;
+          listing_id: string;
+          platform: string;
+          published_on?: string | null;
+          status: string;
+          updated_at?: string;
+          url?: string | null;
+          user_id?: string;
+        };
+        Update: {
+          ad_price?: number | null;
+          created_at?: string;
+          expires_on?: string | null;
+          id?: string;
+          listing_id?: string;
+          platform?: string;
+          published_on?: string | null;
+          status?: string;
+          updated_at?: string;
+          url?: string | null;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "advertising_records_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "advertising_records_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       agents: {
         Row: {
           note: string;
@@ -617,6 +705,7 @@ export type Database = {
           original_price: number | null;
           owner_direct: boolean | null;
           parking: number | null;
+          photo_permission: string;
           place_text: string | null;
           postcode: string | null;
           posted_on: string | null;
@@ -643,8 +732,9 @@ export type Database = {
           user_id: string;
           verified_at: string | null;
           video_url: string | null;
+          ad_ready: boolean | null;
         };
-        ComputedFields: never;
+        ComputedFields: "ad_ready";
         Insert: {
           ad_permission?: string;
           advertised_market_value?: number | null;
@@ -692,6 +782,7 @@ export type Database = {
           original_price?: number | null;
           owner_direct?: boolean | null;
           parking?: number | null;
+          photo_permission?: string;
           place_text?: never;
           postcode?: string | null;
           posted_on?: string | null;
@@ -766,6 +857,7 @@ export type Database = {
           original_price?: number | null;
           owner_direct?: boolean | null;
           parking?: number | null;
+          photo_permission?: string;
           place_text?: never;
           postcode?: string | null;
           posted_on?: string | null;
@@ -910,6 +1002,46 @@ export type Database = {
           },
           {
             foreignKeyName: "master_pairs_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      master_photos: {
+        Row: {
+          created_at: string;
+          id: string;
+          listing_id: string;
+          storage_path: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          id?: string;
+          listing_id: string;
+          storage_path: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          id?: string;
+          listing_id?: string;
+          storage_path?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_photos_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_photos_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "users";
@@ -1475,6 +1607,49 @@ export type Database = {
       };
     };
     Views: {
+      advertising_view: {
+        Row: {
+          ad_price: number | null;
+          area: string | null;
+          asking_price: number | null;
+          attention: string[] | null;
+          availability: string;
+          code: string;
+          created_at: string;
+          effective_status: string | null;
+          expires_on: string | null;
+          id: string;
+          listing_id: string;
+          platform: string;
+          property_id: string | null;
+          published_on: string | null;
+          rental_price: number | null;
+          state: string | null;
+          status: string;
+          title: string;
+          transaction_type: string;
+          updated_at: string;
+          url: string | null;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Relationships: [
+          {
+            foreignKeyName: "advertising_records_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "advertising_records_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       follow_up_tasks_view: {
         Row: {
           code: string;
@@ -1773,6 +1948,15 @@ export type Database = {
       };
     };
     Functions: {
+      ad_ready: {
+        Args: {
+          m: Omit<
+            Database["public"]["Tables"]["master_listings"]["Row"],
+            Database["public"]["Tables"]["master_listings"]["ComputedFields"]
+          >;
+        };
+        Returns: boolean;
+      };
       agent_list: { Args: { p_due: boolean; p_limit: number; p_offset: number; p_query: string }; Returns: Json };
       correct_terms: { Args: { terms: Json; uid: string }; Returns: Json };
       dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };

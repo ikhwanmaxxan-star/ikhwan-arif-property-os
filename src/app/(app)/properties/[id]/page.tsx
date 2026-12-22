@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { CalendarDays, CheckSquare, ExternalLink, ImageIcon, Pencil, Plus } from "lucide-react";
+import { CalendarDays, CheckSquare, ExternalLink, ImageIcon, Megaphone, Pencil, Plus } from "lucide-react";
 import { EventDialog } from "@/components/calendar/event-dialog";
 import { DeleteProperty, FavouriteButton, Gallery, ShareButtons, StatusSelect } from "@/components/properties/controls";
 import { DetailList, EmptyState, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
@@ -26,13 +26,14 @@ export default async function PropertyPage({ params }: Props) {
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
-  const [property, imageRows, links, tasks, events, profile] = await Promise.all([
+  const [property, imageRows, links, tasks, events, profile, mirror] = await Promise.all([
     supabase.from("properties_view").select("*").eq("id", id).maybeSingle(),
     supabase.from("property_images").select("id, is_main, storage_path").eq("property_id", id).order("is_main", { ascending: false }).order("sort_order"),
     supabase.from("property_lead_relationships").select("id, relationship_type, leads(id, code, full_name, category, status)").eq("property_id", id).order("created_at", { ascending: false }),
     supabase.from("follow_up_tasks_view").select("*").eq("property_id", id).order("status", { ascending: false }).order("due_at").limit(20),
     supabase.from("calendar_events").select("id, title, event_type, starts_at").eq("property_id", id).gte("starts_at", new Date().toISOString()).order("starts_at").limit(5),
     getProfile(),
+    supabase.from("master_listings").select("id").eq("property_id", id).maybeSingle(),
   ]);
   if (property.error) throw new Error(property.error.message);
   if (!property.data) notFound();
@@ -50,6 +51,7 @@ export default async function PropertyPage({ params }: Props) {
       }>
         <FavouriteButton id={p.id} value={p.is_favourite} />
         <ShareButtons title={p.title} text={marketingText(p, profile)} />
+        {mirror.data && <Button asChild variant="outline"><Link href={`/master/${mirror.data.id}/advertise`}><Megaphone />Advertise</Link></Button>}
         <Button asChild><Link href={`/properties/${p.id}/edit`}><Pencil />Edit</Link></Button>
         <DeleteProperty id={p.id} code={p.code} />
       </PageHeader>

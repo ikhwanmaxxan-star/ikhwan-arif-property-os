@@ -20,7 +20,7 @@ async function toJpeg(bitmap: ImageBitmap, maxSide: number, quality: number) {
  * nothing but real image data gets stored), then saves full size + thumbnail.
  * Returns the names of files that failed.
  */
-export async function uploadPhotos(propertyId: string, files: File[], onProgress?: (done: number) => void) {
+export async function uploadPhotos(propertyId: string, files: File[], onProgress?: (done: number) => void, register = addImage) {
   const supabase = createClient();
   const { data } = await supabase.auth.getUser();
   if (!data.user) throw new Error("Your session has expired. Sign in again.");
@@ -36,7 +36,7 @@ export async function uploadPhotos(propertyId: string, files: File[], onProgress
       const uploads = await Promise.all(paths.map((p, n) => bucket.upload(p, blobs[n], { contentType: "image/jpeg", cacheControl: "31536000" })));
       const bad = uploads.find((u) => u.error);
       if (bad?.error) throw bad.error;
-      const saved = await addImage(propertyId, paths[0]);
+      const saved = await register(propertyId, paths[0]);
       if (!saved.ok) throw new Error(saved.error);
     } catch (e) {
       console.error("Photo upload failed", e);
