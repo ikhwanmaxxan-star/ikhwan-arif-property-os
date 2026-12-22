@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone } from "lucide-react";
 import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
+import { MATCH_COLUMNS, MatchCard, type MatchRow } from "@/components/master/match-card";
+import { AskLink, MatchButtons, MatchByCode, SeparateButton, StillAvailable } from "@/components/master/matches";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES } from "@/lib/constants";
@@ -21,18 +23,25 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
   const { supabase } = await requireUser();
-  const [listing, prices, checks, notes, me] = await Promise.all([
+  const [listing, prices, checks, notes, me, pairs] = await Promise.all([
     supabase.from("master_listings").select("*").eq("id", id).maybeSingle(),
-    supabase.from("master_price_history").select("id, price_type, price, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(20),
-    supabase.from("master_availability_history").select("id, availability, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(20),
+    supabase.from("master_price_history").select("id, price_type, price, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
+    supabase.from("master_availability_history").select("id, availability, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(200),
     supabase.from("master_notes").select("id, body, created_at").eq("listing_id", id).order("created_at", { ascending: false }).limit(100),
     getProfile(),
+    supabase.from("master_pairs").select("listing_id, other_id, status, reasons, score").or(`listing_id.eq.${id},other_id.eq.${id}`).neq("status", "Different").order("score", { ascending: false }).limit(100),
   ]);
-  const error = [listing, prices, checks, notes].find((r) => r.error)?.error;
+  const error = [listing, prices, checks, notes, pairs].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const l = listing.data;
   if (!l) notFound();
   if (l.property_id) redirect(`/properties/${l.property_id}`);
+  const links = pairs.data!.map((x) => ({ ...x, id: x.listing_id === id ? x.other_id : x.listing_id }));
+  const found = links.length ? await supabase.from("master_listings").select(MATCH_COLUMNS).in("id", links.map((x) => x.id)).eq("archived", false) : { data: [], error: null };
+  if (found.error) throw new Error(found.error.message);
+  const matches = links.flatMap((x) => { const row = (found.data as MatchRow[]).find((r) => r.id === x.id); return row ? [{ ...x, row }] : []; });
+  const same = matches.filter((m) => m.status === "Same"), suspected = matches.filter((m) => m.status === "Suspected");
+  const waiting = l.asked_at && (!l.verified_at || l.asked_at > l.verified_at);
   const wa = (ask: "availability" | "advertising") => whatsappUrl(l.agent_phone, agentMessage(l, me, ask));
   return (
     <>
@@ -68,8 +77,9 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             <DetailList items={[["Name", l.agent_name], ["Agency", l.agency_name], ["REN", l.agent_ren], ["Direct from owner", yn(l.owner_direct)], ["Commission", l.commission], ["Phone", l.agent_phone && <a href={`tel:${l.agent_phone}`} className="inline-flex items-center gap-1 text-brand hover:underline"><Phone className="size-3" />{l.agent_phone}</a>]]} />
             {l.agent_phone ? (
               <div className="mt-4 grid gap-2">
-                <Button asChild className="bg-brand hover:bg-brand/90"><a href={wa("availability")} target="_blank" rel="noopener noreferrer"><MessageCircle />Check availability</a></Button>
-                <Button asChild variant="outline"><a href={wa("advertising")} target="_blank" rel="noopener noreferrer"><Megaphone />Ask to advertise</a></Button>
+                <AskLink ids={[l.id]} href={wa("availability")} className="bg-brand hover:bg-brand/90"><MessageCircle />Check availability</AskLink>
+                <AskLink ids={[l.id]} href={wa("advertising")} variant="outline"><Megaphone />Ask to advertise</AskLink>
+                <Button asChild variant="ghost"><Link href={`/master/agents/${l.agent_key}`}>All from this agent</Link></Button>
                 <p className="text-xs text-muted-foreground">Opens WhatsApp with the message ready. You press send, then record the reply below.</p>
               </div>
             ) : <p className="mt-4 text-[13px] text-muted-foreground">Add the agent&apos;s phone number to message them on WhatsApp.</p>}
@@ -79,11 +89,22 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
               <QuickSelect id={l.id} field="availability" label="Availability" value={l.availability} options={AVAILABILITIES} />
               <QuickSelect id={l.id} field="coa_status" label="Co-agency" value={l.coa_status} options={COA_STATUSES} />
               <QuickSelect id={l.id} field="ad_permission" label="Advertising permission" value={l.ad_permission} options={AD_PERMISSIONS} />
-              <p className="text-xs text-muted-foreground">Last verified: {l.verified_at ? formatDateTime(l.verified_at) : "never"}</p>
+              <StillAvailable id={l.id} />
+              <p className="text-xs text-muted-foreground">Last verified: {l.verified_at ? formatDateTime(l.verified_at) : "never"}{waiting && <><br />Asked {formatDateTime(l.asked_at!)}, waiting for a reply</>}</p>
             </div>
           </Panel>
         </div>
         <div className="min-w-0 space-y-5 lg:col-span-2">
+          {suspected.length > 0 && (
+            <Panel title="Is this the same property?">
+              <ul className="space-y-5">{suspected.map((m) => <li key={m.id}><MatchCard l={m.row} reasons={m.reasons}><MatchButtons listing={l.id} others={[m.id]} name={m.row.code} /></MatchCard></li>)}</ul>
+            </Panel>
+          )}
+          {same.length > 0 && (
+            <Panel title="Same property, other listings">
+              <ul className="space-y-5">{same.map((m) => <li key={m.id}><MatchCard l={m.row}><SeparateButton listing={l.id} other={m.id} /></MatchCard></li>)}</ul>
+            </Panel>
+          )}
           <Panel title="Property details">
             <DetailList className="sm:grid-cols-3" items={[
               ["Sale or rent", l.transaction_type], ["Type", [l.category, l.subtype].filter(Boolean).join(", ")], ["Storeys", l.storeys], ["Built-up", formatNumber(l.built_up_sqft, "sqft")], ["Land size", formatNumber(l.land_sqft, "sqft")], ["Land dimensions", l.land_dimensions],
@@ -97,6 +118,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
             {l.description && <p className="mt-4 border-t pt-4 text-sm leading-relaxed break-words whitespace-pre-line">{l.description}</p>}
           </Panel>
           <Panel title="Internal notes"><ListingNotes id={l.id} notes={notes.data ?? []} /></Panel>
+          <Panel title="Duplicate"><MatchByCode listing={l.id} /></Panel>
           <Panel title="History">
             <div className="grid gap-6 sm:grid-cols-2">
               <div><h3 className="mb-2 text-xs text-muted-foreground">Price</h3><ul className="space-y-1.5 text-sm">{prices.data?.map((x) => <li key={x.id} className="flex justify-between gap-3"><span className="tabular-nums">{formatRM(x.price)}{x.price_type === "Rent" && "/month"}</span><span className="text-muted-foreground">{formatDate(x.created_at)}</span></li>)}{!prices.data?.length && <li className="text-muted-foreground">No price recorded</li>}</ul></div>

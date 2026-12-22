@@ -485,8 +485,78 @@ async function telegramFlow() {
   api.close();
   await p.context().close();
 }
+async function duplicateFlow() {
+  const p = await newPage(state);
+  const csv = ["Name,Project,Type,Price,Built up,Bed,Location,Agent,Phone,Floor",
+    "Kembar Satu,Kembar Residence,Condo,500000,1050,3,Setapak,Farah,019-888 7777,", "Kembar Dua,KEMBAR RESIDENCE,Condo,505000,1055,3,Setapak,Lim,018-222 3333,",
+    "Kembar Tiga,Kembar Residence,Condo,500000,1050,3,Setapak,Farah,60198887777,8", "Kembar Lain,Kembar Residence,Condo,500000,1050,2,Setapak,Farah,0198887777,"].join("\n");
+  await p.goto("/master/import", { waitUntil: "networkidle" });
+  await p.getByLabel("Listing file").setInputFiles({ name: "kembar.csv", mimeType: "text/csv", buffer: Buffer.from(csv) });
+  await p.getByRole("checkbox").click();
+  await p.getByRole("button", { name: "Import 4 listings" }).click();
+  await p.getByText("4 added").first().waitFor();
+  await p.goto("/master/duplicates");
+  const group = p.locator("main > ul > li, main ul.space-y-4 > li").filter({ hasText: "Kembar" }).first();
+  await group.waitFor();
+  assert.equal(await p.getByText("Kembar Lain").count(), 0, "different room count is not suspected");
+  await shot(p, "duplicates");
+  const open = async (name) => { await p.goto(`/master?view=compact&q=${encodeURIComponent(name)}`); await p.getByRole("link", { name, exact: true }).locator("visible=true").first().click(); await p.waitForURL(/\/master\/[0-9a-f-]{36}$/); return (await p.locator("h1 + div").innerText()).match(/ML-\d+/)[0]; };
+  const two = await open("Kembar Dua"), three = await open("Kembar Tiga"), one = await open("Kembar Satu");
+  await p.getByRole("button", { name: `Same property: ${two}` }).click();
+  await toast(p, "Marked as the same property");
+  await p.getByText("Same property, other listings").waitFor();
+  await p.getByRole("button", { name: `Different: ${three}` }).click();
+  await toast(p, "Kept as different properties");
+  await p.getByText("Is this the same property?").waitFor({ state: "detached" });
+  await shot(p, "duplicate-detail");
+  await p.goto("/master?view=compact&q=kembar");
+  await p.getByText("4 listings found").waitFor();
+  assert.equal(await p.getByText("2 listings, same property").count(), 2);
+  await open("Kembar Dua");
+  await p.getByRole("button", { name: "Separate" }).click();
+  await toast(p, "Separated");
+  await p.getByLabel("Report a duplicate").fill("abc");
+  await p.getByRole("button", { name: "Link", exact: true }).click();
+  await p.getByText("Write a code such as ML-00012").first().waitFor();
+  await p.getByLabel("Report a duplicate").fill(one.toLowerCase());
+  await p.getByRole("button", { name: "Link", exact: true }).click();
+  await p.getByText("Same property, other listings").waitFor();
+  ok("duplicates: suspected, confirmed, kept apart, separated, reported by code; nothing merged");
+
+  await p.goto("/master/agents?q=farah");
+  await p.getByText("3 listings").waitFor();
+  await shot(p, "agents");
+  await p.getByRole("link", { name: "Farah" }).click();
+  await p.waitForURL(/agents\/60198887777$/);
+  await p.getByLabel("Ask about Kembar Lain").click();
+  const ask = p.getByRole("link", { name: "Ask about 2 listings" });
+  const url = new URL(await ask.getAttribute("href"));
+  assert.equal(url.pathname, "/60198887777");
+  assert.match(url.searchParams.get("text"), /^Hi, Ikhwan here from Test Realty, REN 00000\.\n\nMay I check whether these properties are still available\?\n\n1\. Kembar [\s\S]*\n2\. Kembar /);
+  const [wa] = await Promise.all([p.context().waitForEvent("page"), ask.click()]);
+  await wa.close();
+  await p.getByText("asked today").first().waitFor();
+  assert.equal(await p.getByText("asked today").count(), 2);
+  await shot(p, "agent");
+  await p.goto("/master?view=compact&tab=waiting&q=kembar");
+  await p.getByText("2 listings found").waitFor();
+  await p.goto("/master/agents/60198887777", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: `Still available: ${one}` }).click();
+  await toast(p, "Checked today");
+  await p.getByRole("link", { name: "Kembar Satu" }).waitFor({ state: "detached" });
+  await p.getByLabel("Your note").fill("Balas cepat");
+  await p.getByRole("button", { name: "Save note" }).click();
+  await toast(p, "Note saved");
+  await p.reload();
+  assert.equal(await p.getByLabel("Your note").inputValue(), "Balas cepat");
+  await p.goto("/master?view=compact&tab=due&q=kembar");
+  await p.getByText("3 listings found").waitFor();
+  await p.getByRole("link", { name: "Kembar Lain" }).waitFor();
+  ok("agents: one per phone number, one message for several listings, waiting list, checked again, notes");
+  await p.context().close();
+}
 const [property, { buyer, tenant }, listing] = await Promise.all([propertyFlow(), leadFlow(), masterFlow()]);
-await Promise.all([importFlow(), telegramFlow()]);
+await Promise.all([importFlow(), telegramFlow(), duplicateFlow()]);
 
 await page.goto("/master?q=harmoni");
 await page.getByRole("link", { name: /Residensi Harmoni/ }).locator("visible=true").first().click();
@@ -580,7 +650,7 @@ const overflows = [];
 const sizes = { phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);

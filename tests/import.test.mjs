@@ -12,6 +12,7 @@ test("csv: quotes, line breaks, separators, title rows", () => {
 test("headings in English and Malay", () => {
   assert.deepEqual(guessMapping(["Nama", "Harga (RM)", "Lokasi", "Bilik", "Bilik Air", "No Telefon", "Bumi?", "Colour", "Price"]), ["title", "asking_price", "area", "bedrooms", "bathrooms", "agent_phone", "bumi_status", "", ""]);
   assert.deepEqual(guessMapping(TEMPLATE).filter((x) => !x), [], "every template heading is recognised");
+  assert.deepEqual(guessMapping(["Name", "Agent", "Phone"]), ["title", "agent_name", "agent_phone"]);
   assert.equal(new Set(IMPORT_FIELDS.map((f) => f.key)).size, IMPORT_FIELDS.length);
 });
 test("values as people write them", () => {

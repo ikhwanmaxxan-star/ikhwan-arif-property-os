@@ -31,7 +31,7 @@ export type MasterRow = T["master_listings"]["Row"];
 export type MasterHit = Pick<MasterRow, "id" | "code" | "property_id" | "title" | "project_name" | "area" | "city" | "state" | "built_up_sqft" | "land_sqft"
   | "land_dimensions" | "bedrooms" | "bathrooms" | "parking" | "tenure" | "furnishing" | "lot_position" | "category" | "transaction_type" | "asking_price" | "rental_price"
   | "previous_price" | "price_per_sqft" | "agent_name" | "agent_phone" | "owner_direct" | "coa_status" | "ad_permission" | "availability"
-  | "source_channel" | "source_url" | "listed_on" | "is_favourite" | "archived"> & { kind: "Own" | "Co-Agent"; main_image_path: string | null };
+  | "source_channel" | "source_url" | "listed_on" | "is_favourite" | "archived"> & { kind: "Own" | "Co-Agent"; main_image_path: string | null; same_count: number };
 export type SavedSearch = Pick<T["saved_searches"]["Row"], "id" | "name" | "query">;
 
 export type Result<T = undefined> =

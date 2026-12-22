@@ -14,7 +14,7 @@ const RANGES: Record<string, string> = {
 };
 export const MASTER_TABS = [
   ["", "All"], ["new", "New this week"], ["sale", "For sale"], ["rent", "For rent"], ["own", "My own"], ["agent", "Co-agent"],
-  ["fav", "Favourites"], ["drops", "Price drops"], ["review", "To check"], ["archived", "Archived"],
+  ["fav", "Favourites"], ["drops", "Price drops"], ["review", "To check"], ["due", "To verify"], ["waiting", "Waiting for reply"], ["archived", "Archived"],
 ] as const;
 
 /** Combines the search bar, the filters and the open tab. A filter chosen by hand wins over the search text. */
@@ -43,6 +43,9 @@ export async function searchMaster(p: Params) {
   if (tab === "agent") f.kind = ["Co-Agent"];
   if (tab === "fav") f.favourite = true;
   if (tab === "drops" || param(p, "dropped")) f.dropped = true;
+  if (tab === "due") f.due = true;
+  if (tab === "waiting") f.waiting = true;
+  if (/^\d{6,15}$/.test(param(p, "agent"))) f.agent = param(p, "agent");
   if (tab === "review") f.review = true;
   if (/^[0-9a-f-]{36}$/.test(param(p, "import"))) f.import_id = param(p, "import");
   if (tab === "archived") f.archived = true;

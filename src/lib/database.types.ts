@@ -20,6 +20,36 @@ export type Database = {
   };
   public: {
     Tables: {
+      agents: {
+        Row: {
+          note: string;
+          phone_key: string;
+          updated_at: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          note: string;
+          phone_key: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Update: {
+          note?: string;
+          phone_key?: string;
+          updated_at?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "agents_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       calendar_events: {
         Row: {
           created_at: string;
@@ -544,11 +574,13 @@ export type Database = {
           ad_permission: string;
           advertised_market_value: number | null;
           agency_name: string | null;
+          agent_key: string | null;
           agent_name: string | null;
           agent_phone: string | null;
           agent_ren: string | null;
           archived: boolean;
           area: string | null;
+          asked_at: string | null;
           asking_price: number | null;
           availability: string;
           bathrooms: number | null;
@@ -580,6 +612,7 @@ export type Database = {
           lot_position: string | null;
           maintenance_fee: number | null;
           maps_url: string | null;
+          match_keys: string[];
           negotiable: boolean | null;
           original_price: number | null;
           owner_direct: boolean | null;
@@ -616,11 +649,13 @@ export type Database = {
           ad_permission?: string;
           advertised_market_value?: number | null;
           agency_name?: string | null;
+          agent_key?: never;
           agent_name?: string | null;
           agent_phone?: string | null;
           agent_ren?: string | null;
           archived?: boolean;
           area?: string | null;
+          asked_at?: string | null;
           asking_price?: number | null;
           availability?: string;
           bathrooms?: number | null;
@@ -652,6 +687,7 @@ export type Database = {
           lot_position?: string | null;
           maintenance_fee?: number | null;
           maps_url?: string | null;
+          match_keys?: string[];
           negotiable?: boolean | null;
           original_price?: number | null;
           owner_direct?: boolean | null;
@@ -687,11 +723,13 @@ export type Database = {
           ad_permission?: string;
           advertised_market_value?: number | null;
           agency_name?: string | null;
+          agent_key?: never;
           agent_name?: string | null;
           agent_phone?: string | null;
           agent_ren?: string | null;
           archived?: boolean;
           area?: string | null;
+          asked_at?: string | null;
           asking_price?: number | null;
           availability?: string;
           bathrooms?: number | null;
@@ -723,6 +761,7 @@ export type Database = {
           lot_position?: string | null;
           maintenance_fee?: number | null;
           maps_url?: string | null;
+          match_keys?: string[];
           negotiable?: boolean | null;
           original_price?: number | null;
           owner_direct?: boolean | null;
@@ -818,6 +857,59 @@ export type Database = {
           },
           {
             foreignKeyName: "master_notes_user_id_fkey";
+            columns: ["user_id"];
+            isOneToOne: false;
+            referencedRelation: "users";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      master_pairs: {
+        Row: {
+          created_at: string;
+          listing_id: string;
+          other_id: string;
+          reasons: string[];
+          score: number;
+          status: string;
+          user_id: string;
+        };
+        ComputedFields: never;
+        Insert: {
+          created_at?: string;
+          listing_id: string;
+          other_id: string;
+          reasons?: string[];
+          score?: number;
+          status?: string;
+          user_id?: string;
+        };
+        Update: {
+          created_at?: string;
+          listing_id?: string;
+          other_id?: string;
+          reasons?: string[];
+          score?: number;
+          status?: string;
+          user_id?: string;
+        };
+        Relationships: [
+          {
+            foreignKeyName: "master_pairs_listing_id_user_id_fkey";
+            columns: ["listing_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_pairs_other_id_user_id_fkey";
+            columns: ["other_id", "user_id"];
+            isOneToOne: false;
+            referencedRelation: "master_listings";
+            referencedColumns: ["id", "user_id"];
+          },
+          {
+            foreignKeyName: "master_pairs_user_id_fkey";
             columns: ["user_id"];
             isOneToOne: false;
             referencedRelation: "users";
@@ -1681,8 +1773,11 @@ export type Database = {
       };
     };
     Functions: {
+      agent_list: { Args: { p_due: boolean; p_limit: number; p_offset: number; p_query: string }; Returns: Json };
       correct_terms: { Args: { terms: Json; uid: string }; Returns: Json };
       dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json };
+      decide_match: { Args: { p_listing: string; p_others: string[]; p_same: boolean }; Returns: undefined };
+      duplicate_queue: { Args: { p_limit: number; p_offset: number }; Returns: Json };
       find_duplicate_properties: {
         Args: {
           p_address?: string;

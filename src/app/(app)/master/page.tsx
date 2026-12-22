@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ListPlus, SearchX, Send, Upload } from "lucide-react";
+import { Contact, CopyCheck, ListPlus, SearchX, Send, Upload } from "lucide-react";
 import { MasterFilters, type MasterOptions } from "@/components/master/master-filters";
 import { MasterCards, MasterCompact, MasterTable } from "@/components/master/master-results";
 import { MasterSearchBar, SaveSearchButton, SearchShortcuts } from "@/components/master/search-bar";
@@ -29,12 +29,14 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
     <>
       <Button asChild variant="outline" className="bg-card"><Link href="/master/import"><Upload />Import</Link></Button>
       <Button asChild variant="outline" className="bg-card"><Link href="/master/telegram"><Send />Telegram</Link></Button>
+      <Button asChild variant="outline" className="bg-card"><Link href="/master/agents"><Contact />Agents</Link></Button>
+      {s.duplicates > 0 && <Button asChild variant="outline" className="bg-card"><Link href="/master/duplicates"><CopyCheck />Duplicates ({s.duplicates.toLocaleString()})</Link></Button>}
       <Button asChild><Link href="/master/new"><ListPlus />Add listing</Link></Button>
     </>
   );
   const cards = [
     ["Total listings", s.total, ""], ["Posted today", s.today, "days=1"], ["This week", s.week, "tab=new"], ["Available", s.available, "availability=Available"],
-    ["To verify", s.unverified, "availability=Unverified|Recheck Required"], ["COA allowed", s.coa, "coa_status=COA Allowed"], ["Available, ads allowed", s.ad_allowed, "availability=Available&ad_permission=Allowed"], ["Price reduced", s.dropped, "tab=drops"],
+    ["To verify", s.due, "tab=due"], ["COA allowed", s.coa, "coa_status=COA Allowed"], ["Available, ads allowed", s.ad_allowed, "availability=Available&ad_permission=Allowed"], ["Price reduced", s.dropped, "tab=drops"],
   ] as const;
   return (
     <FilterProvider>
@@ -55,7 +57,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
       <nav aria-label="Listing groups" className="mt-4 flex gap-1 overflow-x-auto border-b">
         {MASTER_TABS.map(([t, label]) => (
           <Link key={label} href={tabHref(t)} scroll={false} aria-current={tab === t ? "page" : undefined}
-            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}{t === "review" && s.review > 0 && ` (${s.review.toLocaleString()})`}</Link>
+            className={cn("shrink-0 border-b-2 border-transparent px-3 py-2 text-sm text-muted-foreground hover:text-foreground", tab === t && "border-brand font-medium text-foreground")}>{label}{(t === "review" || t === "waiting") && s[t] > 0 && ` (${s[t].toLocaleString()})`}</Link>
         ))}
       </nav>
       {(s.total > 0 || used.length > 0) && <MasterFilters options={options.data as unknown as MasterOptions} />}

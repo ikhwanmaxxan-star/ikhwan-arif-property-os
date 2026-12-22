@@ -4,13 +4,13 @@ create or replace function public.enforce_single_owner() returns trigger languag
 insert into auth.users (id, email, aud, role) values ('00000000-0000-4000-8000-00000000000c', 'perf@test.local', 'authenticated', 'authenticated');
 -- A small first batch gives the database real statistics to plan the large one with
 insert into master_listings (user_id, title, project_name, category, transaction_type, area, state, built_up_sqft, bedrooms, bathrooms, tenure,
-  asking_price, rental_price, coa_status, availability, source_channel, posted_on, description)
+  asking_price, rental_price, coa_status, availability, source_channel, agent_phone, posted_on, description)
 select '00000000-0000-4000-8000-00000000000c', 'Listing ' || p || ' unit ' || n, p,
   (array['Condominium','Apartment','Flat','Double Storey Terrace','Semi-Detached','Factory','Shoplot','Residential Land'])[1 + n % 8],
   case when n % 5 = 0 then 'For Rent' else 'For Sale' end, a[1], a[2], 500 + (n * 37) % 3000, 1 + n % 5, 1 + n % 3,
   case when n % 3 = 0 then 'Leasehold' else 'Freehold' end,
   case when n % 5 > 0 then 150000 + (n * 7919) % 2000000 end, case when n % 5 = 0 then 800 + (n * 31) % 5000 end,
-  (array['Unknown','COA Allowed','No COA'])[1 + n % 3], (array['Unverified','Available','Sold'])[1 + n % 3], 'Channel ' || n % 40, current_date - n % 400,
+  (array['Unknown','COA Allowed','No COA'])[1 + n % 3], (array['Unverified','Available','Sold'])[1 + n % 3], 'Channel ' || n % 40, '012' || 1000000 + n % 900, current_date - n % 400,
   'Unit ' || n || ' near LRT, school and shops. Move in condition. Contact agent for viewing at ' || md5(n::text)
 from generate_series(1, 2000) n
 cross join lateral (select 'Residensi ' || initcap(substr(md5((n % 3000)::text), 1, 7)) as p,
@@ -20,14 +20,15 @@ cross join lateral (select array[x.s[1][1], x.s[1][2]] as a0) y0
 cross join lateral (select array(select unnest(x.s)) as a) y;
 analyze master_listings;
 discard plans;
+alter table master_listings disable trigger f_pair_new;  -- the app adds at most 200 at a time, which is timed below
 insert into master_listings (user_id, title, project_name, category, transaction_type, area, state, built_up_sqft, bedrooms, bathrooms, tenure,
-  asking_price, rental_price, coa_status, availability, source_channel, posted_on, description)
+  asking_price, rental_price, coa_status, availability, source_channel, agent_phone, posted_on, description)
 select '00000000-0000-4000-8000-00000000000c', 'Listing ' || p || ' unit ' || n, p,
   (array['Condominium','Apartment','Flat','Double Storey Terrace','Semi-Detached','Factory','Shoplot','Residential Land'])[1 + n % 8],
   case when n % 5 = 0 then 'For Rent' else 'For Sale' end, a[1], a[2], 500 + (n * 37) % 3000, 1 + n % 5, 1 + n % 3,
   case when n % 3 = 0 then 'Leasehold' else 'Freehold' end,
   case when n % 5 > 0 then 150000 + (n * 7919) % 2000000 end, case when n % 5 = 0 then 800 + (n * 31) % 5000 end,
-  (array['Unknown','COA Allowed','No COA'])[1 + n % 3], (array['Unverified','Available','Sold'])[1 + n % 3], 'Channel ' || n % 40, current_date - n % 400,
+  (array['Unknown','COA Allowed','No COA'])[1 + n % 3], (array['Unverified','Available','Sold'])[1 + n % 3], 'Channel ' || n % 40, '012' || 1000000 + n % 900, current_date - n % 400,
   'Unit ' || n || ' near LRT, school and shops. Move in condition. Contact agent for viewing at ' || md5(n::text)
 from generate_series(2001, 100000) n
 cross join lateral (select 'Residensi ' || initcap(substr(md5((n % 3000)::text), 1, 7)) as p,
@@ -36,6 +37,7 @@ cross join lateral (select 'Residensi ' || initcap(substr(md5((n % 3000)::text),
 cross join lateral (select array[x.s[1][1], x.s[1][2]] as a0) y0
 cross join lateral (select array(select unnest(x.s)) as a) y;
 analyze master_listings;
+alter table master_listings enable trigger f_pair_new;
 select set_config('request.jwt.claims', '{"sub":"00000000-0000-4000-8000-00000000000c","role":"authenticated"}', true);
 set local role authenticated;
 create function pg_temp.time_search(label text, p jsonb) returns text language plpgsql as $$
@@ -44,6 +46,16 @@ begin
   for i in 1..3 loop t := clock_timestamp(); r := search_master(p); ms := extract(epoch from clock_timestamp() - t) * 1000; best := least(best, ms); end loop;
   if best > 1000 then raise exception 'FAILED: % took % ms', label, round(best); end if;
   return format('%s ms  %s results%s  %s', round(best), r ->> 'total', case when (r ->> 'fuzzy')::boolean then ' (close spelling)' else '' end, label);
+end $$;
+do $$
+declare t timestamptz := clock_timestamp(); ms numeric;
+begin
+  insert into master_listings (title, project_name, category, transaction_type, area, state, built_up_sqft, bedrooms, asking_price, rental_price, description)
+    select title || ' again', project_name, category, transaction_type, area, state, built_up_sqft, bedrooms, asking_price, rental_price, description
+    from master_listings where code like '%7' order by code limit 200;
+  ms := extract(epoch from clock_timestamp() - t) * 1000;
+  raise notice 'importing 200 listings and looking for duplicates: % ms, % pairs', round(ms), (select count(*) from master_pairs);
+  if ms > 5000 or (select count(*) from master_pairs) < 200 then raise exception 'FAILED: duplicate search'; end if;
 end $$;
 select pg_temp.time_search('everything, newest first', '{}');
 select pg_temp.time_search('cheras under 500k', '{"terms":[["cheras"]],"txn":"For Sale","price_max":500000}');
@@ -56,5 +68,7 @@ select pg_temp.time_search('no such place', '{"terms":[["zzyzx"]]}');
 select pg_temp.time_search('last page', '{"offset":79000}');
 \timing on
 select master_stats();
+select length(duplicate_queue(20, 0)::text);
+select length(agent_list('', false, 50, 0)::text);
 select length(master_filter_options()::text);
 rollback;

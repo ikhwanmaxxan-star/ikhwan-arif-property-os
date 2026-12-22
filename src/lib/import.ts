@@ -13,7 +13,7 @@ export const MAX_ROWS = 10_000;
 
 /** Every field a column can go to, with the headings that are recognised by themselves. */
 export const IMPORT_FIELDS: { key: string; label: string; also: string }[] = [
-  { key: "title", label: "Property name", also: "title|property|property title|listing|listing title|listing name|nama|nama hartanah|tajuk|headline" },
+  { key: "title", label: "Property name", also: "title|name|property|property title|listing|listing title|listing name|nama|nama hartanah|tajuk|headline" },
   { key: "description", label: "Full listing text", also: "description|details|remarks|message|text|caption|content|butiran|keterangan|penerangan|listing text|original description" },
   { key: "project_name", label: "Project name", also: "project|projek|nama projek|building|building name|development|condo name|taman" },
   { key: "category", label: "Property type", also: "type|category|property category|jenis|jenis hartanah|kategori" },

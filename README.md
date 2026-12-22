@@ -10,7 +10,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 ### 1. Database (Supabase)
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
-2. Open **SQL Editor** and run the six files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`).
+2. Open **SQL Editor** and run the seven files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -82,6 +82,9 @@ Behaviour worth knowing
 - **Active listings** means listing status Active, not expired, sold, rented or withdrawn.
 - **Needs follow-up** means status "Follow-Up Required", or a follow-up due today or earlier, for leads that are not converted or lost.
 - The same phone number can be saved once per category, whatever format it is typed in.
+- **To verify** means a co-agent listing never confirmed, or last confirmed more than 14 days ago.
+- Suspected duplicates are only paired for review. A stated fact that differs (rooms, floor, size, position) rules a pair out.
+- Agents are recognised by phone number; a listing without one is not in the agent list.
 - Record IDs never repeat, but a number can be skipped if a save is rejected.
 - Photos are resized in the browser, which also strips GPS data, and are only reachable through links that expire after an hour.
 

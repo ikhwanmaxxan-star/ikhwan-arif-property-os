@@ -84,6 +84,30 @@ insert into telegram_bots (id, username, secret_hash, link_code) values ('500000
 select pg_temp.must_fail('signed-in account calls the webhook function', $$select telegram_receive('50000000-0000-4000-8000-000000000001', 'sekret', '{}')$$);
 select pg_temp.must_fail('channel allowed without naming who agreed', $$insert into telegram_channels (chat_id, title, status) values (1, 'x', 'Allowed')$$);
 
+-- Duplicates: suspected on shared facts, never on a fact that differs
+insert into master_listings (id, title, project_name, category, transaction_type, area, built_up_sqft, bedrooms, asking_price, agent_phone, floor_level) values
+  ('60000000-0000-4000-8000-000000000001', 'Dup one', 'Seri Dup', 'Condominium', 'For Sale', 'Ampang', 1050, 3, 500000, '012-999 8888', null),
+  ('60000000-0000-4000-8000-000000000002', 'Dup two', 'SERI DUP', 'Condominium', 'For Sale', 'Ampang', 1055, 3, 510000, '60133333333', '5'),
+  ('60000000-0000-4000-8000-000000000003', 'Dup other floor', 'Seri Dup', 'Condominium', 'For Sale', 'Ampang', 1050, 3, 500000, '+60 12-999 8888', '9'),
+  ('60000000-0000-4000-8000-000000000004', 'Dup other rooms', 'Seri Dup', 'Condominium', 'For Sale', 'Ampang', 1050, 2, 500000, null, null),
+  ('60000000-0000-4000-8000-000000000005', 'Dup far price', 'Seri Dup', 'Condominium', 'For Sale', 'Ampang', 1050, 3, 900000, null, null),
+  ('60000000-0000-4000-8000-000000000006', 'Dup for rent', 'Seri Dup', 'Condominium', 'For Rent', 'Ampang', 1050, 3, null, null, null);
+create function pg_temp.dup(n int) returns uuid language sql as $$ select ('60000000-0000-4000-8000-00000000000' || n)::uuid $$;
+create function pg_temp.pairs(st text) returns text language sql as $$ select coalesce(string_agg(x, ' ' order by x), '') from (select least(right(listing_id::text, 1), right(other_id::text, 1)) || greatest(right(listing_id::text, 1), right(other_id::text, 1)) as x
+  from master_pairs where status = st and listing_id::text like '6%' and other_id::text like '6%') t $$;
+select pg_temp.must_be('only compatible listings are suspected', $$select pg_temp.pairs('Suspected')$$, '12 13');
+select pg_temp.must_be('one agent, two phone formats', $$select (r ->> 'listings') from jsonb_array_elements(agent_list('9998888', false, 50, 0) -> 'rows') r$$, '2');
+select decide_match(pg_temp.dup(1), array[pg_temp.dup(2)], true), decide_match(pg_temp.dup(1), array[pg_temp.dup(3)], false);
+select pg_temp.must_be('decision kept', $$select pg_temp.pairs('Same') || '|' || pg_temp.pairs('Different') || '|' || pg_temp.pairs('Suspected')$$, '12|13 23|');
+update master_listings set asking_price = 495000 where id = pg_temp.dup(1);
+select pg_temp.must_be('a price change does not undo decisions', $$select pg_temp.pairs('Same') || '|' || pg_temp.pairs('Suspected')$$, '12|');
+select decide_match(pg_temp.dup(2), array[pg_temp.dup(4)], true);
+select pg_temp.must_be('same property joins the whole group', $$select pg_temp.pairs('Same')$$, '12 14 24');
+select decide_match(pg_temp.dup(1), array[pg_temp.dup(4)], false);
+select pg_temp.must_be('separating removes it from the whole group', $$select pg_temp.pairs('Same') || '|' || pg_temp.pairs('Different')$$, '12|13 14 23 24');
+select pg_temp.must_be('all listings still exist', $$select count(*)::text from master_listings where title like 'Dup %'$$, '6');
+insert into agents (phone_key, note) values ('60129998888', 'private');
+
 -- Account B sees and changes nothing
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 do $$
@@ -91,7 +115,7 @@ declare t text; n int;
 begin
   foreach t in array array['properties','property_images','leads','lead_notes','lead_activities','follow_up_tasks',
     'calendar_events','property_lead_relationships',
-    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','properties_view','leads_view','follow_up_tasks_view'] loop
+    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','master_pairs','agents','properties_view','leads_view','follow_up_tasks_view'] loop
     execute format('select count(*) from %I', t) into n;
     if n <> 0 then raise exception 'FAILED: B reads % rows of %', n, t; end if;
     if t not like '%_view' then
@@ -110,6 +134,8 @@ select pg_temp.must_be('B filter lists are empty', $$select (master_filter_optio
 select pg_temp.must_fail('B adds a note to A''s listing', $$insert into master_notes (listing_id, body) values ('30000000-0000-4000-8000-000000000001', 'x')$$);
 select pg_temp.must_fail('B imports into A''s import', $$select pg_temp.import('40000000-0000-4000-8000-000000000001', 1)$$);
 select pg_temp.must_be('B cannot undo A''s import', $$select undo_import('40000000-0000-4000-8000-000000000001')::text$$, '0');
+select pg_temp.must_fail('B decides on A''s listings', $$select decide_match(pg_temp.dup(1), array[pg_temp.dup(2)], false)$$);
+select pg_temp.must_be('B sees no duplicates or agents of A', $$select (duplicate_queue(20, 0) ->> 'total') || (agent_list('', false, 50, 0) ->> 'total')$$, '00');
 select pg_temp.must_fail('B adds a listing as A', $$insert into master_listings (user_id, title, transaction_type) values ('00000000-0000-4000-8000-00000000000a', 'xxx', 'For Sale')$$);
 select pg_temp.must_fail('B calls the spelling helper directly', $$select correct_terms('00000000-0000-4000-8000-00000000000a', '[["x"]]')$$);
 select pg_temp.must_fail('B inserts as A', $$insert into leads (user_id, full_name, phone, category) values ('00000000-0000-4000-8000-00000000000a', 'x y', '0111111111', 'Buyer')$$);
@@ -127,6 +153,7 @@ select pg_temp.must_fail('anon reads properties_view', 'select * from properties
 select pg_temp.must_fail('anon searches', $$select search_master('{}')$$);
 select pg_temp.must_fail('anon imports', $$select import_master('40000000-0000-4000-8000-000000000001', '[]', 0)$$);
 select pg_temp.must_fail('anon reads master listings', 'select * from master_listings');
+select pg_temp.must_fail('anon reads the agent list', $$select agent_list('', false, 50, 0)$$);
 select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
 select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');
 create function pg_temp.tg(secret text, event text) returns text language sql as $$ select telegram_receive('50000000-0000-4000-8000-000000000001', secret, event::jsonb) ->> 'result' $$;

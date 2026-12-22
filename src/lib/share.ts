@@ -42,7 +42,7 @@ export function marketingText(p: Property, agent: Profile) {
   ].join("\n");
 }
 
-type Listing = Pick<MasterRow, "title" | "project_name" | "area" | "city" | "state" | "transaction_type" | "asking_price" | "rental_price">;
+export type Listing = Pick<MasterRow, "title" | "project_name" | "area" | "city" | "state" | "transaction_type" | "asking_price" | "rental_price">;
 const placeOf = (l: Listing) => [...new Set([l.project_name, l.area, l.city, l.state].filter(Boolean))].join(", ");
 
 /** Prepared WhatsApp message to the listing agent. The user reviews it and presses send. */
@@ -53,6 +53,14 @@ export function agentMessage(l: Listing, me: Profile, ask: "availability" | "adv
   return ask === "availability"
     ? `${intro}\n\nMay I check whether this property is still available?\n\n${details}\n\nIs co-agency and advertising allowed?\n\nThank you.`
     : `${intro}\n\nMay I have your permission to advertise this property?\n\n${details}\n\nIf yes, may I also use your photos?\n\nThank you.`;
+}
+
+/** One availability question about several listings of the same agent. */
+export function agentListMessage(ls: Listing[], me: Profile) {
+  if (ls.length === 1) return agentMessage(ls[0], me, "availability");
+  const [intro] = agentMessage(ls[0], me, "availability").split("\n\n");
+  const items = ls.map((l, i) => `${i + 1}. ${[l.title, placeOf(l), priceLabel(l) !== "–" && priceLabel(l)].filter(Boolean).join(", ")}`).join("\n");
+  return `${intro}\n\nMay I check whether these properties are still available?\n\n${items}\n\nIs co-agency and advertising allowed for each?\n\nThank you.`;
 }
 
 /** Facts only: the other agent's contact, the unit address and the original text are left out. */
