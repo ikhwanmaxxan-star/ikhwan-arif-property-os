@@ -38,3 +38,7 @@ export type SavedSearch = Pick<T["saved_searches"]["Row"], "id" | "name" | "quer
 export type Result<T = undefined> =
   | { ok: true; data: T }
   | { ok: false; error: string; fieldErrors?: Record<string, string> };
+
+export type AssistantChat = T["assistant_chats"]["Row"];
+export type AssistantMessage = T["assistant_messages"]["Row"];
+export type AssistantSettings = T["assistant_settings"]["Row"];
