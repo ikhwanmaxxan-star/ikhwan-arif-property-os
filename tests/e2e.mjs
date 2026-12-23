@@ -741,7 +741,7 @@ async function exportFlow() {
   await p.goto("/deals?tab=closed");
   assert.match((await read("Contact listing agent")).v, /^Salam, .*Eksport Heights.* ada lagi\?$/);
   await p.keyboard.press("Escape");
-  await p.goto("/master/import"); await p.setInputFiles('input[type="file"]', file("satu.json", one)).catch(() => {});
+  await p.goto("/master/import", { waitUntil: "networkidle" }); await p.setInputFiles('input[type="file"]', file("satu.json", one)).catch(() => {});
   await p.getByText("This is a Telegram Desktop export").waitFor();
   await p.goto("/master/telegram", { waitUntil: "networkidle" });
   for (const n of ["Eksport Dua", "Eksport Satu"]) {

@@ -52,9 +52,27 @@ test("live search: missing facts and nearby places are pointed out, not hidden",
   assert.equal(r.good.length, 0);
   assert.equal(r.check.length, 2);
   assert.ok(r.check.some((h) => h.missing[0] === "Price not stated"));
-  assert.ok(r.check.some((h) => /nearby/.test(h.missing[0])));
+  assert.match(r.check[1].missing[0], /in Wangsa Maju.*only mentioned/);
 });
 
 test("live search: the served crypto file matches the installed library", () => {
   assert.ok(readFileSync("public/mtcute.wasm").equals(readFileSync("node_modules/@mtcute/wasm/mtcute.wasm")));
+});
+
+test("live search: a landed search leaves out units in a block, and praise is not a name", () => {
+  const r = find("setiawangsa bawah 1 juta landed",
+    post("FOR SALE KELUMPUK CONTOH, TAMAN KERAMAT AU3, KUALA LUMPUR\nRM190,000\n547 sqft\n2 bilik 1 bilik air\nDekat Setiawangsa"),
+    post("CONDO / APARTMENT, Sri Contoh Apartment\nRM290,000\n3 bilik\nnear Setiawangsa"),
+    post("PALING MURAH GUYS\n\nDouble Storey Terrace\nTaman Contoh, Ampang\nRM599,000\n3 bilik 3 bilik air\nBerdekatan Setiawangsa"),
+    post("Double Storey Terrace\nJalan Contoh, Setiawangsa\nRM980,000\n4 bilik"));
+  assert.deepEqual(r.good.map((h) => h.price), [980000]);
+  assert.deepEqual(r.check.map((h) => h.price), [599000]);
+  assert.doesNotMatch(r.check[0].title, /MURAH/);
+  assert.match(r.check[0].missing[0], /in Ampang/);
+});
+
+test("live search: near a place is not in it, even when no other area is given", () => {
+  const r = find("Setiawangsa bawah 1 juta", post("Condo Sri Contoh\nRM290,000\n3 bilik\nnear Setiawangsa"));
+  assert.equal(r.good.length, 0);
+  assert.match(r.check[0].missing[0], /only mentioned/);
 });

@@ -47,6 +47,10 @@ export const linkTo = ({ chat, id }: LiveMessage) => (chat.username ? `https://t
 const GONE = ["Reserved", "Sold", "Rented", "Withdrawn"];
 const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_position"] as const;
 
+/** Signs of a unit in a block, for advertisements that never name the type. */
+const BLOCK = /\b(?:condo\w*|kondo\w*|apartments?|apt|pangsapuri|flat|ppr|studio|soho|serviced? (?:residence|apartment)|residensi|kelumpuk|blok|block|lift)\b/i;
+const NEAR = /\b(?:near(?:by|est)?|close to|next to|dekat|berdekatan|berhampiran|hampir|access(?:ible)?|akses|\d+ ?(?:min\w*|km))\b/i;
+
 export function readHits(messages: LiveMessage[], { intent, places }: Plan): LiveResults {
   const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
   const seen = new Map<string, Hit>(), rest = intent.terms;
@@ -58,7 +62,8 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
     let drafts: Draft[];
     try { drafts = readMessage(m.text).drafts; } catch { drafts = []; }
     if (!drafts.length) { out.other++; continue; }
-    const whole = plain(m.text);
+    const whole = plain(m.text), own = plain(m.text.split("\n").filter((l) => !NEAR.test(l)).join(" \n "));
+    const landed = f.category?.includes("Bungalow") && !f.category.some((c) => BLOCK.test(c));
     let used = false;
     for (const [n, d] of drafts.entries()) {
       const v = d.fields, rent = f.txn ? f.txn === "For Rent" : v.transaction_type === "For Rent";
@@ -70,6 +75,7 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
       if (txnWrong || outside(price, f.price_min, f.price_max) || outside(beds, f.bedrooms_min) || outside(num("bathrooms"), f.bathrooms_min)
         || outside(num("storeys"), f.storeys_min, f.storeys_max) || outside(num("built_up_sqft"), f.built_up_sqft_min, f.built_up_sqft_max) || outside(num("land_sqft"), f.land_sqft_min, f.land_sqft_max)
         || outside(num("built_up_sqft") ?? num("land_sqft"), f.size_min, f.size_max)
+        || (landed && !v.category && (v.floor_level || BLOCK.test(v.title)))
         || (f.category && v.category && !f.category.includes(v.category)) || CHOICES.some((k) => f[k] && v[k] && !f[k]!.includes(v[k]))
         || rest.some((t) => !has(whole, t))) continue;
       used = true;
@@ -77,7 +83,8 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
       // The name or area says where it is. A place found only further down is often just nearby.
       const where = plain([v.title, v.project_name, v.area, v.full_address].filter(Boolean).join(" "));
       const missing: string[] = [];
-      if (places.length && !places.some((p) => has(where, p) || p[0] === v.state?.toLowerCase())) missing.push("Place is only mentioned, it may be nearby");
+      const here = !places.length || places.some((p) => (has(where, p) && has(own, p)) || p[0] === v.state?.toLowerCase());
+      if (!here) missing.push(v.area && !places.some((p) => p[0] === v.area.toLowerCase()) ? `This one is in ${v.area}. The place you want is only mentioned` : "Place is only mentioned, it may be nearby");
       if (price === null) missing.push(rent ? "Rent not stated" : "Price not stated");
       if (f.category && !v.category) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
@@ -94,6 +101,8 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
     }
     if (!used) out.other++;
   }
+  const away = (h: Hit) => Number(/only mentioned/.test(h.missing[0] ?? ""));
+  out.check.sort((a, b) => away(a) - away(b)); // the right place first, then nearby
   if (f.sort === "price_asc") out.good.sort((a, b) => (a.price ?? 0) - (b.price ?? 0));
   return out;
 }
