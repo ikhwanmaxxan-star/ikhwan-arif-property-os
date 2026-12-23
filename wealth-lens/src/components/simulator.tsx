@@ -5,7 +5,7 @@ import { strategyName } from "@/lib/copy";
 import { compact, date, money, num, pct, signedMoney } from "@/lib/format";
 import { useL, useLang, useSims, useStore, useWindow } from "@/lib/store";
 import { DateLines, Dot, Legend, useColors, type Line } from "./chart";
-import { FundChips, FundPicker, GainChart, NoFunds, PlanInputs, PlaybackBar, SimProblems, usePlayback } from "./shared";
+import { FundChips, FundPicker, GainChart, NoFunds, PlanInputs, PlaybackBar, SimProblems, Terms, usePlayback } from "./shared";
 import { cn, Counter, Delta, Panel } from "./ui";
 
 const rm = (v: number) => money(v), axis = (v: number) => compact(v);
@@ -23,7 +23,7 @@ export function Simulator({ present, onReport }: { present?: boolean; onReport?:
   const result: [string, string][] = sim && main ? [
     [L("Jumlah caruman", "Total contributions"), money(sim.paid)], [L(`Jumlah caj jualan (${main.charge}%)`, `Total sales charges (${main.charge}%)`), money(sim.charges)], [L("Jumlah bersih dilabur", "Net amount invested"), money(sim.net)], [L("Jumlah unit terkumpul", "Units accumulated"), num(sim.units, 2)],
     ...(sim.cash > 0 ? [[L("Agihan tunai diterima", "Cash distributions received"), money(sim.cash)] as [string, string]] : []),
-    [L("Nilai akhir portfolio", "Final portfolio value"), money(sim.value)], [L("Untung / rugi bersih", "Net profit / loss"), signedMoney(sim.profit)], [L("Pulangan mutlak", "Absolute return"), pct(sim.absolute)], [L("Pulangan wang-berwajaran (XIRR)", "Money-weighted return (XIRR)"), pct(sim.xirr)], [L("Pulangan dana setahun", "Annualised fund return"), pct(sim.fundAnnual)],
+    [L("Nilai akhir portfolio", "Final portfolio value"), money(sim.value)], [L("Untung / rugi bersih", "Net profit / loss"), signedMoney(sim.profit)], [L("Pulangan mutlak", "Absolute return"), pct(sim.absolute)], [L("Pulangan wang-berwajaran (XIRR)", "Money-weighted return (XIRR)"), pct(sim.xirr)], [L("Pulangan dana setahun (sebelum caj)", "Annualised fund return (before charge)"), pct(sim.fundAnnual)],
   ] : [];
   const cols = ok.map((r) => ({ ...r, s: r.sim.ok ? r.sim : null! })), top = Math.max(...cols.map((c) => c.s.value)), low = Math.min(...cols.map((c) => c.s.value));
 
@@ -42,7 +42,7 @@ export function Simulator({ present, onReport }: { present?: boolean; onReport?:
         </Panel>
         {sim && <SimProblems rows={rows} />}
         {sim && main && <Panel title={L("Keputusan terperinci", "Detailed results")} note={main.fund.name}><dl className="grid gap-x-10 sm:grid-cols-2">{result.map(([k, v]) => <div key={k} className="flex items-baseline justify-between gap-4 border-b border-line py-2.5"><dt className="text-sm text-dim">{k}</dt><dd className="num font-semibold">{v}</dd></div>)}</dl>
-          <p className="mt-4 text-xs text-dim">{L("Setiap bayaran membeli pada NAV pertama pada atau selepas tarikhnya. Yuran pengurusan sudah termasuk dalam NAV dan tidak ditolak lagi.", "Each payment buys at the first NAV on or after its date. The management fee is already inside NAV and is not deducted again.")}</p></Panel>}
+          <p className="mt-4 text-xs text-dim">{L("Setiap bayaran membeli pada NAV pertama pada atau selepas tarikhnya. Yuran pengurusan sudah termasuk dalam NAV dan tidak ditolak lagi.", "Each payment buys at the first NAV on or after its date. The management fee is already inside NAV and is not deducted again.")}</p><div className="mt-4"><Terms /></div></Panel>}
         {cols.length > 1 && <Panel title={L("Aliran tunai sama, dana berbeza", "Same cash flows, different funds")} note={L(`${date(cols[0].s.start, lang)} hingga ${date(cols[0].s.end, lang)}. Setiap dana menerima bayaran dan tarikh yang serupa.`, `${date(cols[0].s.start, lang)} to ${date(cols[0].s.end, lang)}. Every fund receives the same payments on the same dates.`)}>
           <DateLines lines={lines} format={rm} axis={axis} min={0} className="h-64" label={L("Perbandingan nilai portfolio", "Portfolio value comparison")} />
           <div className="scroll-x mt-4"><table className="w-full min-w-[38rem] text-sm"><thead><tr><th className="th">{L("Dana", "Fund")}</th><th className="th">{L("Nilai akhir", "Final value")}</th><th className="th">{L("Untung / rugi", "Profit / loss")}</th><th className="th">{L("Caj jualan", "Sales charge")}</th><th className="th">XIRR</th><th className="th">{L("Beza dengan tertinggi", "Gap to highest")}</th></tr></thead>

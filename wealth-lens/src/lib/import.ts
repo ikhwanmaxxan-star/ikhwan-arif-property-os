@@ -120,7 +120,7 @@ export const ASSETS = ["equity", "balanced", "mixed", "fixed", "sukuk", "money"]
 export const REGIONS = ["my", "global", "apac", "us", "china"] as const satisfies readonly Region[];
 const within = (v: Cell, lo: number, hi: number) => { const n = parseNumber(v); return n !== null && n >= lo && n <= hi ? n : null; };
 
-export const FUND_COLUMNS = ["name", "code", "isin", "share_class", "provider", "manager", "objective", "asset_class", "region", "technology", "shariah", "risk", "launch_date", "currency", "size_million", "size_date", "management_fee", "trustee_fee", "sales_charge", "benchmark", "fact_sheet_url", "phs_url", "source_url"] as const;
+export const FUND_COLUMNS = ["name", "code", "isin", "share_class", "provider", "manager", "objective", "asset_class", "region", "technology", "shariah", "risk", "launch_date", "currency", "size_million", "size_date", "management_fee", "trustee_fee", "sales_charge", "benchmark", "fact_sheet_url", "phs_url", "phs_date", "source_url"] as const;
 export type FundRow = { row: number; fund: Partial<Fund> & { name: string; provider: string } };
 export function checkFunds(table: Table): { rows: FundRow[]; issues: Issue[]; total: number } {
   const issues: Issue[] = [], rows: FundRow[] = [];
@@ -133,12 +133,12 @@ export function checkFunds(table: Table): { rows: FundRow[]; issues: Issue[]; to
     const key = (name + "|" + (text(at(r, "share_class")) ?? "")).toLowerCase();
     if (seen.has(key)) return issues.push({ level: "error", row, code: "dup-file", detail: name });
     seen.add(key);
-    for (const k of ["launch_date", "size_date"] as const) if (text(at(r, k)) && !parseDate(at(r, k))) issues.push({ level: "warning", row, code: "date", detail: `${k}: ${at(r, k)}` });
+    for (const k of ["launch_date", "size_date", "phs_date"] as const) if (text(at(r, k)) && !parseDate(at(r, k))) issues.push({ level: "warning", row, code: "date", detail: `${k}: ${at(r, k)}` });
     for (const k of ["risk", "size_million", "management_fee", "trustee_fee", "sales_charge"] as const) if (text(at(r, k)) && parseNumber(at(r, k)) === null) issues.push({ level: "warning", row, code: "number", detail: `${k}: ${at(r, k)}` });
     const all: Partial<Fund> = {
       code: text(at(r, "code")), isin: text(at(r, "isin")), shareClass: text(at(r, "share_class")), manager: text(at(r, "manager")), objective: text(at(r, "objective")), assetClass: oneOf(at(r, "asset_class"), ASSETS), region: oneOf(at(r, "region"), REGIONS), technology: bool(at(r, "technology")) ?? undefined,
       shariah: bool(at(r, "shariah")), risk: within(at(r, "risk"), 1, 5), launchDate: parseDate(at(r, "launch_date")), currency: text(at(r, "currency"))?.toUpperCase() ?? undefined, sizeM: within(at(r, "size_million"), 0, 1e7), sizeDate: parseDate(at(r, "size_date")), mgmtFee: within(at(r, "management_fee"), 0, 10), trusteeFee: within(at(r, "trustee_fee"), 0, 5), salesCharge: within(at(r, "sales_charge"), 0, 10),
-      benchmarkName: text(at(r, "benchmark")), factSheetUrl: url(at(r, "fact_sheet_url")), phsUrl: url(at(r, "phs_url")), sourceUrl: url(at(r, "source_url")),
+      benchmarkName: text(at(r, "benchmark")), factSheetUrl: url(at(r, "fact_sheet_url")), phsUrl: url(at(r, "phs_url")), phsDate: parseDate(at(r, "phs_date")), sourceUrl: url(at(r, "source_url")),
     };
     // Empty cells leave what is already stored alone.
     rows.push({ row, fund: { ...(Object.fromEntries(Object.entries(all).filter(([, v]) => v !== null && v !== undefined)) as Partial<Fund>), name, provider } });

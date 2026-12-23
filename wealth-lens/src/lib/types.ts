@@ -38,6 +38,8 @@ export type Fund = {
   countries: Slice[];
   factSheetUrl: string | null;
   phsUrl: string | null;
+  /** Issue date of the Product Highlights Sheet, stated wherever clients are pointed to it. */
+  phsDate?: string | null;
   sourceUrl: string | null;
   /** Where the profile details (not the prices) were read, and when. */
   profileNote: string | null;

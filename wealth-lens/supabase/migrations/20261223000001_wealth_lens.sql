@@ -9,7 +9,7 @@ create table funds (
   id uuid primary key default gen_random_uuid(), provider_id uuid not null references providers, name text not null, code text, manager text, objective text,
   asset_class text check (asset_class in ('equity','balanced','mixed','fixed','sukuk','money')), region text check (region in ('my','global','apac','us','china')), technology boolean not null default false,
   shariah boolean, risk smallint check (risk between 1 and 5), launch_date date, benchmark_id uuid references benchmarks,
-  fact_sheet_url text check (fact_sheet_url like 'https://%'), phs_url text check (phs_url like 'https://%'), official_url text check (official_url like 'https://%'),
+  fact_sheet_url text check (fact_sheet_url like 'https://%'), phs_url text check (phs_url like 'https://%'), phs_date date, official_url text check (official_url like 'https://%'),
   unique (provider_id, name)
 );
 create table share_classes (

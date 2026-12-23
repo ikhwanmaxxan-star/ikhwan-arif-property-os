@@ -6,6 +6,11 @@ export type Metrics = { ytd: number | null; y1: number | null; y3: number | null
 export function metrics(s: Series, asOf: string, from: string): Metrics {
   return { ytd: ytd(s, asOf), y1: trailing(s, asOf, 1), y3: trailing(s, asOf, 3), y5: trailing(s, asOf, 5), y10: trailing(s, asOf, 10), cagr: cagr(s, from, asOf), drawdown: maxDrawdown(s, from, asOf), vol: volatility(s, from, asOf) };
 }
+/** The same returns after the fund's maximum sales charge, as a client would earn them. Unknown charge: no figure, never an assumed zero. */
+export function afterCharge(m: Metrics, charge: number | null, basis: "nav" | "gross", years: number): Metrics {
+  const k = charge === null ? null : basis === "nav" ? 1 / (1 + charge / 100) : 1 - charge / 100, net = (r: number | null) => (r === null || k === null ? null : (1 + r) * k - 1);
+  return { ...m, ytd: net(m.ytd), y1: net(m.y1), y3: net(m.y3), y5: net(m.y5), y10: net(m.y10), cagr: m.cagr === null || k === null ? null : (1 + m.cagr) * Math.pow(k, 1 / years) - 1 };
+}
 export const yearly = (r: number | null, n: number) => (r === null ? null : annualise(r, n));
 export type SortKey = "name" | "manager" | "category" | "shariah" | "launch" | "size" | "risk" | keyof Metrics | "fee" | "charge" | "benchmark";
 /** Which end of a column is better. Risk rating, size and dates have no better end: that depends on the client. */

@@ -40,27 +40,34 @@ export function mismatches(funds: Fund[], l: Lang): string[] {
   return out;
 }
 
+/** Plain meanings for the technical words the figures use. */
+export const TERMS: Record<Lang, [string, string][]> = {
+  ms: [["NAV", "Harga seunit dana, selepas yuran pengurusan."], ["DCA", "Melabur jumlah sama secara berkala, tidak kira harga naik atau turun."], ["CAGR", "Kadar pertumbuhan setahun yang disekatakan. Pulangan sebenar berbeza setiap tahun."], ["XIRR", "Pulangan setahun yang mengambil kira jumlah dan tarikh setiap bayaran anda."], ["Kejatuhan maksimum", "Penurunan terbesar daripada titik tertinggi sebelum pulih."], ["Turun naik setahun", "Sejauh mana nilai bergerak naik dan turun. Lebih tinggi bermakna kurang stabil."]],
+  en: [["NAV", "The price of one unit of the fund, after the management fee."], ["DCA", "Investing the same amount at regular intervals, whether prices are up or down."], ["CAGR", "Growth per year, smoothed out. Actual returns differ every year."], ["XIRR", "Return per year that takes into account the size and date of each of your payments."], ["Maximum drawdown", "The largest fall from a high point before recovering."], ["Annualised volatility", "How far the value moves up and down. Higher means less steady."]],
+};
 export const DISCLAIMER: Record<Lang, string[]> = {
   ms: [
     "Prestasi lampau bukan petunjuk prestasi masa hadapan.",
     "Nilai pelaburan dan agihan, jika ada, boleh naik atau turun. Pulangan dan modal tidak dijamin.",
-    "Yuran dan caj terlibat. Yuran pengurusan sudah diambil kira dalam NAV; caj jualan ditolak secara berasingan dalam simulasi.",
+    "Yuran dan caj terlibat. Yuran pengurusan sudah diambil kira dalam NAV. Caj jualan ditolak di awal, mengurangkan jumlah yang dilaburkan dan merendahkan pulangan anda.",
     "Unjuran adalah hipotesis berdasarkan kadar andaian, bukan ramalan atau janji pulangan.",
     "Baca dan fahami prospektus serta Risalah Maklumat Penting Produk sebelum melabur. Pertimbangkan keperluan, matlamat dan toleransi risiko anda, dan dapatkan nasihat profesional jika perlu.",
+    "Bahan ini belum disemak oleh Suruhanjaya Sekuriti Malaysia.",
     "Wealth Lens ialah alat bantu persembahan milik perunding. Ia bukan aplikasi rasmi Public Mutual atau mana-mana syarikat pengurusan unit amanah.",
   ],
   en: [
     "Past performance is not indicative of future performance.",
     "The value of investments and any distributions may go up or down. Returns and capital are not guaranteed.",
-    "Fees and charges apply. The management fee is already reflected in NAV; the sales charge is deducted separately in simulations.",
+    "Fees and charges apply. The management fee is already reflected in NAV. The sales charge is taken upfront, reduces the amount invested and lowers your return.",
     "Projections are hypothetical and based on assumed rates. They are not forecasts or promises of return.",
     "Read and understand the prospectus and Product Highlights Sheet before investing. Consider your needs, goals and risk tolerance, and seek professional advice where needed.",
+    "This material has not been reviewed by the Securities Commission Malaysia.",
     "Wealth Lens is a consultant's own presentation aid. It is not an official application of Public Mutual or any unit trust management company.",
   ],
 };
 export const SHORT_RISK: Record<Lang, string> = {
-  ms: "Prestasi lampau bukan petunjuk prestasi masa hadapan. Nilai pelaburan boleh naik atau turun dan pulangan tidak dijamin. Yuran dan caj terlibat.",
-  en: "Past performance is not indicative of future performance. Investment values may rise or fall and returns are not guaranteed. Fees and charges apply.",
+  ms: "Prestasi lampau bukan petunjuk prestasi masa hadapan. Nilai pelaburan boleh naik atau turun dan pulangan tidak dijamin. Yuran dan caj terlibat. Bahan ini belum disemak oleh Suruhanjaya Sekuriti Malaysia.",
+  en: "Past performance is not indicative of future performance. Investment values may rise or fall and returns are not guaranteed. Fees and charges apply. This material has not been reviewed by the Securities Commission Malaysia.",
 };
 export const DEMO_NOTE: Record<Lang, string> = {
   ms: "Data demo. Dana, harga dan pulangan yang dipaparkan adalah rekaan dan tidak mewakili mana-mana dana sebenar.",

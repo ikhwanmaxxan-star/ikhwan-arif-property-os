@@ -1,7 +1,7 @@
 "use client";
 import { ChevronsUpDown, FastForward, Pause, Play, Plus, RotateCcw, Search, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { category, DEMO_NOTE, failText, freqName, SHORT_RISK, strategyName } from "@/lib/copy";
+import { category, DEMO_NOTE, failText, freqName, SHORT_RISK, strategyName, TERMS } from "@/lib/copy";
 import { addMonths, yearsBetween, type Sim } from "@/lib/finance";
 import { compact, date, money, signedMoney, today } from "@/lib/format";
 import { MAX_FUNDS, useL, useLang, useStore, useWindow, type SimRow } from "@/lib/store";
@@ -47,6 +47,7 @@ export function PeriodPicker({ className }: { className?: string }) {
       <DateInput label={L("Mula", "Start")} value={period.start} min={w.earliest} max={period.end} onChange={(start) => set({ period: { ...period, start } })} />
       <DateInput label={L("Tamat", "End")} value={period.end} min={period.start} max={w.last} onChange={(end) => set({ period: { ...period, end } })} /></div>}
     {period.kind === "inception" && w && w.first !== w.earliest && <p className="mt-2 text-xs text-dim">{L(`Bermula ${date(w.first, lang)}, apabila semua dana pilihan sudah wujud, supaya tempohnya sama.`, `Begins ${date(w.first, lang)}, once every chosen fund existed, so the period is the same for all.`)}</p>}
+    {period.kind === "custom" && <p className="mt-2 text-xs text-dim">{L("Tempoh pilihan sendiri boleh memberi gambaran yang terlalu baik atau buruk. Bandingkan juga dengan 3, 5 dan 10 tahun.", "A hand-picked period can look unusually good or bad. Compare it with 3, 5 and 10 years too.")}</p>}
   </div>;
 }
 /** Applies a date only once it is complete, so typing a year does not flicker the charts. */
@@ -138,6 +139,11 @@ export function SimProblems({ rows }: { rows: SimRow[] }) {
   if (!bad.length && !unknown.length) return null;
   return <div className="space-y-2">{bad.map((r) => <Notice key={r.fund.id} tone="warn" title={L(`Simulasi tidak tersedia: ${r.fund.name}`, `Simulation unavailable: ${r.fund.name}`)}>{r.sim.ok ? null : failText(r.sim, lang)}</Notice>)}
     {unknown.length > 0 && <Notice tone="warn">{L(`Caj jualan tidak direkodkan untuk ${unknown.map((r) => r.fund.name).join(", ")}, jadi tiada caj ditolak. Masukkan kadar sebenar.`, `No sales charge is recorded for ${unknown.map((r) => r.fund.name).join(", ")}, so none is deducted. Enter the actual rate.`)}</Notice>}</div>;
+}
+
+export function Terms() {
+  const L = useL(), lang = useLang();
+  return <details className="rounded-xl border border-line px-4 text-sm"><summary className="min-h-11 py-3 font-semibold">{L("Maksud istilah", "What these terms mean")}</summary><dl className="grid gap-x-8 gap-y-3 pb-4 sm:grid-cols-2">{TERMS[lang].map(([k, v]) => <div key={k}><dt className="font-semibold">{k}</dt><dd className="text-dim">{v}</dd></div>)}</dl></details>;
 }
 
 /** Shown wherever Verified Data Mode has nothing confirmed to display. */

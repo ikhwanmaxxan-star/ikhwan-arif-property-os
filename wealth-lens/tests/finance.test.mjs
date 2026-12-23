@@ -158,3 +158,11 @@ test("cost of waiting: later starts end lower at the same age", () => {
 });
 
 test("inflation goes both ways", () => near(F.realValue(F.inflate(1000, 3, 120), 3, 120), 1000, 1e-9));
+
+test("returns after the sales charge: both methods, and no figure when the charge is unknown", async () => {
+  const { afterCharge } = await import("../src/lib/metrics.ts"), m = { ytd: 0.02, y1: 0.1, y3: null, y5: 0, y10: 1, cagr: 0.05, drawdown: -0.3, vol: 0.12 };
+  const n = afterCharge(m, 5, "nav", 10), g = afterCharge(m, 5, "gross", 10), u = afterCharge(m, null, "nav", 10);
+  near(n.y1, 1.1 / 1.05 - 1); near(g.y1, 1.1 * 0.95 - 1); near(n.y5, 1 / 1.05 - 1); assert.equal(n.y3, null);
+  near(Math.pow(1 + n.cagr, 10), Math.pow(1.05, 10) / 1.05); // the charge is paid once, not every year
+  assert.equal(n.drawdown, -0.3); assert.equal(u.y1, null); assert.equal(u.cagr, null);
+});

@@ -5,13 +5,13 @@ import { assetName, category, mismatches, regionName, riskName, shariahName } fr
 import { yearsBetween } from "@/lib/finance";
 import { date, num, pct } from "@/lib/format";
 import { ASSETS, quality } from "@/lib/import";
-import { best, BETTER, compare, metrics, sortValue, yearly, type Metrics, type SortKey } from "@/lib/metrics";
+import { afterCharge, best, BETTER, compare, metrics, sortValue, yearly, type Metrics, type SortKey } from "@/lib/metrics";
 import { PROVIDERS } from "@/lib/registry";
 import { useL, useLang, useStore, useWindow } from "@/lib/store";
 import type { Fund } from "@/lib/types";
 import { Dot, useColors } from "./chart";
 import { go } from "./route";
-import { FundChips, FundPicker, NoFunds } from "./shared";
+import { FundChips, FundPicker, NoFunds, Terms } from "./shared";
 import { cn, Delta, Notice, Panel, Select } from "./ui";
 
 export const TOPICS = ["all", "equity-my", "equity-global", "apac", "equity-us", "tech", "china", ...ASSETS.filter((a) => a !== "equity")] as const;
@@ -46,10 +46,10 @@ export function useMetrics() {
 }
 
 export function Compare({ present }: { present?: boolean }) {
-  const { funds, session, toggleFund, prices } = useStore(), x = useMetrics(), L = useL(), lang = useLang(), { fund: color } = useColors(), filters = useFilters(funds);
-  const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 } | null>(null), [annual, setAnnual] = useState(false);
+  const { funds, session, toggleFund, prices, settings: { basis } } = useStore(), x = useMetrics(), L = useL(), lang = useLang(), { fund: color } = useColors(), filters = useFilters(funds);
+  const [sort, setSort] = useState<{ k: SortKey; dir: 1 | -1 } | null>(null), [annual, setAnnual] = useState(false), [net, setNet] = useState(true);
   if (!x) return <NoFunds />;
-  const rows = [...x.rows]; if (sort) rows.sort((a, b) => compare(sortValue(a.f, a.m, sort.k), sortValue(b.f, b.m, sort.k), sort.dir));
+  const years = yearsBetween(x.from, x.asOf), rows = x.rows.map((r) => (net ? { ...r, m: afterCharge(r.m, r.f.salesCharge, basis, years) } : r)); if (sort) rows.sort((a, b) => compare(sortValue(a.f, a.m, sort.k), sortValue(b.f, b.m, sort.k), sort.dir));
   const perf = (m: Metrics, k: keyof Metrics, n?: number) => <Delta v={annual && n && n > 1 ? yearly(m[k], n) : m[k]} />;
   const text = (v: string | null) => v ?? "N/A", ann = annual ? L(" setahun", " p.a.") : "";
   const cols: { k: SortKey; label: string; cell: (f: Fund, m: Metrics) => React.ReactNode }[] = [
@@ -60,8 +60,8 @@ export function Compare({ present }: { present?: boolean }) {
   ];
   const head = (k: SortKey, label: string) => { const on = sort?.k === k, I = on ? (sort.dir === 1 ? ArrowUp : ArrowDown) : ArrowUpDown; return <th key={k} className={cn("th", k === "name" && "sticky left-0 z-10 bg-panel")} aria-sort={on ? (sort.dir === 1 ? "ascending" : "descending") : "none"}><button type="button" onClick={() => setSort(on ? (sort.dir === -1 ? { k, dir: 1 } : null) : { k, dir: -1 })} className={cn("inline-flex min-h-9 items-center gap-1.5 hover:text-ink", on && "text-ink")}>{label}<I className="size-3.5" /></button></th>; };
   const tops = Object.fromEntries(cols.map((c) => [c.k, BETTER[c.k] ? best(rows.map((r) => sortValue(r.f, r.m, c.k) as number | null), c.k) : null]));
-  const warn = mismatches(rows.map((r) => r.f), lang), stale = rows.filter((r) => r.lastPrice > x.asOf), short = rows.filter((r) => r.m.y10 === null);
-  const years = yearsBetween(x.from, x.asOf), holes = rows.filter((r) => { const p = prices(r.f.id); return p && quality(p).some((q) => q.code === "gap"); });
+  const warn = mismatches(rows.map((r) => r.f), lang), stale = rows.filter((r) => r.lastPrice > x.asOf), short = x.rows.filter((r) => r.m.y10 === null), unknown = net ? rows.filter((r) => r.f.salesCharge === null) : [];
+  const holes = rows.filter((r) => { const p = prices(r.f.id); return p && quality(p).some((q) => q.code === "gap"); });
 
   return <div className="space-y-5">
     {!present && <Panel title={L("Pilih sehingga 5 dana", "Choose up to 5 funds")} action={filters.on ? <button type="button" className="btn btn-ghost" onClick={filters.clear}>{L("Kosongkan tapisan", "Clear filters")}</button> : <SlidersHorizontal className="size-5 text-dim" aria-hidden />}>
@@ -74,13 +74,13 @@ export function Compare({ present }: { present?: boolean }) {
     {rows.length > 1 && <Panel title={L("Ringkasan mudah", "In plain words")} note={L(`Diukur untuk semua dana dari ${date(x.from, lang)} hingga ${date(x.asOf, lang)}`, `Measured for every fund from ${date(x.from, lang)} to ${date(x.asOf, lang)}`)}><Summary rows={rows} years={years} /></Panel>}
     {warn.length > 0 && <Notice tone="warn" title={L("Dana ini tidak serupa sepenuhnya", "These funds are not like for like")}><ul className="space-y-1">{warn.map((w) => <li key={w}>{w}</li>)}</ul></Notice>}
 
-    <Panel title={L("Jadual perbandingan", "Comparison table")} note={L(`Setakat ${date(x.asOf, lang)}. Pulangan ${annual ? "3, 5 dan 10 tahun ditunjukkan setahun" : "tempoh adalah kumulatif"}, termasuk agihan dilabur semula, sebelum caj jualan. CAGR, kejatuhan dan turun naik diukur sejak ${date(x.from, lang)}.`, `As at ${date(x.asOf, lang)}. ${annual ? "3, 5 and 10-year returns are shown per year" : "Period returns are cumulative"}, with distributions reinvested, before sales charge. CAGR, drawdown and volatility are measured since ${date(x.from, lang)}.`)}
-      action={<button type="button" className="btn" aria-pressed={annual} onClick={() => setAnnual(!annual)}>{annual ? L("Tunjuk kumulatif", "Show cumulative") : L("Tunjuk setahun", "Show per year")}</button>}>
+    <Panel title={L("Jadual perbandingan", "Comparison table")} note={L(`Setakat ${date(x.asOf, lang)}. Pulangan ${annual ? "3, 5 dan 10 tahun ditunjukkan setahun" : "tempoh adalah kumulatif"}, termasuk agihan dilabur semula, ${net ? "selepas caj jualan maksimum" : "sebelum caj jualan"}. CAGR, kejatuhan dan turun naik diukur sejak ${date(x.from, lang)}.`, `As at ${date(x.asOf, lang)}. ${annual ? "3, 5 and 10-year returns are shown per year" : "Period returns are cumulative"}, with distributions reinvested, ${net ? "after the maximum sales charge" : "before sales charge"}. CAGR, drawdown and volatility are measured since ${date(x.from, lang)}.`)}
+      action={<div className="flex flex-wrap gap-2"><button type="button" className="btn" onClick={() => setNet(!net)}>{net ? L("Tunjuk sebelum caj", "Show before charge") : L("Tunjuk selepas caj", "Show after charge")}</button><button type="button" className="btn" aria-pressed={annual} onClick={() => setAnnual(!annual)}>{annual ? L("Tunjuk kumulatif", "Show cumulative") : L("Tunjuk setahun", "Show per year")}</button></div>}>
       <div className="scroll-x -mx-5 px-5 md:-mx-6 md:px-6"><table className="w-full text-sm"><thead><tr>{head("name", L("Dana", "Fund"))}{cols.map((c) => head(c.k, c.label))}</tr></thead>
         <tbody>{rows.map(({ f, m }) => <tr key={f.id}><td className="td sticky left-0 z-10 bg-panel"><button type="button" disabled={present} onClick={() => go("funds", f.id)} className="flex min-h-9 max-w-52 min-w-40 items-center gap-2.5 text-left font-semibold whitespace-normal disabled:opacity-100"><Dot color={color(f.id)} />{f.name}</button></td>
           {cols.map((c) => { const win = tops[c.k] !== null && sortValue(f, m, c.k) === tops[c.k]; return <td key={c.k} className="td"><span className={cn("inline-flex items-center gap-1.5", win && "rounded-md bg-gold/12 px-2 py-1 ring-1 ring-gold/35")}>{win && <Award className="size-3.5 text-gold" aria-label={L("Terbaik", "Best")} />}{c.cell(f, m)}</span></td>; })}</tr>)}</tbody></table></div>
       <p className="mt-4 flex items-start gap-2 text-xs text-dim"><Award className="mt-0.5 size-3.5 shrink-0 text-gold" />{L("Nilai terbaik bagi setiap ukuran, tanpa mengira syarikat. N/A bermaksud data tidak mencukupi, bukan 0%.", "Best value for each measure, whichever the provider. N/A means there is not enough data, not 0%.")}</p>
-      <div className="mt-3 space-y-2">{stale.length > 0 && <Notice>{L(`Harga ${stale.map((r) => r.f.name).join(", ")} lebih baharu, tetapi semua dana diukur setakat ${date(x.asOf, lang)} supaya adil.`, `${stale.map((r) => r.f.name).join(", ")} has newer prices, but every fund is measured as at ${date(x.asOf, lang)} to be fair.`)}</Notice>}
+      <div className="mt-3 space-y-2">{unknown.length > 0 && <Notice tone="warn">{L(`Caj jualan ${unknown.map((r) => r.f.name).join(", ")} tidak direkodkan, jadi pulangan selepas caj tidak dapat dikira.`, `No sales charge is recorded for ${unknown.map((r) => r.f.name).join(", ")}, so returns after charge cannot be calculated.`)}</Notice>}<Terms />{stale.length > 0 && <Notice>{L(`Harga ${stale.map((r) => r.f.name).join(", ")} lebih baharu, tetapi semua dana diukur setakat ${date(x.asOf, lang)} supaya adil.`, `${stale.map((r) => r.f.name).join(", ")} has newer prices, but every fund is measured as at ${date(x.asOf, lang)} to be fair.`)}</Notice>}
         {holes.length > 0 && <Notice tone="warn">{L(`Rekod NAV tidak lengkap untuk ${holes.map((r) => r.f.name).join(", ")}. Kejatuhan sebenar mungkin lebih besar daripada yang ditunjukkan.`, `NAV records are incomplete for ${holes.map((r) => r.f.name).join(", ")}. The real drawdown may be larger than shown.`)}</Notice>}
         {short.length > 0 && <Notice>{L(`Tiada pulangan 10 tahun untuk ${short.map((r) => r.f.name).join(", ")}: sejarah harga belum mencukupi.`, `No 10-year return for ${short.map((r) => r.f.name).join(", ")}: the price history is not long enough.`)}</Notice>}</div>
     </Panel>

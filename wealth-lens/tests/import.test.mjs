@@ -36,10 +36,10 @@ test("templates import cleanly, exports cannot run as formulas", () => {
   assert.equal(I.checkFunds(I.parseCsv(I.toCsv(I.TEMPLATES.fund))).issues.length, 0);
   assert.ok(I.toCsv([["=1+1", "-5"]]).includes("'=1+1,-5"));
 });
-test("demo data is fictional, clean and plausible; real funds ship with no figures", () => {
+test("demo data is fictional, clean and plausible; real funds ship unverified, and fees only with a dated official document", () => {
   for (const f of demoFunds) assert.ok(f.demo && /^(Fund (Alpha|Beta|Gamma)|Demo )/.test(f.name));
   for (const p of demoPrices) assert.deepEqual(I.quality(p), [], p.fundId);
-  for (const f of seedFunds) { assert.equal(f.demo, false); for (const k of ["sizeM", "mgmtFee", "salesCharge", "risk", "verifiedAt"]) assert.equal(f[k], null); }
+  for (const f of seedFunds) { assert.equal(f.demo, false); for (const k of ["sizeM", "risk", "verifiedAt"]) assert.equal(f[k], null); const sourced = /^https:/.test(f.phsUrl ?? "") && /^\d{4}-\d\d-\d\d$/.test(f.phsDate ?? ""); if (!sourced) for (const k of ["mgmtFee", "trusteeFee", "salesCharge"]) assert.equal(f[k], null); }
 });
 
 test("a bulk file is split by fund, keeps its row numbers and never guesses", () => {
