@@ -2,16 +2,16 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, ImagePlus, Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
-import { CATEGORIES, day, readRM, rm, today, videoEmbed } from "@/lib/calc";
+import { ExternalLink, FileText, ImagePlus, Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { CATEGORIES, DOCS, OWNER_PAY, day, readRM, rm, today, videoEmbed } from "@/lib/calc";
 import { removeFiles, upload } from "@/lib/files";
 import { createClient } from "@/lib/supabase/client";
-import type { Expense, Media } from "@/lib/types";
+import type { Doc, Expense, Media } from "@/lib/types";
 import { Confirm, Dialog, Field, Money, ok, useSave } from "./ui";
 
 /* ------------------------------------------------------------------ expenses */
 function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; close: () => void }) {
-  const { busy, run } = useSave();
+  const { busy, run } = useSave(), [cat, setCat] = useState(e?.category ?? CATEGORIES[0]);
   return (
     <form className="grid gap-4 sm:grid-cols-2" onSubmit={(ev) => {
       ev.preventDefault();
@@ -20,7 +20,7 @@ function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; 
         const amount = readRM(text("amount") ?? "");
         if (!amount) throw new Error("Jumlah tak sah. Contoh: 1,250.50");
         const receipt = file?.size ? await upload(file, projectId) : null;
-        const row = { project_id: projectId, spent_on: text("spent_on"), category: text("category"), amount, paid_to: text("paid_to"), notes: text("notes"), ...(receipt ? { receipt_path: receipt } : {}) };
+        const row = { project_id: projectId, spent_on: text("spent_on"), category: cat, amount, advance: cat === OWNER_PAY && text("advance") === "ya", paid_to: text("paid_to"), notes: text("notes"), ...(receipt ? { receipt_path: receipt } : {}) };
         const db = createClient();
         try { await ok(e ? db.from("expenses").update(row).eq("id", e.id) : db.from("expenses").insert(row)); }
         catch (x) { await removeFiles([receipt]); throw x; }
@@ -29,8 +29,9 @@ function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; 
     }}>
       <Field label="Jumlah"><Money name="amount" required autoFocus defaultValue={e?.amount} /></Field>
       <Field label="Tarikh"><input type="date" name="spent_on" required defaultValue={e?.spent_on ?? today()} className="field" /></Field>
-      <Field label="Kategori"><select name="category" defaultValue={e?.category ?? CATEGORIES[0]} className="field">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
+      <Field label="Kategori"><select value={cat} onChange={(ev) => setCat(ev.target.value)} className="field">{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></Field>
       <Field label="Dibayar kepada"><input name="paid_to" maxLength={160} defaultValue={e?.paid_to ?? ""} className="field" /></Field>
+      {cat === OWNER_PAY && <Field label="Bayaran ini" hint="Pilih ikut apa yang tertulis dalam agreement" className="sm:col-span-2"><select name="advance" defaultValue={e && !e.advance ? "tidak" : "ya"} className="field"><option value="ya">Ditolak daripada harga bersih</option><option value="tidak">Kos tambahan, harga bersih tak berubah</option></select></Field>}
       <Field label="Nota" className="sm:col-span-2"><input name="notes" maxLength={1000} defaultValue={e?.notes ?? ""} className="field" /></Field>
       <Field label="Resit" hint={e?.receipt_path ? "Pilih fail baru untuk ganti resit sekarang" : "Gambar atau PDF"} className="sm:col-span-2"><input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="field text-sm!" /></Field>
       <button className="btn btn-main sm:col-span-2" disabled={busy}>{busy ? "Menyimpan…" : "Simpan belanja"}</button>
@@ -42,11 +43,11 @@ export function Expenses({ projectId, list, total }: { projectId: string; list: 
   const { busy, run } = useSave();
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Jumlah belanja, tidak termasuk harga deal</p><p data-testid="spent" className="figure mt-2 text-4xl">{rm(total)}</p></div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Jumlah duit kau keluar</p><p data-testid="spent" className="figure mt-2 text-4xl">{rm(total)}</p></div>
         <Dialog title="Rekod belanja" button={<><Plus className="size-4" />Rekod belanja</>} className="btn btn-main">{(close) => <ExpenseForm projectId={projectId} close={close} />}</Dialog></div>
       {list.length ? <ul className="panel divide-y divide-line px-4">{list.map((e) => (
         <li key={e.id} className="flex items-center gap-2 py-3">
-          <div className="min-w-0 flex-1"><p className="font-medium">{e.category}{e.paid_to && <span className="font-normal text-dim"> · {e.paid_to}</span>}</p><p className="text-sm break-words text-dim">{[day(e.spent_on), e.notes].filter(Boolean).join(" · ")}</p>
+          <div className="min-w-0 flex-1"><p className="font-medium">{e.category}{e.paid_to && <span className="font-normal text-dim"> · {e.paid_to}</span>}</p><p className="text-sm break-words text-dim">{[day(e.spent_on), e.advance && "Ditolak daripada harga bersih", e.notes].filter(Boolean).join(" · ")}</p>
             {e.receipt && <a href={e.receipt} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-sm underline underline-offset-4"><Paperclip className="size-3.5" />Lihat resit</a>}</div>
           <p className="num font-semibold">{rm(e.amount)}</p>
           <div className="-mr-2 flex"><Dialog title="Edit belanja" button={<Pencil className="size-4" />} label="Edit belanja" className="btn btn-icon">{(close) => <ExpenseForm projectId={projectId} e={e} close={close} />}</Dialog>
@@ -134,7 +135,36 @@ export function Videos({ projectId, list }: { projectId: string; list: Media[] }
   );
 }
 
+/* ------------------------------------------------------------------ documents */
+export function Documents({ projectId, list }: { projectId: string; list: Doc[] }) {
+  const { busy, run } = useSave(), form = useRef<HTMLFormElement>(null);
+  return (
+    <section>
+      <form ref={form} className="panel mb-6 grid items-end gap-3 p-4 sm:grid-cols-[14rem_1fr_auto] sm:p-5" onSubmit={(e) => {
+        e.preventDefault();
+        const f = new FormData(e.currentTarget), file = f.get("file") as File;
+        run(async () => {
+          if (!file?.size) throw new Error("Pilih fail dulu.");
+          if (file.type !== "application/pdf" && !file.type.startsWith("image/")) throw new Error("Guna fail PDF atau gambar.");
+          const path = await upload(file, projectId);
+          try { await ok(createClient().from("documents").insert({ project_id: projectId, kind: String(f.get("kind")), name: file.name.slice(0, 200), path })); } catch (x) { await removeFiles([path]); throw x; }
+        }, "Dokumen disimpan", () => form.current?.reset());
+      }}>
+        <Field label="Jenis dokumen"><select name="kind" className="field">{DOCS.map((d) => <option key={d}>{d}</option>)}</select></Field>
+        <Field label="Fail dokumen"><input type="file" name="file" accept="application/pdf,image/jpeg,image/png,image/webp" className="field text-sm!" /></Field>
+        <button className="btn btn-main min-h-12!" disabled={busy}><Upload className="size-4" />{busy ? "Sedang simpan…" : "Simpan dokumen"}</button>
+        <p className="text-[13px] text-dim sm:col-span-3">PDF atau gambar sehingga 50MB. Hanya kau yang boleh buka.</p>
+      </form>
+      {list.length ? <ul className="panel divide-y divide-line px-4">{list.map((d) => (
+        <li key={d.id} className="flex items-center gap-3 py-3"><FileText className="size-5 shrink-0 text-lamp" />
+          <div className="min-w-0 flex-1"><p className="font-medium">{d.kind}</p>{d.src ? <a href={d.src} target="_blank" rel="noreferrer" className="block truncate text-sm text-dim underline underline-offset-4 hover:text-ink">{d.name}</a> : <p className="truncate text-sm text-dim">{d.name}</p>}</div>
+          <Confirm title="Padam dokumen ini?" text={`${d.kind}: ${d.name}. Fail ini tak boleh dipulihkan.`} label="Padam dokumen" busy={busy} className="btn btn-icon" button={<Trash2 className="size-4" />} action={() => run(async () => { await ok(createClient().from("documents").delete().eq("id", d.id)); await removeFiles([d.path]); }, "Dokumen dipadam")} />
+        </li>))}</ul> : <p className="panel px-5 py-10 text-center text-dim">Belum ada dokumen. Simpan agreement dan PA di sini supaya senang dicari.</p>}
+    </section>
+  );
+}
+
 export function DeleteProject({ id, name, files }: { id: string; name: string; files: (string | null)[] }) {
   const { busy, run } = useSave(), router = useRouter();
-  return <Confirm title="Padam projek ini?" text={`${name}. Semua belanja, resit, gambar dan video projek ini akan hilang dan tak boleh dipulihkan. Rekod owner kekal.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Padam projek</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Projek dipadam")} />;
+  return <Confirm title="Padam projek ini?" text={`${name}. Semua belanja, resit, gambar, video dan dokumen projek ini akan hilang dan tak boleh dipulihkan. Rekod owner kekal.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Padam projek</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Projek dipadam")} />;
 }

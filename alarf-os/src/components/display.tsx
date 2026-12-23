@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { STATUSES, daysText, daysToSell, money, pct, rm, type Status } from "@/lib/calc";
+import { CalendarClock } from "lucide-react";
+import { STATUSES, day, daysText, daysToSell, expiries, leftText, money, pct, rm, type Status } from "@/lib/calc";
 import type { Project } from "@/lib/types";
 
 export const tone = (n: number | null) => (n === null ? "text-dim" : n < 0 ? "text-bad" : "text-good");
@@ -45,6 +46,21 @@ export function ProjectCard({ p }: { p: Project }) {
         </span>
       </span>
     </Link>
+  );
+}
+
+/** Agreements about to end. Nothing is drawn when there are none. */
+export function Expiries({ list, named }: { list: Project[]; named?: boolean }) {
+  const items = expiries(list);
+  if (!items.length) return null;
+  return (
+    <section aria-label="Agreement hampir tamat" className="panel mb-5 divide-y divide-line px-5 sm:px-7">
+      {items.map(({ p, what, end, left }) => (
+        <Link key={p.id + what} href={`/projek/${p.id}/edit`} className="group flex items-center gap-4 py-4"><CalendarClock className={`size-5 shrink-0 ${left <= 30 ? "text-bad" : "text-lamp"}`} />
+          <span className="min-w-0 flex-1"><span className="block font-medium">{what} <span className={left <= 30 ? "text-bad" : "text-lamp"}>{leftText(left)}</span></span><span className="block text-sm break-words text-dim">{named && `Projek ${p.no}, ${p.name} · `}{day(end)}</span></span>
+          <span className="text-sm text-dim group-hover:text-ink">Kemas kini</span></Link>
+      ))}
+    </section>
   );
 }
 

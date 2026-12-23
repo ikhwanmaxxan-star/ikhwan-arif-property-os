@@ -45,8 +45,8 @@ assert.ok(!second.ok); ok("the first account is created and a second is refused"
 // ------------------------------------------------------------ project 1: sold, with a new owner
 await page.goto("/projek/baru");
 await page.getByLabel("Nama projek").fill("Teres Taman Seri Bangi"); await page.getByLabel("Kawasan").fill("Bangi"); await page.getByLabel("Jenis rumah").selectOption("Teres 2 tingkat");
-await page.getByLabel("Harga deal").fill("dua ratus ribu"); await press("Simpan projek"); await said("Harga deal tak sah");
-await page.getByLabel("Harga deal").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-06-01"); await page.getByLabel("Harga sasaran").fill("430000");
+await page.getByLabel("Harga bersih owner").fill("dua ratus ribu"); await press("Simpan projek"); await said("Harga bersih owner tak sah");
+await page.getByLabel("Harga bersih owner").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-06-01"); await page.getByLabel("Harga sasaran").fill("430000");
 await page.getByLabel("Owner rumah").selectOption("new"); await page.getByLabel("Nama owner").fill("Pn. Contoh Satu"); await page.getByLabel("Telefon owner").fill("012-000 0001");
 await press("Simpan projek"); await page.waitForURL(/\/projek\/[0-9a-f-]{36}$/); await said("Projek 1");
 const one = page.url();
@@ -77,12 +77,28 @@ await clip.close(); writeFileSync(`${tmp}/klip.webm`, Buffer.from(bytes));
 await page.getByLabel("Fail video").setInputFiles(`${tmp}/klip.webm`); await page.locator("video").waitFor();
 await page.waitForFunction(() => document.querySelector("video").readyState >= 1); ok("a video link and an uploaded video both work");
 
+// ------------------------------------------------------------ net price, agreement dates and documents
+await page.goto(`${one}?tab=dokumen`); await page.getByLabel("Jenis dokumen").selectOption("Power of attorney");
+await page.getByLabel("Fail dokumen").setInputFiles(`${tmp}/nota.txt`); await press("Simpan dokumen"); await said("Guna fail PDF atau gambar");
+writeFileSync(`${tmp}/PA contoh.pdf`, "%PDF-1.4\n%contoh\n"); await page.getByLabel("Fail dokumen").setInputFiles(`${tmp}/PA contoh.pdf`); await press("Simpan dokumen");
+const pa = await page.getByRole("link", { name: "PA contoh.pdf" }).getAttribute("href"); assert.equal((await fetch(pa)).headers.get("content-type"), "application/pdf"); assert.ok(!(await fetch(pa.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("a signed document is kept privately and opens");
+const inDays = (n) => new Date(Date.now() + 288e5 + n * 864e5).toISOString().slice(0, 10), warn = page.getByRole("region", { name: "Agreement hampir tamat" });
+await page.goto(`${one}/edit`); await page.getByLabel("Agreement tamat").fill("2020-01-01"); await press("Simpan projek"); await said("tak boleh lebih awal daripada tarikh deal");
+await page.getByLabel("Agreement tamat").fill(inDays(61)); await page.getByLabel("Power of attorney tamat").fill(inDays(7)); await press("Simpan projek"); await page.waitForURL(one); await warn.getByText("tamat dalam 7 hari").waitFor(); assert.equal(await warn.getByRole("link").count(), 1);
+await said("Harga jual paling rendah tanpa rugi"); await said("RM324,900"); await shot("projek-belum-jual", true);
+await page.goto("/"); await warn.getByText("Projek 1, Teres Taman Seri Bangi").waitFor(); await shot("dashboard-amaran"); ok("an agreement about to end is flagged on the dashboard; the lowest safe price shows");
+await page.goto(`${one}?tab=belanja`);
+await press("Rekod belanja"); { const d = page.getByRole("dialog"); await d.getByLabel("Jumlah").fill("5000"); await d.getByLabel("Kategori").selectOption("Bayaran kepada owner"); await d.getByLabel("Dibayar kepada").fill("Pn. Contoh Satu"); await press("Simpan belanja", d); await d.waitFor({ state: "hidden" }); }
+await said("Ditolak daripada harga bersih"); await page.getByTestId("spent").getByText("RM49,900").waitFor(); await page.goto(one); await said("RM275,000"); await said("RM105,100");
+await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Edit belanja" }).first().click(); await page.getByRole("dialog").getByLabel("Bayaran ini").selectOption("tidak"); await press("Simpan belanja", page.getByRole("dialog")); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.goto(one); await said("RM100,100"); await said("RM329,900");
+await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Padam belanja" }).first().click(); await press("Padam", page.getByRole("dialog")); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
+
 // ------------------------------------------------------------ poster before and after the sale
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
 assert.doesNotMatch(await page.getByTestId("caption").innerText(), /terjual/i); await said("Projek ini belum terjual");
 await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Harga jual").fill("415000"); await page.getByLabel("Tarikh terjual").fill("2026-01-01"); await press("Simpan projek"); await said("Tarikh terjual tak boleh lebih awal");
-await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("27.7%"); await said("23 hari");
-await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 324,900 = 90,100");
+await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); assert.equal(await warn.count(), 0);
+await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 280,000 − 44,900 = 90,100, on 44,900 paid out");
 
 await page.goto("/tetapan"); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf");
 await page.getByLabel("No. SSM").fill("202600000000 (0000000-X)"); await page.getByLabel("Alamat").fill("Kondominium Contoh Yang Panjang, Jalan Contoh Permai 2, Bandar Contoh, 56000 Cheras, Kuala Lumpur"); await page.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await page.getByLabel("No. akaun bank").fill("0000000001");
@@ -109,7 +125,7 @@ sql(`insert into projects (user_id, no, name, area, status, deal_price, target_p
   insert into projects (user_id, no, name, area, status, deal_price, sale_price, deal_date, listed_date, sold_date) values ('${uid}', null, 'Flat Contoh', 'Seremban', 'Terjual', 90000, 84000, '2026-03-01', '2026-04-01', '2026-04-01');
   insert into expenses (user_id, project_id, spent_on, category, amount) select '${uid}', id, '2026-08-02', 'Bahan binaan', 10.10 from projects, generate_series(1, 1200) where no = 2;`);
 assert.equal(sql("select spent from project_summary where no = 2"), "12120.00");
-await page.goto("/"); await page.getByTestId("profit").getByText("RM84,100").waitFor(); await said("RM552,120"); await said("−RM6,000"); await shot("dashboard", true); ok("dashboard totals: a loss counts, estimates do not, 1,200 expenses are all counted");
+await page.goto("/"); await page.getByTestId("profit").getByText("RM84,100").waitFor(); await said("RM12,120"); await said("−RM6,000"); await shot("dashboard", true); ok("dashboard totals: a loss counts, estimates do not, 1,200 expenses are all counted");
 await page.goto("/projek?tapis=terjual"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2);
 await page.goto("/projek?tapis=belum"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2); await shot("projek-belum"); ok("sold and unsold filters");
 await page.goto("/owner"); await page.getByLabel("Cari owner").fill("0120000001"); await page.getByRole("link", { name: /Projek 1/ }).waitFor(); await shot("owner"); await page.getByLabel("Cari owner").fill("tiada"); await said("Tiada owner yang sepadan"); ok("owner list, search and linked project");
@@ -117,15 +133,15 @@ await page.goto("/owner"); await page.getByLabel("Cari owner").fill("0120000001"
 // ------------------------------------------------------------ phone
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
 const desk = page; page = watch(await phone.newPage());
-for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], ["/tetapan", "hp-tetapan"]]) {
+for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], ["/tetapan", "hp-tetapan"]]) {
   await page.goto(path); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name);
 }
 page = desk; ok("nothing is wider than a phone screen");
 
 // ------------------------------------------------------------ privacy and deleting
-for (const t of ["projects", "owners", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
+for (const t of ["projects", "owners", "documents", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
-assert.equal(sql("select count(*) from storage.objects"), "4");
+assert.equal(sql("select count(*) from storage.objects"), "5");
 await page.goto(one); await press("Padam projek"); await press("Padam", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
 assert.equal(sql("select count(*) from storage.objects"), "0"); assert.equal(sql("select count(*) from owners"), "1"); ok("deleting a project removes its files and keeps the owner");
 await page.goto(one); await said("Tak jumpa halaman ini");

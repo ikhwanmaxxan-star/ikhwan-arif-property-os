@@ -37,7 +37,7 @@ export function Owners({ list }: { list: Row[] }) {
       {shown.length ? <ul className="panel divide-y divide-line px-4 sm:px-5">{shown.map((o) => { const wa = waLink(o.phone); return (
         <li key={o.id} className="flex items-start gap-3 py-4">
           <div className="min-w-0 flex-1"><p className="font-semibold break-words">{o.name}</p><p className="text-sm break-words text-dim">{[o.phone, o.email].filter(Boolean).join(" · ") || "Tiada nombor telefon"}</p>
-            {o.deals.map((d) => <p key={d.id} className="mt-1 text-sm"><Link href={`/projek/${d.id}`} className="underline underline-offset-4">Projek {d.no}, {d.name}</Link> <span className="num text-dim">deal {rm(d.deal_price)}</span></p>)}
+            {o.deals.map((d) => <p key={d.id} className="mt-1 text-sm"><Link href={`/projek/${d.id}`} className="underline underline-offset-4">Projek {d.no}, {d.name}</Link> <span className="num text-dim">harga bersih {rm(d.deal_price)}</span></p>)}
             {o.notes && <p className="mt-1.5 text-sm break-words whitespace-pre-wrap text-dim">{o.notes}</p>}</div>
           <div className="-mr-2 flex">{wa && <a href={wa} target="_blank" rel="noreferrer" className="btn btn-icon" aria-label={`WhatsApp ${o.name}`} title="WhatsApp"><MessageCircle className="size-4" /></a>}
             <Dialog title="Edit owner" button={<Pencil className="size-4" />} label="Edit owner" className="btn btn-icon">{(close) => <OwnerForm o={o} close={close} />}</Dialog>

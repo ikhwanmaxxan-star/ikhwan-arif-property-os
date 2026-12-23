@@ -1,18 +1,24 @@
 /** Every figure and piece of wording that depends on a project's numbers. No imports, so the tests run it directly. */
 export const STATUSES = ["Deal", "Reno", "Untuk Dijual", "Terjual"] as const;
-export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
+export const OWNER_PAY = "Bayaran kepada owner";
+export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", OWNER_PAY, "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
+export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
-export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number };
+export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number; advance: number };
 export type Dates = { status: string; deal_date: string | null; listed_date: string | null; sold_date: string | null };
 
 const sen = (n: number) => Math.round(n * 100) / 100;
 
-/** Capital is the deal price plus every expense. Until the sale, the target price stands in and the result is an estimate. */
+/**
+ * The owner is paid a net price (deal_price) out of the sale, so capital is only the money paid out along the way.
+ * Payments to the owner that come off the net price (advance) are capital, but not an extra cost.
+ * floor is the lowest sale price without a loss. Until the sale, the target price stands in and the result is an estimate.
+ */
 export function money(p: Money) {
   const isSold = p.status === "Terjual", price = isSold ? p.sale_price : p.target_price;
-  const capital = sen(p.deal_price + p.spent), profit = price === null ? null : sen(price - capital);
-  return { capital, price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
+  const capital = sen(p.spent), cost = sen(p.spent - p.advance), floor = sen(Math.max(p.deal_price, p.advance) + cost), profit = price === null ? null : sen(price - floor);
+  return { capital, cost, floor, ownerDue: sen(Math.max(0, p.deal_price - p.advance)), price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
 }
 
 const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
@@ -51,6 +57,13 @@ export function day(iso: string | null) {
 }
 /** Today in Malaysia, whatever the device or server clock is set to. */
 export const today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+
+/** Agreements of unsold projects that end within 60 days or have ended, soonest first. */
+export function expiries<T extends { status: string; agreement_end: string | null; poa_end: string | null }>(list: T[], now = today()) {
+  return list.filter((p) => p.status !== "Terjual").flatMap((p) => ([["Agreement", p.agreement_end], ["Power of attorney", p.poa_end]] as const).flatMap(([what, end]) => (end ? [{ p, what, end, left: dayNo(end) - dayNo(now) }] : [])))
+    .filter((x) => x.left <= 60).sort((a, b) => a.left - b.left);
+}
+export const leftText = (n: number) => (n < 0 ? `dah tamat ${-n} hari lepas` : n === 0 ? "tamat hari ini" : `tamat dalam ${n} hari`);
 
 /** The player address for YouTube and Google Drive links; null for sites that can only be opened. */
 export function videoEmbed(link: string) {

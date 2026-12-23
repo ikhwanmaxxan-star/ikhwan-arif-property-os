@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
-import { Amount, Empty, Head, Mark, Progress, ProjectCard } from "@/components/display";
+import { Amount, Empty, Expiries, Head, Mark, Progress, ProjectCard } from "@/components/display";
 import { Masthead } from "@/components/masthead";
 import { money, pct, rm, totals } from "@/lib/calc";
 import { getProjects, getSettings } from "@/lib/data";
@@ -16,6 +16,7 @@ export default async function Page() {
     <>
       <Masthead s={settings} />
       <Head title="Dashboard">{add}</Head>
+      <Expiries list={list} named />
       <section className={`mb-5 grid gap-5 ${hero ? "lg:grid-cols-[1.15fr_1fr]" : ""}`}>
         <div className="panel flex flex-col justify-between gap-10 p-6 sm:p-8">
           <p className="text-dim">Untung terkumpul</p>
@@ -30,7 +31,7 @@ export default async function Page() {
         )}
       </section>
       <section className="panel mb-14 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-        {stat("Modal sedang jalan", <Amount n={t.active} />, `${t.open} projek belum terjual`)}
+        {stat("Modal sedang jalan", <Amount n={t.active} />, `${t.open} projek belum terjual, tak termasuk harga bersih owner`)}
         {stat("Purata ROI", pct(t.roi), "Jumlah untung ÷ jumlah modal")}
         {stat("Purata masa terjual", t.days === null ? "–" : `${t.days} hari`, "Dari iklan sampai terjual")}
       </section>

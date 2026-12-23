@@ -1,32 +1,45 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
-const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
+const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
 
 test("a sold project uses its sale price", () => {
-  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 250000, price: 320000, profit: 70000, roi: 28, estimate: false });
+  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 50000, cost: 50000, floor: 250000, ownerDue: 200000, price: 320000, profit: 70000, roi: 140, estimate: false });
 });
 test("an unsold project uses the target price and is an estimate", () => {
-  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 250000, price: 300000, profit: 50000, roi: 20, estimate: true });
+  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 50000, cost: 50000, floor: 250000, ownerDue: 200000, price: 300000, profit: 50000, roi: 100, estimate: true });
 });
 test("no price yet: no profit, not zero", () => {
   const m = money(p());
   assert.equal(m.profit, null); assert.equal(m.roi, null);
 });
 test("a loss is negative, and zero capital has no ROI", () => {
-  assert.equal(money(sold({ sale_price: 200000 })).roi, -20);
-  assert.equal(money(sold({ deal_price: 0, spent: 0 })).roi, null);
+  assert.equal(money(sold({ sale_price: 200000 })).roi, -100);
+  assert.equal(money(sold({ spent: 0 })).roi, null);
 });
 test("sen are not lost to rounding error", () => {
   assert.equal(money(sold({ deal_price: 0.1, spent: 0.2, sale_price: 0.3 })).profit, 0);
 });
 test("totals keep estimates out of earned profit", () => {
   const t = totals([sold(), sold({ deal_price: 100000, spent: 0, sale_price: 110000, sold_date: "2026-04-01" }), p({ target_price: 900000 })]);
-  assert.equal(t.active, 250000); assert.equal(t.profit, 80000); assert.equal(t.days, 12);
-  assert.equal(t.roi.toFixed(2), "22.86");
+  assert.equal(t.active, 50000); assert.equal(t.profit, 80000); assert.equal(t.days, 12);
+  assert.equal(t.roi.toFixed(2), "160.00");
   assert.deepEqual(totals([]), { active: 0, profit: 0, roi: null, days: null, sold: 0, open: 0 });
+});
+test("money paid early to the owner is capital, and lowers what is still owed, not the profit", () => {
+  const off = money(sold({ spent: 60000, advance: 10000 })), extra = money(sold({ spent: 60000 }));
+  assert.equal(off.capital, 60000); assert.equal(off.profit, 70000); assert.equal(off.ownerDue, 190000); assert.equal(off.floor, 250000);
+  assert.equal(extra.profit, 60000); assert.equal(extra.ownerDue, 200000); assert.equal(extra.floor, 260000);
+  assert.equal(money(sold({ deal_price: 5000, spent: 8000, advance: 8000 })).profit, 312000); // more paid than the net price
+});
+test("agreements are flagged from 60 days before they end, unless the house is sold", () => {
+  const f = (o) => expiries([p(o)], "2026-12-01").map((x) => [x.what, x.left]);
+  assert.deepEqual(f({ agreement_end: "2027-01-30", poa_end: "2026-12-08" }), [["Power of attorney", 7], ["Agreement", 60]]);
+  assert.deepEqual(f({ agreement_end: "2027-01-31" }), []); assert.deepEqual(f({ poa_end: "2026-11-28" }), [["Power of attorney", -3]]);
+  assert.deepEqual(expiries([sold({ poa_end: "2026-12-02" })], "2026-12-01"), []);
+  assert.equal(leftText(-3), "dah tamat 3 hari lepas"); assert.equal(leftText(0), "tamat hari ini"); assert.equal(leftText(7), "tamat dalam 7 hari");
 });
 test("days to sell", () => {
   assert.equal(daysToSell(sold()), 23);

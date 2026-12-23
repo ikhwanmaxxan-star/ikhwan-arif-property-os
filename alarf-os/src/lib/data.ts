@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
-import type { Expense, Media, Owner, Project, Settings } from "./types";
+import type { Doc, Expense, Media, Owner, Project, Settings } from "./types";
 
 const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 
@@ -25,15 +25,16 @@ export const getProjects = cache(async () => {
 export async function getProject(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { supabase } = await requireUser();
-  const [p, e, m] = await Promise.all([
+  const [p, e, m, f] = await Promise.all([
     supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
     supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }),
     supabase.from("media").select("*").eq("project_id", id).order("created_at"),
+    supabase.from("documents").select("*").eq("project_id", id).order("created_at"),
   ]);
-  const project = must<Project | null>(p), expenses = must<Expense[]>(e), media = must<Media[]>(m);
+  const project = must<Project | null>(p), expenses = must<Expense[]>(e), media = must<Media[]>(m), docs = must<Doc[]>(f);
   if (!project) return null;
-  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path)]);
-  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })) };
+  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path)]);
+  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })) };
 }
 
 export async function getOwners() {
