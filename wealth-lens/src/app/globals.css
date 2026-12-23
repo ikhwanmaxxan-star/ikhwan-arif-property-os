@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@import "@fontsource-variable/manrope/wght.css";
+
+:root {
+  color-scheme: dark;
+  --bg: #0b1220; --panel: #111c30; --raised: #1a2842; --line: rgb(148 163 184 / 0.15); --field: rgb(148 163 184 / 0.55);
+  --ink: #f8fafc; --dim: #a3b1c6; --accent: #10b981; --accent-ink: #04150e; --gold: #d4af73; --pos: #34d399; --neg: #f87171;
+  --shadow: 0 1px 0 rgb(255 255 255 / 0.03) inset, 0 20px 40px -28px rgb(0 0 0 / 0.7);
+}
+:root[data-theme="light"] {
+  color-scheme: light;
+  --bg: #f8fafc; --panel: #ffffff; --raised: #eef2f7; --line: #e2e8f0; --field: #8494aa;
+  --ink: #0b1220; --dim: #526177; --accent: #047857; --accent-ink: #ffffff; --gold: #86621f; --pos: #047857; --neg: #be3a34;
+  --shadow: 0 1px 2px rgb(11 18 32 / 0.04), 0 18px 36px -28px rgb(11 18 32 / 0.22);
+}
+@theme inline {
+  --font-sans: "Manrope Variable", system-ui, sans-serif;
+  --color-bg: var(--bg); --color-panel: var(--panel); --color-raised: var(--raised); --color-line: var(--line); --color-field: var(--field);
+  --color-ink: var(--ink); --color-dim: var(--dim); --color-accent: var(--accent); --color-accent-ink: var(--accent-ink); --color-gold: var(--gold); --color-pos: var(--pos); --color-neg: var(--neg);
+}
+
+html { -webkit-text-size-adjust: 100%; }
+/* Presentation mode is read from across a table: every rem-based size grows together. */
+html[data-present] { font-size: 112.5%; }
+@media (min-width: 1100px) { html[data-present] { font-size: 118%; } }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-sans); font-size: 0.9375rem; line-height: 1.5; -webkit-font-smoothing: antialiased; -webkit-tap-highlight-color: transparent; }
+h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; font-weight: 600; }
+p { text-wrap: pretty; }
+button, [role="button"], [role="option"], summary, label:has(input) { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.45; }
+:focus-visible { outline: 2px solid var(--gold); outline-offset: 2px; }
+::selection { background: rgb(212 175 115 / 0.35); }
+.num { font-variant-numeric: tabular-nums; }
+.figure { letter-spacing: -0.04em; font-weight: 600; line-height: 1.02; }
+
+@layer components {
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 1.125rem; box-shadow: var(--shadow); }
+  .input { width: 100%; min-height: 2.75rem; padding: 0 0.875rem; border-radius: 0.75rem; border: 1px solid var(--field); background: var(--bg); color: var(--ink); font-size: max(16px, 0.9375rem); }
+  textarea.input { padding-block: 0.625rem; }
+  .input:focus { outline: 2px solid var(--gold); outline-offset: 0; }
+  .input::placeholder { color: var(--dim); }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; min-height: 2.75rem; padding: 0 1.125rem; border-radius: 0.75rem; font-weight: 600; font-size: 0.875rem; white-space: nowrap; border: 1px solid var(--line); background: var(--raised); transition: background 0.18s, border-color 0.18s, transform 0.18s; }
+  .btn:hover:not(:disabled) { border-color: var(--field); }
+  .btn:active:not(:disabled) { transform: scale(0.98); }
+  .btn-main { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+  .btn-main:hover:not(:disabled) { background: color-mix(in oklab, var(--accent) 88%, var(--ink)); border-color: transparent; }
+  .btn-ghost { background: transparent; border-color: transparent; }
+  .btn-ghost:hover:not(:disabled) { background: var(--raised); border-color: transparent; }
+  .btn-icon { width: 2.75rem; padding: 0; }
+  .btn-danger { color: var(--neg); }
+  .th { padding: 0.75rem 0.875rem; text-align: right; font-size: 0.75rem; font-weight: 600; color: var(--dim); white-space: nowrap; }
+  .td { padding: 0.875rem; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; border-top: 1px solid var(--line); }
+  .th:first-child, .td:first-child { text-align: left; }
+}
+/* Phones and iPads hide scrollbars, so wide tables fade at the edge that has more. */
+.scroll-x { overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
+.no-bar { scrollbar-width: none; }
+.no-bar::-webkit-scrollbar { display: none; }
+.rise { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } }
+@keyframes fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; } }
