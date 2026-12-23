@@ -1,0 +1,117 @@
+/** Every figure and piece of wording that depends on a project's numbers. No imports, so the tests run it directly. */
+export const STATUSES = ["Deal", "Reno", "Untuk Dijual", "Terjual"] as const;
+export const OWNER_PAY = "Bayaran kepada owner";
+export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", OWNER_PAY, "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
+/** Categories that count against the renovation budget. The database view project_summary lists the same four. */
+export const RENO = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan"];
+/** What happens between a booking and the money arriving. */
+export const SALE_STEPS = [["sold_date", "Booking"], ["spa_date", "SPA"], ["loan_date", "Loan lulus"], ["paid_date", "Duit masuk"]] as const;
+export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
+export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
+export type Status = (typeof STATUSES)[number];
+export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number; advance: number };
+export type Dates = { status: string; deal_date: string | null; listed_date: string | null; sold_date: string | null };
+
+const sen = (n: number) => Math.round(n * 100) / 100;
+
+/**
+ * The owner is paid a net price (deal_price) out of the sale, so capital is only the money paid out along the way.
+ * Payments to the owner that come off the net price (advance) are capital, but not an extra cost.
+ * floor is the lowest sale price without a loss. Until the sale, the target price stands in and the result is an estimate.
+ */
+export function money(p: Money) {
+  const isSold = p.status === "Terjual", price = isSold ? p.sale_price : p.target_price;
+  const capital = sen(p.spent), cost = sen(p.spent - p.advance), floor = sen(Math.max(p.deal_price, p.advance) + cost), profit = price === null ? null : sen(price - floor);
+  return { capital, cost, floor, ownerDue: sen(Math.max(0, p.deal_price - p.advance)), price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
+}
+
+/** Renovation spending against its budget: "near" from 80%, "over" once it is passed. Null when no budget is set. */
+export function budget(p: { reno_budget: number | null; reno_spent: number }) {
+  if (!p.reno_budget) return null;
+  const used = (p.reno_spent * 100) / p.reno_budget, left = sen(p.reno_budget - p.reno_spent);
+  return { limit: p.reno_budget, spent: p.reno_spent, left, used, level: left < 0 ? "over" as const : used >= 80 ? "near" as const : "ok" as const };
+}
+
+const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
+/** From advertising to sold, or from the deal when asked or when there is no advertising date. Null unless sold. */
+export function daysToSell(p: Dates, from: "listed" | "deal" = "listed") {
+  const start = from === "listed" ? (p.listed_date ?? p.deal_date) : p.deal_date;
+  return p.status === "Terjual" && start && p.sold_date ? dayNo(p.sold_date) - dayNo(start) : null;
+}
+export const daysText = (n: number) => (n === 0 ? "Hari yang sama" : `${n} hari`);
+
+/** Where a sale has got to. Null while the house is unsold. */
+export function saleStep(p: { status: string; sold_date: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null }, now = today()) {
+  if (p.status !== "Terjual" || !p.sold_date) return null;
+  const last = SALE_STEPS.filter(([k]) => p[k]).at(-1)!;
+  return { label: last[1], received: Boolean(p.paid_date), days: Math.max(0, dayNo(now) - dayNo(p.sold_date)) };
+}
+/** How long an unsold house has waited since the first of its two agreements was signed: "long" from 90 days, "late" from 180. */
+export function waiting(p: { status: string; agreement_signed: string | null; poa_signed: string | null }, now = today()) {
+  const since = [p.agreement_signed, p.poa_signed].filter((d) => d !== null).sort()[0];
+  if (p.status === "Terjual" || !since || since > now) return null;
+  const days = dayNo(now) - dayNo(since);
+  return { since, days, level: days >= 180 ? "late" as const : days >= 90 ? "long" as const : "ok" as const };
+}
+
+export function totals(list: (Money & Dates & { paid_date: string | null })[]) {
+  const done = list.filter((p) => p.status === "Terjual"), open = list.filter((p) => p.status !== "Terjual");
+  const sum = (a: number[]) => sen(a.reduce((n, v) => n + v, 0));
+  const profit = sum(done.map((p) => money(p).profit ?? 0)), capital = sum(done.map((p) => money(p).capital));
+  const due = done.filter((p) => !p.paid_date), pending = sum(due.map((p) => money(p).profit ?? 0));
+  const days = done.map((p) => daysToSell(p)).filter((d) => d !== null);
+  return { active: sum([...open, ...due].map((p) => money(p).capital)), profit, received: sen(profit - pending), pending, due: due.length, roi: capital > 0 ? (profit * 100) / capital : null, days: days.length ? Math.round(sum(days) / days.length) : null, sold: done.length, open: open.length };
+}
+
+/** "RM 12,500.50" → 12500.5. Anything unclear is refused rather than guessed. */
+export function readRM(s: string) {
+  const t = s.replace(/^\s*RM/i, "").replace(/[,\s]/g, "");
+  return /^\d{1,11}(\.\d{1,2})?$/.test(t) ? Number(t) : null;
+}
+export function rm(n: number | null | undefined) {
+  if (n === null || n === undefined) return "–";
+  const v = Math.abs(n).toLocaleString("en-MY", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? "−" : ""}RM${v}`;
+}
+export const pct = (n: number | null) => (n === null ? "–" : `${n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`);
+
+const MONTHS = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogos", "Sep", "Okt", "Nov", "Dis"];
+export function day(iso: string | null) {
+  if (!iso) return "–";
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+/** Today in Malaysia, whatever the device or server clock is set to. */
+export const today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+
+/** Agreements of unsold projects that end within 60 days or have ended, soonest first. */
+export function expiries<T extends { status: string; agreement_end: string | null; poa_end: string | null }>(list: T[], now = today()) {
+  return list.filter((p) => p.status !== "Terjual").flatMap((p) => ([["Agreement", p.agreement_end], ["Power of attorney", p.poa_end]] as const).flatMap(([what, end]) => (end ? [{ p, what, end, left: dayNo(end) - dayNo(now) }] : [])))
+    .filter((x) => x.left <= 60).sort((a, b) => a.left - b.left);
+}
+export const leftText = (n: number) => (n < 0 ? `dah tamat ${-n} hari lepas` : n === 0 ? "tamat hari ini" : `tamat dalam ${n} hari`);
+
+/** The player address for YouTube and Google Drive links; null for sites that can only be opened. */
+export function videoEmbed(link: string) {
+  let u: URL;
+  try { u = new URL(link); } catch { return null; }
+  const host = u.hostname.replace(/^(www|m)\./, ""), parts = u.pathname.split("/").filter(Boolean);
+  const id = host === "youtu.be" ? parts[0] : host === "youtube.com" ? (parts[0] === "watch" ? u.searchParams.get("v") : ["shorts", "embed", "live"].includes(parts[0]) ? parts[1] : null) : null;
+  if (id && /^[\w-]{11}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+  if (host === "drive.google.com" && parts[0] === "file" && /^[\w-]+$/.test(parts[2] ?? "")) return `https://drive.google.com/file/d/${parts[2]}/preview`;
+  return null;
+}
+
+export function waLink(phone: string | null) {
+  const d = (phone ?? "").replace(/\D/g, "").replace(/^0/, "60");
+  return d.length >= 9 ? `https://wa.me/${d}` : null;
+}
+
+export function caption(p: Dates & { name: string; area: string | null; sale_price: number | null }, s: { company: string; phone: string | null; handle: string | null }, days: number | null, showPrice: boolean) {
+  const sold = p.status === "Terjual", place = p.area ? ` di ${p.area}` : "";
+  const lines = sold
+    ? [`TERJUAL! ${p.name}${p.area && !p.name.includes(p.area) ? `, ${p.area}` : ""}`, "", "Dari rumah lama kepada rumah yang sedia diduduki.", ...(days === null ? [] : [days === 0 ? "Terjual pada hari yang sama." : `Terjual dalam masa ${days} hari.`]), ...(showPrice && p.sale_price ? [`Harga jual: ${rm(p.sale_price)}`] : [])]
+    : [`Sebelum dan selepas: ${p.name}`, "", `Satu lagi projek ubah suai kami${place}.`];
+  const contact = [s.phone && `WhatsApp ${s.phone}`, s.handle].filter(Boolean).join(" · ");
+  return [...lines, "", "Ada rumah lama yang nak dilepaskan? Hubungi kami.", s.company, ...(contact ? [contact] : []), "", "#SebelumSelepas #FlipRumah #RumahMalaysia #Hartanah"].join("\n");
+}

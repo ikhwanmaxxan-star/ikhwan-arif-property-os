@@ -1,0 +1,15 @@
+import type { Status } from "./calc";
+export type Project = {
+  id: string; no: number; name: string; area: string | null; address: string | null; property_type: string | null; status: Status;
+  deal_price: number; target_price: number | null; sale_price: number | null; deal_date: string | null; listed_date: string | null; sold_date: string | null; agreement_end: string | null; poa_end: string | null; agreement_signed: string | null; poa_signed: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null;
+  owner_id: string | null; notes: string | null; spent: number; advance: number; reno_budget: number | null; reno_spent: number; owner_name: string | null; owner_phone: string | null; cover_path: string | null; cover?: string;
+};
+export type Expense = { id: string; project_id: string; spent_on: string; category: string; amount: number; advance: boolean; paid_to: string | null; notes: string | null; receipt_path: string | null; receipt?: string };
+export type Media = { id: string; project_id: string; kind: "before" | "after" | "video"; path: string | null; url: string | null; caption: string | null; src?: string };
+export type Doc = { id: string; project_id: string; kind: string; name: string; path: string; created_at: string; src?: string };
+export type Voucher = {
+  id: string; project_id: string; expense_id: string; no: number; paid_on: string; amount: number; payee: string; payee_id: string | null; payee_bank: string | null; payee_account: string | null;
+  method: string; reference: string | null; description: string; slip_path: string | null; voided_at: string | null; void_reason: string | null; created_at: string; slip?: string;
+};
+export type Owner = { id: string; name: string; phone: string | null; email: string | null; notes: string | null };
+export type Settings = { company: string; phone: string | null; handle: string | null; ssm: string | null; address: string | null; bank_name: string | null; bank_account: string | null; logo_path: string | null; logo?: string };

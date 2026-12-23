@@ -1,0 +1,64 @@
+import "server-only";
+import { cache } from "react";
+import { requireUser } from "./supabase/server";
+import type { Doc, Expense, Media, Owner, Project, Settings, Voucher } from "./types";
+
+const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+
+/** Every row, however many: the database hands over at most 1,000 at a time. */
+async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const out: T[] = [];
+  for (;;) { const rows = must<T[]>(await page(out.length, out.length + 999)); out.push(...rows); if (!rows.length) return out; }
+}
+
+/** Links to private files, valid for a day. A file that is missing simply has no link. */
+async function links(paths: (string | null | undefined)[]) {
+  const list = [...new Set(paths.filter((p): p is string => Boolean(p)))], out = new Map<string, string>();
+  if (!list.length) return out;
+  const { supabase } = await requireUser();
+  const { data } = await supabase.storage.from("files").createSignedUrls(list, 86400);
+  data?.forEach((d) => { if (d.path && d.signedUrl) out.set(d.path, d.signedUrl); });
+  return out;
+}
+
+export const getProjects = cache(async () => {
+  const { supabase } = await requireUser();
+  const list = must<Project[]>(await supabase.from("project_summary").select("*").order("no", { ascending: false }));
+  const l = await links(list.map((p) => p.cover_path));
+  return list.map((p) => ({ ...p, cover: l.get(p.cover_path ?? "") }));
+});
+
+export async function getProject(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { supabase } = await requireUser();
+  const [p, expenses, m, f, vouchers] = await Promise.all([
+    supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
+    all<Expense>((a, b) => supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
+    supabase.from("media").select("*").eq("project_id", id).order("created_at"),
+    supabase.from("documents").select("*").eq("project_id", id).order("created_at"),
+    all<Voucher>((a, b) => supabase.from("vouchers").select("*").eq("project_id", id).order("no").range(a, b)),
+  ]);
+  const project = must<Project | null>(p), media = must<Media[]>(m), docs = must<Doc[]>(f);
+  if (!project) return null;
+  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((x) => x.slip_path)]);
+  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
+}
+
+/** Everything, for the Excel file. */
+export async function getRecords() {
+  const { supabase } = await requireUser();
+  const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
+  const [settings, projects, expenses, owners, media, docs, vouchers] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers")]);
+  return { settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers };
+}
+
+export async function getOwners() {
+  const { supabase } = await requireUser();
+  return must<Owner[]>(await supabase.from("owners").select("id,name,phone,email,notes").order("name"));
+}
+
+export const getSettings = cache(async (): Promise<Settings> => {
+  const { supabase } = await requireUser();
+  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null };
+  return { ...s, logo: (await links([s.logo_path])).get(s.logo_path ?? "") };
+});
