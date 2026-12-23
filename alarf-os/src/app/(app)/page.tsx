@@ -1,18 +1,20 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Amount, Empty, Head, Mark, Progress, ProjectCard } from "@/components/display";
+import { Masthead } from "@/components/masthead";
 import { money, pct, rm, totals } from "@/lib/calc";
-import { getProjects } from "@/lib/data";
+import { getProjects, getSettings } from "@/lib/data";
 
 export default async function Page() {
-  const list = await getProjects(), t = totals(list);
+  const [list, settings] = await Promise.all([getProjects(), getSettings()]), t = totals(list);
   const add = <Link href="/projek/baru" className="btn btn-main"><Plus className="size-4" />Projek baru</Link>;
-  if (!list.length) return <><Head title="Dashboard" /><Empty title="Mula dengan projek pertama" text="Masukkan harga deal, kemudian rekod setiap belanja. Untung dan ROI dikira sendiri.">{add}</Empty></>;
+  if (!list.length) return <><Masthead s={settings} /><Head title="Dashboard" /><Empty title="Mula dengan projek pertama" text="Masukkan harga deal, kemudian rekod setiap belanja. Untung dan ROI dikira sendiri.">{add}</Empty></>;
   const open = list.filter((p) => p.status !== "Terjual"), sold = list.filter((p) => p.status === "Terjual").sort((a, b) => b.sold_date!.localeCompare(a.sold_date!));
   const top = Math.max(1, ...sold.map((p) => Math.abs(money(p).profit ?? 0))), hero = list.find((p) => p.cover);
   const stat = (k: string, v: React.ReactNode, note: string) => <div className="px-5 py-5 sm:px-7 sm:py-6"><p className="text-sm text-dim">{k}</p><p className="figure mt-3 text-3xl">{v}</p><p className="mt-3 text-[13px] text-dim">{note}</p></div>;
   return (
     <>
+      <Masthead s={settings} />
       <Head title="Dashboard">{add}</Head>
       <section className={`mb-5 grid gap-5 ${hero ? "lg:grid-cols-[1.15fr_1fr]" : ""}`}>
         <div className="panel flex flex-col justify-between gap-10 p-6 sm:p-8">

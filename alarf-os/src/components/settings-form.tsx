@@ -21,7 +21,7 @@ export function SettingsForm({ s }: { s: Settings }) {
           if (logo) await removeFiles([s.logo_path]);
         }, "Tetapan disimpan");
       }}>
-        <p className="text-dim">Maklumat ini dipaparkan pada poster dan caption.</p>
+        <p className="text-dim">Maklumat ini dipaparkan di headline Dashboard, poster dan caption.</p>
         <Field label="Nama syarikat"><input name="company" required maxLength={80} defaultValue={s.company} className="field" /></Field>
         <Field label="Telefon"><input name="phone" type="tel" maxLength={30} defaultValue={s.phone ?? ""} className="field" /></Field>
         <Field label="Akaun medsos" hint="Contoh: @alarfproperty"><input name="handle" maxLength={60} defaultValue={s.handle ?? ""} className="field" /></Field>

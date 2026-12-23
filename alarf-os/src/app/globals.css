@@ -28,7 +28,13 @@ button, [role="button"], summary { cursor: pointer; }
 button:disabled { cursor: default; opacity: 0.5; }
 
 @layer components {
-  .panel { background: linear-gradient(#1b1e1d, #161918); border-radius: 20px; box-shadow: inset 0 0 0 1px var(--color-line), 0 24px 48px -32px #000; }
+  .panel { border: 1px solid transparent; border-radius: 20px; box-shadow: 0 24px 48px -32px #000;
+    background: linear-gradient(#1b1e1d, #161918) padding-box, linear-gradient(150deg, #5b6663, var(--color-line) 28%, var(--color-line) 72%, #4a4330) border-box; }
+  @media (hover: hover) { .panel { background: linear-gradient(#1b1e1d, #161918) padding-box, radial-gradient(340px at var(--mx, -999px) var(--my, -999px), #f4b94a, transparent) fixed border-box, linear-gradient(150deg, #5b6663, var(--color-line) 28%, var(--color-line) 72%, #4a4330) border-box; } }
+  .wordmark { font-stretch: 125%; font-weight: 700; line-height: 0.86; letter-spacing: -0.03em; }
+  .masthead { --scan: 42%; transition: --scan 0.45s cubic-bezier(0.2, 0.7, 0.2, 1); animation: scan 2.2s 0.2s cubic-bezier(0.6, 0, 0.2, 1) backwards; }
+  .scan-lit { clip-path: inset(0 0 0 var(--scan)); }
+  .scan-line { position: absolute; inset: -14px auto 0 var(--scan); width: 2px; margin-left: -1px; background: linear-gradient(transparent, #ffe2a3 22%); box-shadow: 0 0 18px 2px #f4b94a; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 14px; white-space: nowrap; background: var(--color-raised); transition: background 0.2s, transform 0.2s; }
   .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn:hover:not(:disabled) { background: var(--color-line); }
@@ -50,6 +56,8 @@ button:disabled { cursor: default; opacity: 0.5; }
   .rise { animation: rise 0.6s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
   .grow { transform-origin: left; animation: grow 0.9s 0.15s cubic-bezier(0.2, 0.7, 0.2, 1) backwards; }
 }
+@property --scan { syntax: "<percentage>"; inherits: true; initial-value: 42%; }
+@keyframes scan { from { --scan: 100%; } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes grow { from { transform: scaleX(0); } }
 dialog { margin: auto; color: inherit; background: var(--color-panel); border: 1px solid var(--color-line); border-radius: 24px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }

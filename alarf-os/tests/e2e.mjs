@@ -125,7 +125,7 @@ await page.goto(one); await press("Padam projek"); await press("Padam", page.get
 assert.equal(sql("select count(*) from storage.objects"), "0"); assert.equal(sql("select count(*) from owners"), "1"); ok("deleting a project removes its files and keeps the owner");
 await page.goto(one); await said("Tak jumpa halaman ini");
 await page.goto("/tetapan"); await press("Log keluar"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("salah-salah-1"); await press("Log masuk"); await said("Email atau kata laluan salah");
-await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Log masuk"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); ok("sign out and in");
+await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Log masuk"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); await page.getByRole("region", { name: "Tentang syarikat" }).getByText("Dimiliki sepenuhnya oleh Ikhwan Arif").waitFor(); ok("sign out and in; the company headline names the owner");
 
 await browser.close();
 const real = problems.filter((p) => !/404|status of 400/.test(p)); // the missing page and the wrong password, both on purpose
