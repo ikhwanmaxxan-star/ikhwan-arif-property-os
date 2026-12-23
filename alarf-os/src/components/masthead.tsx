@@ -1,6 +1,8 @@
 "use client";
 
-import type { PointerEvent } from "react";
+import { useState, type PointerEvent } from "react";
+import { ChevronDown, Copy } from "lucide-react";
+import { toast } from "sonner";
 import type { Settings } from "@/lib/types";
 
 export const OWNER = "Ikhwan Arif";
@@ -33,19 +35,24 @@ function Terrace({ lit }: { lit: boolean }) {
 
 /** Company headline. The light line is the renovation: plans on its left, finished homes on its right. It follows the pointer. */
 export function Masthead({ s }: { s: Settings }) {
+  const [open, setOpen] = useState(false);
   const move = (e: PointerEvent<HTMLElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--scan", `${Math.min(97, Math.max(3, ((e.clientX - r.left) * 100) / r.width))}%`);
   };
-  const facts = [["Syarikat", s.company], ["Telefon", s.phone], ["Medsos", s.handle]].filter(([, v]) => v);
+  const facts = [["Syarikat", s.company], ["No. SSM", s.ssm], ["Telefon", s.phone], ["Medsos", s.handle]].filter(([, v]) => v);
+  const copy = async () => { try { await navigator.clipboard.writeText(s.bank_account!); toast.success("No. akaun disalin"); } catch { toast.error("Tak dapat salin. Tekan lama pada nombor untuk salin."); } };
   return (
     <section aria-label="Tentang syarikat" onPointerMove={move} className="masthead panel mb-10 overflow-hidden">
-      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 px-6 pt-7 pb-6 sm:px-9 sm:pt-9">
-        <div className="min-w-0">
-          <p className="wordmark text-[clamp(3.25rem,15vw,7.5rem)]">{wordmark(s.company)}</p>
-          <p className="mt-4 text-lg sm:text-xl">Dimiliki sepenuhnya oleh <span className="font-semibold text-lamp">{OWNER}</span></p>
-        </div>
-        <dl className="grid grid-cols-2 gap-x-8 gap-y-4 text-sm">{facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-dim">{k}</dt><dd className="mt-0.5 font-medium break-words">{v}</dd></div>)}</dl>
+      <div className="px-6 pt-7 pb-6 sm:px-9 sm:pt-9">
+        <p className="wordmark text-[clamp(3.25rem,15vw,7.5rem)]">{wordmark(s.company)}</p>
+        <p className="mt-4 text-lg sm:text-xl">Dimiliki sepenuhnya oleh <span className="font-semibold text-lamp">{OWNER}</span></p>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="maklumat-syarikat" className="btn mt-5 lg:hidden">Maklumat syarikat<ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /></button>
+        <dl id="maklumat-syarikat" className={`${open ? "grid" : "hidden"} mt-6 grid-cols-2 gap-x-8 gap-y-4 text-sm lg:flex lg:flex-wrap lg:gap-x-12`}>
+          {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-dim">{k}</dt><dd className="mt-0.5 font-medium break-words">{v}</dd></div>)}
+          {s.bank_account && <div className="col-span-2"><dt className="text-dim">{s.bank_name ?? "Akaun bank"}</dt><dd className="num mt-0.5 flex items-center gap-1 font-medium">{s.bank_account}<button type="button" onClick={copy} aria-label="Salin no. akaun" className="btn btn-icon -my-2.5"><Copy className="size-4" /></button></dd></div>}
+          {s.address && <div className="col-span-2 lg:max-w-sm"><dt className="text-dim">Alamat</dt><dd className="mt-0.5 font-medium break-words whitespace-pre-line">{s.address}</dd></div>}
+        </dl>
       </div>
       <div className="relative h-36 sm:h-52" aria-hidden>
         <Terrace lit={false} />

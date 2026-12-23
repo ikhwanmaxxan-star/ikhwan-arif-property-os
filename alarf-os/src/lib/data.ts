@@ -43,6 +43,6 @@ export async function getOwners() {
 
 export const getSettings = cache(async (): Promise<Settings> => {
   const { supabase } = await requireUser();
-  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,logo_path").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, logo_path: null };
+  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null };
   return { ...s, logo: (await links([s.logo_path])).get(s.logo_path ?? "") };
 });

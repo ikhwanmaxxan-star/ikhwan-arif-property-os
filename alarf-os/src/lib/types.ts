@@ -7,4 +7,4 @@ export type Project = {
 export type Expense = { id: string; project_id: string; spent_on: string; category: string; amount: number; paid_to: string | null; notes: string | null; receipt_path: string | null; receipt?: string };
 export type Media = { id: string; project_id: string; kind: "before" | "after" | "video"; path: string | null; url: string | null; caption: string | null; src?: string };
 export type Owner = { id: string; name: string; phone: string | null; email: string | null; notes: string | null };
-export type Settings = { company: string; phone: string | null; handle: string | null; logo_path: string | null; logo?: string };
+export type Settings = { company: string; phone: string | null; handle: string | null; ssm: string | null; address: string | null; bank_name: string | null; bank_account: string | null; logo_path: string | null; logo?: string };

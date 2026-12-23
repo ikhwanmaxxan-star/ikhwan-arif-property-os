@@ -17,14 +17,20 @@ export function SettingsForm({ s }: { s: Settings }) {
         run(async () => {
           if (!text("company")) throw new Error("Masukkan nama syarikat.");
           const db = createClient(), { data } = await db.auth.getUser(), logo = file?.size ? await upload(file, "logo") : null;
-          await ok(db.from("settings").upsert({ user_id: data.user?.id, company: text("company"), phone: text("phone"), handle: text("handle"), logo_path: logo ?? s.logo_path }));
+          await ok(db.from("settings").upsert({ user_id: data.user?.id, company: text("company"), phone: text("phone"), handle: text("handle"), ssm: text("ssm"), address: text("address"), bank_name: text("bank_name"), bank_account: text("bank_account"), logo_path: logo ?? s.logo_path }));
           if (logo) await removeFiles([s.logo_path]);
         }, "Tetapan disimpan");
       }}>
-        <p className="text-dim">Maklumat ini dipaparkan di headline Dashboard, poster dan caption.</p>
+        <p className="text-dim">Nama, telefon, medsos dan logo keluar pada poster. SSM, alamat dan akaun bank hanya di Dashboard kau.</p>
         <Field label="Nama syarikat"><input name="company" required maxLength={80} defaultValue={s.company} className="field" /></Field>
         <Field label="Telefon"><input name="phone" type="tel" maxLength={30} defaultValue={s.phone ?? ""} className="field" /></Field>
         <Field label="Akaun medsos" hint="Contoh: @alarfproperty"><input name="handle" maxLength={60} defaultValue={s.handle ?? ""} className="field" /></Field>
+        <Field label="No. SSM"><input name="ssm" maxLength={60} defaultValue={s.ssm ?? ""} className="field" /></Field>
+        <Field label="Alamat"><textarea name="address" rows={3} maxLength={300} defaultValue={s.address ?? ""} className="field" /></Field>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Field label="Bank"><input name="bank_name" maxLength={60} defaultValue={s.bank_name ?? ""} className="field" /></Field>
+          <Field label="No. akaun bank"><input name="bank_account" inputMode="numeric" maxLength={40} defaultValue={s.bank_account ?? ""} className="field" /></Field>
+        </div>
         <Field label="Logo" hint="PNG tanpa latar belakang paling sesuai"><input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="field text-sm!" /></Field>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {s.logo && <img src={s.logo} alt="Logo sekarang" className="h-16 w-fit rounded-[10px] bg-raised object-contain p-2" />}

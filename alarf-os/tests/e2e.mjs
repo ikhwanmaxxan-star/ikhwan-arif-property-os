@@ -84,7 +84,12 @@ await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Te
 await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("27.7%"); await said("23 hari");
 await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 324,900 = 90,100");
 
-await page.goto("/tetapan"); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf"); await press("Simpan tetapan"); await said("Tetapan disimpan");
+await page.goto("/tetapan"); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf");
+await page.getByLabel("No. SSM").fill("202600000000 (0000000-X)"); await page.getByLabel("Alamat").fill("Kondominium Contoh Yang Panjang, Jalan Contoh Permai 2, Bandar Contoh, 56000 Cheras, Kuala Lumpur"); await page.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await page.getByLabel("No. akaun bank").fill("0000000001");
+await press("Simpan tetapan"); await said("Tetapan disimpan");
+await page.goto("/"); const about = page.getByRole("region", { name: "Tentang syarikat" });
+for (const t of ["202600000000 (0000000-X)", "Bank Contoh", "Kondominium Contoh"]) await about.getByText(t).waitFor();
+await press("Salin no. akaun", about); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "0000000001"); ok("company details show in the headline and the account number copies");
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
 assert.match(await page.getByTestId("caption").innerText(), /23 hari/);
 for (const d of ["Belah", "Jalur", "Penuh"]) for (const [s, w, h] of [["Post 4:5", 1080, 1350], ["Segi empat", 1080, 1080], ["Story 9:16", 1080, 1920]]) {
@@ -96,7 +101,7 @@ await press("Belah"); await press("Post 4:5"); await shot("poster");
 const pixels = () => page.locator("canvas").evaluate((c) => c.toDataURL().length + c.toDataURL().slice(4000, 9000)), was = await pixels(), box = await page.locator("canvas").boundingBox();
 await page.mouse.move(box.x + 60, box.y + 120); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y + 120, { steps: 4 }); await page.mouse.up(); assert.notEqual(await pixels(), was);
 await press("Dari deal"); assert.match(await page.getByTestId("caption").innerText(), /134 hari/); await page.getByLabel("Tunjuk harga jual").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
-await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); ok("nine posters download at the right size; dragging, days and price choices work");
+await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
 
 // ------------------------------------------------------------ the rest, added directly
 const uid = sql("select id from auth.users");
