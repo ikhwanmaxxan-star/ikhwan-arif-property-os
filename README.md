@@ -158,6 +158,9 @@ Answers owners who tap a Click-to-WhatsApp ad, qualifies them into Leads and han
 the Cloud API takes it off the phone. The partner needs the fields `messages` and `smb_message_echoes` sent to the address created in Settings. The payload field names
 come from published descriptions and must be checked against the partner's first real messages.
 
+**360dialog.** With `WHATSAPP_API_URL=https://waba-v2.360dialog.io/messages` and `WHATSAPP_KEY_HEADER=D360-API-KEY`, Settings shows **Connect WhatsApp**, which registers
+the address for the number (`POST /v1/configs/webhook`). A new API key at 360dialog removes the address there, so connect again after changing the key.
+
 **How it decides.** `src/app/api/whatsapp/[secret]` passes each event to `assistant_receive`, which drops everything that is not a chat from an ad marked "Owner ad".
 After six quiet seconds `src/lib/assistant/run.ts` asks Claude for one structured answer. `rules.ts` scores the owner, checks the reply (no value, promise, confirmed
 time or second question) and decides when a person is needed; `assistant_save_turn` has the last word on whether it may still be sent. A send with an uncertain result is never repeated.

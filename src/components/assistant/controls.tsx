@@ -3,13 +3,13 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bot, Copy, Hand, Loader2, Send, UserX } from "lucide-react";
+import { Bot, Copy, Hand, Loader2, Plug, Send, UserX } from "lucide-react";
 import { toast } from "sonner";
 import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
 import { AreaField, FormErrors, readForm, SubmitButton, TextField, useFormAction } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
-import { acceptAppointment, approveDraft, createAddress, handBack, markPersonal, rejectDraft, saveServices, sendReply, setAdUse, setMode, takeOver, unblock } from "@/lib/actions/assistant";
+import { acceptAppointment, approveDraft, connectWhatsApp, createAddress, handBack, markPersonal, rejectDraft, saveServices, sendReply, setAdUse, setMode, takeOver, unblock } from "@/lib/actions/assistant";
 import { cn } from "@/lib/utils";
 
 const MODES = [["Off", "Answers nobody"], ["Draft", "You approve each reply"], ["Live", "Replies by itself"]] as const;
@@ -115,6 +115,22 @@ export function MeetingForm({ chatId, now }: { chatId: string; now: string }) {
 }
 
 // ------------------------------------------------------------------ settings
+export function ConnectWhatsApp({ exists }: { exists: boolean }) {
+  const { pending, run } = useFormAction();
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">Tells 360dialog to deliver your messages to this app. It does not switch the assistant on.</p>
+      <Button variant={exists ? "outline" : "default"} disabled={pending} onClick={() => run(connectWhatsApp, () => { toast.success("WhatsApp is connected. Send a test message from an ad in a minute."); })}>
+        {pending ? <Loader2 className="animate-spin" /> : <Plug />}Connect WhatsApp
+      </Button>
+      <details className="text-sm">
+        <summary className="cursor-pointer text-muted-foreground">Give the address to your partner yourself</summary>
+        <div className="pt-3"><AddressBox exists={exists} /></div>
+      </details>
+    </div>
+  );
+}
+
 export function AddressBox({ exists }: { exists: boolean }) {
   const { pending, run } = useFormAction();
   const [address, setAddress] = useState("");

@@ -78,7 +78,7 @@ test("the checks accept a good conversation", async () => {
 
 // ---------------------------------------------------------------- a whole live turn, with the outside world played by the test
 import { alertText, handleEvent, runTurn } from "../src/lib/assistant/run.ts";
-import { sendText } from "../src/lib/assistant/whatsapp.ts";
+import { canConnect, registerWebhook, sendText } from "../src/lib/assistant/whatsapp.ts";
 
 function world({ claim = { facts: {}, services: "x", lines: [client("Salam")], number_id: "777", contact: "MY.a", phone: "60123" }, save = { send: true, message_id: "r1" }, ask = asked(turn(INTRO)).ask, send = { ok: true, wa_id: "w1" }, receive, alert = true } = {}) {
   const log = [];
@@ -144,7 +144,7 @@ test("an alert has a name, a score, a reason and a link, nothing else", () => {
 test("sending: address, key and every way it can end", async () => {
   const real = globalThis.fetch, env = { ...process.env };
   try {
-    Object.assign(process.env, { WHATSAPP_API_URL: "https://wa.test/{number}/messages", WHATSAPP_API_KEY: "k" });
+    Object.assign(process.env, { WHATSAPP_API_URL: "https://wa.test/{number}/messages", WHATSAPP_API_KEY: "k" }); delete process.env.WHATSAPP_KEY_HEADER;
     let seen; const answerWith = (status, json) => { globalThis.fetch = async (url, o) => { seen = { url, o, body: JSON.parse(o.body) }; return new Response(JSON.stringify(json), { status }); }; };
     answerWith(200, { messages: [{ id: "w9" }] });
     assert.deepEqual(await sendText("777", "MY.a", "60123", "Hai"), { ok: true, wa_id: "w9" });
@@ -211,4 +211,23 @@ test("a crash anywhere calls Ikhwan in", async () => {
   const w = world(); w.deps.rpc = async () => { throw new Error("database down"); };
   await runTurn(w.deps, "c1", "m1");
   assert.equal(w.of("alert").length, 1);
+});
+
+test("connecting: the partner is told the address, and every refusal is explained without the key or the address", async () => {
+  const real = globalThis.fetch, env = { ...process.env }, hook = "https://app.test/api/whatsapp/secret";
+  try {
+    Object.assign(process.env, { WHATSAPP_API_URL: "https://waba-v2.360dialog.io/messages", WHATSAPP_API_KEY: "k", WHATSAPP_KEY_HEADER: "D360-API-KEY" });
+    let seen; const answerWith = (status) => { globalThis.fetch = async (url, o) => { seen = { url, o }; return new Response("{}", { status }); }; };
+    assert.equal(canConnect(), true);
+    answerWith(200); assert.equal(await registerWebhook(hook), null);
+    assert.deepEqual([seen.url, seen.o.method, seen.o.headers["D360-API-KEY"], JSON.parse(seen.o.body)], ["https://waba-v2.360dialog.io/v1/configs/webhook", "POST", "k", { url: hook }]);
+    for (const [status, say] of [[401, /key/i], [403, /key/i], [400, /did not accept/i], [500, /try again/i]]) {
+      answerWith(status); const problem = await registerWebhook(hook);
+      assert.match(problem, say); assert.doesNotMatch(problem, /secret/);
+    }
+    globalThis.fetch = async () => { throw new Error("timeout"); }; assert.match(await registerWebhook(hook), /try again/i);
+    // Meta itself takes the address on its own website, so there is nothing to press
+    for (const url of ["https://graph.facebook.com/v25.0/{number}/messages", "https://x.test/send", ""]) { process.env.WHATSAPP_API_URL = url; assert.equal(canConnect(), false, url); }
+    process.env.WHATSAPP_API_URL = "https://waba-v2.360dialog.io/messages"; delete process.env.WHATSAPP_API_KEY; assert.equal(canConnect(), false);
+  } finally { globalThis.fetch = real; process.env = env; }
 });

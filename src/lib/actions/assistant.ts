@@ -10,7 +10,7 @@ import { DEFAULT_SERVICES, promptVersion, type Line } from "@/lib/assistant/prom
 import { EMPTY_FACTS, isOptOut, scoreOf, type Facts } from "@/lib/assistant/rules";
 import { play, SCENARIOS } from "@/lib/assistant/scenarios";
 import { answer } from "@/lib/assistant/turn";
-import { sendText, whatsappReady } from "@/lib/assistant/whatsapp";
+import { registerWebhook, sendText, whatsappReady } from "@/lib/assistant/whatsapp";
 import { CATEGORIES, TIMELINES } from "@/lib/constants";
 import { formatDateTime, fromLocalInput } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
@@ -25,18 +25,32 @@ function done(): Result { revalidatePath("/assistant", "layout"); return { ok: t
 const why = (context: string, e: { code?: string; message: string }): Fail => (e.code === "P0001" ? fail(e.message) : dbFail(context, e));
 
 // ------------------------------------------------------------------ settings
-export async function createAddress(): Promise<Result<string>> {
-  const { supabase, user } = await requireUser();
-  const secret = randomBytes(32).toString("hex"), secret_hash = createHash("sha256").update(secret).digest("hex");
+async function newAddress() {
+  const secret = randomBytes(32).toString("hex"), host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? (await headers()).get("host") ?? "";
+  return { secret, address: `${/^(localhost|127\.)/.test(host) ? "http" : "https"}://${host}/api/whatsapp/${secret}` };
+}
+/** Only the hash is kept. The address used until now stops working. */
+async function keepSecret({ supabase, user }: Awaited<ReturnType<typeof requireUser>>, secret: string): Promise<Fail | null> {
+  const secret_hash = createHash("sha256").update(secret).digest("hex");
   const had = await supabase.from("assistant_settings").update({ secret_hash }).eq("user_id", user.id).select("user_id");
-  if (had.error) return dbFail("createAddress", had.error);
-  if (!had.data.length) {
-    const { error } = await supabase.from("assistant_settings").insert({ secret_hash, services: DEFAULT_SERVICES, prompt_version: promptVersion(DEFAULT_SERVICES) });
-    if (error) return dbFail("createAddress", error);
-  }
+  if (had.error) return dbFail("keepSecret", had.error);
+  if (had.data.length) return null;
+  const { error } = await supabase.from("assistant_settings").insert({ secret_hash, services: DEFAULT_SERVICES, prompt_version: promptVersion(DEFAULT_SERVICES) });
+  return error ? dbFail("keepSecret", error) : null;
+}
+
+export async function createAddress(): Promise<Result<string>> {
+  const me = await requireUser(), { secret, address } = await newAddress(), problem = await keepSecret(me, secret);
+  if (problem) return problem;
   done();
-  const host = process.env.VERCEL_PROJECT_PRODUCTION_URL ?? (await headers()).get("host") ?? "";
-  return { ok: true, data: `${/^(localhost|127\.)/.test(host) ? "http" : "https"}://${host}/api/whatsapp/${secret}` };
+  return { ok: true, data: address };
+}
+
+/** The partner gets the address first, so a refusal leaves the one in use working. */
+export async function connectWhatsApp(): Promise<Result> {
+  const me = await requireUser(), { secret, address } = await newAddress(), refused = await registerWebhook(address);
+  if (refused) return fail(refused);
+  return (await keepSecret(me, secret)) ? fail("360dialog has the new address, but it could not be saved here. Press the button again.") : done();
 }
 
 export async function setMode(input: unknown): Promise<Result> {

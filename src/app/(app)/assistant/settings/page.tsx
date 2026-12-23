@@ -1,11 +1,11 @@
 import type { Metadata } from "next";
 import { CircleCheck, CircleDashed } from "lucide-react";
-import { AdButtons, AddressBox, ServicesForm, Unblock } from "@/components/assistant/controls";
+import { AdButtons, AddressBox, ConnectWhatsApp, ServicesForm, Unblock } from "@/components/assistant/controls";
 import { PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { aiReady } from "@/lib/assistant/ai";
 import { alertsReady } from "@/lib/assistant/notify";
 import { promptVersion } from "@/lib/assistant/prompt";
-import { whatsappReady } from "@/lib/assistant/whatsapp";
+import { canConnect, whatsappReady } from "@/lib/assistant/whatsapp";
 import { formatDateTime } from "@/lib/format";
 import { requireUser } from "@/lib/supabase/server";
 
@@ -44,7 +44,7 @@ export default async function AssistantSettingsPage() {
             ))}
           </ul>
         </Panel>
-        <Panel title="WhatsApp address"><AddressBox exists={Boolean(s)} /></Panel>
+        <Panel title="WhatsApp connection">{canConnect() ? <ConnectWhatsApp exists={Boolean(s)} /> : <AddressBox exists={Boolean(s)} />}</Panel>
         {s && <Panel title="Your service"><ServicesForm key={s.services} text={s.services} /></Panel>}
         {ads.data!.length > 0 && (
           <Panel title="Ads" bodyClass="px-5 py-1">

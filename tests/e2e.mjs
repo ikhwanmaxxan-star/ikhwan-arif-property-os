@@ -1,6 +1,6 @@
 // This file plays the part of Telegram, Claude and WhatsApp. Start the app with:
 //   TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
-//   WHATSAPP_API_URL=http://127.0.0.1:3998/wa/{number}/messages WHATSAPP_API_KEY=test
+//   WHATSAPP_API_URL=http://127.0.0.1:3998/messages WHATSAPP_API_KEY=test WHATSAPP_KEY_HEADER=D360-API-KEY
 // End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
 import assert from "node:assert/strict";
@@ -1084,7 +1084,7 @@ await Promise.all([radarFlow(), submissionFlow()]);
 // ------------------------------------------------------------ owner assistant
 let assistantChat;
 async function assistantFlow() {
-  const sent = [], asks = []; let slow = 0;
+  const sent = [], asks = [], hooks = []; let slow = 0, refuse = false;
   // A small stand-in for the AI: enough for the sixteen test conversations
   const think = (all) => {
     const t = all.join("\n"), has = (re) => re.test(t), pick = (list) => list.find(([re]) => has(re))?.[1] ?? null;
@@ -1105,7 +1105,8 @@ async function assistantFlow() {
     let body = "";
     req.on("data", (d) => (body += d)).on("end", async () => {
       const b = JSON.parse(body || "{}"), json = (x) => { res.setHeader("Content-Type", "application/json"); res.end(JSON.stringify(x)); };
-      if (req.url.startsWith("/wa/")) { sent.push({ url: req.url, to: b.to, text: b.text.body }); return json({ messages: [{ id: `wamid.out${sent.length}` }] }); }
+      if (req.url === "/v1/configs/webhook") { if (refuse) { res.statusCode = 401; return json({}); } hooks.push(b.url); return json({ url: b.url }); }
+      if (req.url === "/messages") { sent.push({ url: req.url, to: b.to, text: b.text.body }); return json({ messages: [{ id: `wamid.out${sent.length}` }] }); }
       asks.push(b);
       if (slow) await new Promise((r) => setTimeout(r, slow));
       json({ id: "msg_1", type: "message", role: "assistant", model: b.model, stop_reason: "end_turn", stop_sequence: null, usage: { input_tokens: 1000, output_tokens: 200 },
@@ -1119,8 +1120,28 @@ async function assistantFlow() {
   const setMode = async (name) => { await mode(name).click(); await p.locator(`[data-mode="${name}"]`).waitFor(); };
 
   await open("/assistant/settings");
-  await p.getByRole("button", { name: "Create address" }).click();
-  const hook = await p.getByLabel("Address for WhatsApp messages").inputValue();
+  await p.getByRole("button", { name: "Connect WhatsApp" }).click();
+  await toast(p, "WhatsApp is connected");
+  const old = hooks[0];
+  assert.match(old, /\/api\/whatsapp\/[0-9a-f]{64}$/);
+  assert.ok(!(await p.content()).includes(old.slice(-64)));
+  // A refused key changes nothing: the address in use keeps working
+  const alive = (address) => fetch(address, { method: "POST", body: JSON.stringify({ entry: [{ changes: [{ field: "messages", value: { metadata: { phone_number_id: "7" }, messages: [{ from: "1", id: "x", timestamp: "1", type: "text", text: { body: "x" } }] } }] }] }) }).then((r) => r.status);
+  refuse = true;
+  await p.getByRole("button", { name: "Connect WhatsApp" }).click();
+  await toast(p, "refused the key");
+  assert.equal(await alive(old), 200);
+  refuse = false;
+  await p.getByRole("button", { name: "Connect WhatsApp" }).click();
+  for (const end = Date.now() + 10_000; hooks.length < 2 && Date.now() < end;) await new Promise((r) => setTimeout(r, 100));
+  const hook = hooks[1];
+  await until("the new address works", async () => (await alive(hook)) === 200);
+  assert.equal(await alive(old), 401);
+  ok("assistant: WhatsApp connects with one press, a refused key keeps the old address");
+  // By hand, for a partner without this
+  await p.getByText("Give the address to your partner yourself").click();
+  assert.ok(await p.getByRole("button", { name: "Make a new address" }).isVisible());
+  await shot(p, "assistant-connect");
   let n = 0;
   const post = async (value, field = "messages") => {
     const r = await fetch(hook, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ object: "whatsapp_business_account", entry: [{ id: "1", changes: [{ field, value: { messaging_product: "whatsapp", metadata: { phone_number_id: "777" }, ...value } }] }] }) });
@@ -1155,7 +1176,7 @@ async function assistantFlow() {
   await p.getByLabel("Suggested reply").fill("Salam Aminah, saya pembantu AI Ikhwan Arif (REN 35921).");
   await p.getByRole("button", { name: "Send this reply" }).click();
   await toast(p, "Reply sent");
-  assert.deepEqual(sent, [{ url: "/wa/777/messages", to: "60131112222", text: "Salam Aminah, saya pembantu AI Ikhwan Arif (REN 35921)." }]);
+  assert.deepEqual(sent, [{ url: "/messages", to: "60131112222", text: "Salam Aminah, saya pembantu AI Ikhwan Arif (REN 35921)." }]);
   await p.getByText("Kajang").first().waitFor();
   await shot(p, "assistant-chat");
   ok("assistant: a draft is edited, approved and sent once");
