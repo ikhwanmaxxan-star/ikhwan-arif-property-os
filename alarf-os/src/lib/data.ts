@@ -1,9 +1,15 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
-import type { Doc, Expense, Media, Owner, Project, Settings } from "./types";
+import type { Doc, Expense, Media, Owner, Project, Settings, Voucher } from "./types";
 
 const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+
+/** Every row, however many: the database hands over at most 1,000 at a time. */
+async function all<T>(page: (from: number, to: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>) {
+  const out: T[] = [];
+  for (;;) { const rows = must<T[]>(await page(out.length, out.length + 999)); out.push(...rows); if (!rows.length) return out; }
+}
 
 /** Links to private files, valid for a day. A file that is missing simply has no link. */
 async function links(paths: (string | null | undefined)[]) {
@@ -25,16 +31,25 @@ export const getProjects = cache(async () => {
 export async function getProject(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { supabase } = await requireUser();
-  const [p, e, m, f] = await Promise.all([
+  const [p, expenses, m, f, vouchers] = await Promise.all([
     supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
-    supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }),
+    all<Expense>((a, b) => supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     supabase.from("media").select("*").eq("project_id", id).order("created_at"),
     supabase.from("documents").select("*").eq("project_id", id).order("created_at"),
+    all<Voucher>((a, b) => supabase.from("vouchers").select("*").eq("project_id", id).order("no").range(a, b)),
   ]);
-  const project = must<Project | null>(p), expenses = must<Expense[]>(e), media = must<Media[]>(m), docs = must<Doc[]>(f);
+  const project = must<Project | null>(p), media = must<Media[]>(m), docs = must<Doc[]>(f);
   if (!project) return null;
-  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path)]);
-  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })) };
+  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((x) => x.slip_path)]);
+  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
+}
+
+/** Everything, for the Excel file. */
+export async function getRecords() {
+  const { supabase } = await requireUser();
+  const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
+  const [settings, projects, expenses, owners, media, docs, vouchers] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers")]);
+  return { settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers };
 }
 
 export async function getOwners() {

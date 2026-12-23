@@ -12,15 +12,17 @@
     "test:e2e": "node tests/e2e.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/archivo": "^5",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.121.0",
     "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "pdf-lib": "^1.17.1",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "server-only": "^0.0.1",
     "sonner": "^2.0.8",
-    "@fontsource-variable/archivo": "^5"
+    "write-excel-file": "^4.1.23"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",

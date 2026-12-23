@@ -1,11 +1,11 @@
 "use client";
 
+import { OWNER } from "@/lib/company";
 import { useState, type PointerEvent } from "react";
 import { ChevronDown, Copy } from "lucide-react";
 import { toast } from "sonner";
 import type { Settings } from "@/lib/types";
 
-export const OWNER = "Ikhwan Arif";
 /** "Al-Arf Sdn. Bhd." is set as AL ARF when it is used as the big name. */
 export const wordmark = (company: string) => company.replace(/\s*sdn\.?\s*bhd\.?\s*$/i, "").replace(/-/g, " ").toUpperCase();
 

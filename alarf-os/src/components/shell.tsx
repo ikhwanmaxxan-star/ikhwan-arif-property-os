@@ -5,7 +5,8 @@ import { usePathname } from "next/navigation";
 import { useEffect } from "react";
 import { Home, ImageIcon, LayoutDashboard, Settings, Users } from "lucide-react";
 import { Mark } from "./display";
-import { OWNER, wordmark } from "./masthead";
+import { wordmark } from "./masthead";
+import { OWNER } from "@/lib/company";
 
 const NAV = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard }, { href: "/projek", label: "Projek", icon: Home }, { href: "/owner", label: "Owner", icon: Users },

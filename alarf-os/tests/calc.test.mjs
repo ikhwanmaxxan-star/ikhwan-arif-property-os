@@ -1,6 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { inWords, pv } from "../src/lib/voucher.ts";
+import writeExcelFile from "write-excel-file/universal-single-thread";
+import { workbook } from "../src/lib/excel.ts";
+import { budget, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
@@ -40,6 +43,24 @@ test("agreements are flagged from 60 days before they end, unless the house is s
   assert.deepEqual(f({ agreement_end: "2027-01-31" }), []); assert.deepEqual(f({ poa_end: "2026-11-28" }), [["Power of attorney", -3]]);
   assert.deepEqual(expiries([sold({ poa_end: "2026-12-02" })], "2026-12-01"), []);
   assert.equal(leftText(-3), "dah tamat 3 hari lepas"); assert.equal(leftText(0), "tamat hari ini"); assert.equal(leftText(7), "tamat dalam 7 hari");
+});
+test("renovation budget: near from 80%, over only when passed", () => {
+  const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });
+  assert.equal(b(5, null), null); assert.equal(b(31999.99).level, "ok"); assert.equal(b(32000).level, "near");
+  assert.equal(b(40000).level, "near"); assert.equal(b(40000).left, 0); assert.equal(b(40000.01).level, "over"); assert.equal(b(45000).left, -5000);
+});
+test("the Excel file keeps text as text and leaves estimates out of real profit", async () => {
+  const row = (o) => ({ ...sold(o), id: "a", reno_budget: null, reno_spent: 0, owner_id: "o" });
+  const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], on: "2026-12-23" }), [, projects, , , owners] = book;
+  assert.ok((await writeExcelFile(book).toArrayBuffer()).byteLength > 5000);
+  const col = (t) => projects.data[0].findIndex((c) => c.value === t);
+  assert.equal(projects.data[1][col("Untung sebenar (RM)")].value, 70000); assert.equal(projects.data[2][col("Untung sebenar (RM)")], null); assert.equal(projects.data[2][col("Anggaran untung (RM)")].value, 50000);
+  assert.equal(owners.data[1][0].type, String); assert.equal(owners.data[1][1].value, "0120000001");
+});
+test("voucher numbers and amounts in words", () => {
+  const w = (n) => inWords(n).replace(/^Ringgit Malaysia | sahaja$/g, "");
+  for (const [n, t] of [[10000, "sepuluh ribu"], [70000, "tujuh puluh ribu"], [1000, "seribu"], [1100, "seribu seratus"], [11, "sebelas"], [15.5, "lima belas dan lima puluh sen"], [12345.67, "dua belas ribu tiga ratus empat puluh lima dan enam puluh tujuh sen"], [1001000, "satu juta seribu"], [101000, "seratus satu ribu"], [0.05, "lima sen"], [8.2, "lapan dan dua puluh sen"]]) assert.equal(w(n), t);
+  assert.equal(pv(7), "PV-0007"); assert.equal(pv(12345), "PV-12345");
 });
 test("days to sell", () => {
   assert.equal(daysToSell(sold()), 23);

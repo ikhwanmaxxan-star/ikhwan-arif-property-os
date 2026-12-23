@@ -2,6 +2,8 @@
 export const STATUSES = ["Deal", "Reno", "Untuk Dijual", "Terjual"] as const;
 export const OWNER_PAY = "Bayaran kepada owner";
 export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", OWNER_PAY, "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
+/** Categories that count against the renovation budget. The database view project_summary lists the same four. */
+export const RENO = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan"];
 export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
@@ -19,6 +21,13 @@ export function money(p: Money) {
   const isSold = p.status === "Terjual", price = isSold ? p.sale_price : p.target_price;
   const capital = sen(p.spent), cost = sen(p.spent - p.advance), floor = sen(Math.max(p.deal_price, p.advance) + cost), profit = price === null ? null : sen(price - floor);
   return { capital, cost, floor, ownerDue: sen(Math.max(0, p.deal_price - p.advance)), price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
+}
+
+/** Renovation spending against its budget: "near" from 80%, "over" once it is passed. Null when no budget is set. */
+export function budget(p: { reno_budget: number | null; reno_spent: number }) {
+  if (!p.reno_budget) return null;
+  const used = (p.reno_spent * 100) / p.reno_budget, left = sen(p.reno_budget - p.reno_spent);
+  return { limit: p.reno_budget, spent: p.reno_spent, left, used, level: left < 0 ? "over" as const : used >= 80 ? "near" as const : "ok" as const };
 }
 
 const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;

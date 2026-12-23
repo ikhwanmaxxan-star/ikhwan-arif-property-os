@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CalendarClock } from "lucide-react";
-import { STATUSES, day, daysText, daysToSell, expiries, leftText, money, pct, rm, type Status } from "@/lib/calc";
+import { CalendarClock, HardHat } from "lucide-react";
+import { RENO, STATUSES, budget, day, daysText, daysToSell, expiries, leftText, money, pct, rm, type Status } from "@/lib/calc";
 import type { Project } from "@/lib/types";
 
 export const tone = (n: number | null) => (n === null ? "text-dim" : n < 0 ? "text-bad" : "text-good");
@@ -60,6 +60,38 @@ export function Expiries({ list, named }: { list: Project[]; named?: boolean }) 
           <span className="min-w-0 flex-1"><span className="block font-medium">{what} <span className={left <= 30 ? "text-bad" : "text-lamp"}>{leftText(left)}</span></span><span className="block text-sm break-words text-dim">{named && `Projek ${p.no}, ${p.name} · `}{day(end)}</span></span>
           <span className="text-sm text-dim group-hover:text-ink">Kemas kini</span></Link>
       ))}
+    </section>
+  );
+}
+
+const LEVEL = { ok: ["text-ink", "bg-good"], near: ["text-lamp", "bg-lamp"], over: ["text-bad", "bg-bad"] } as const;
+const budgetText = (b: NonNullable<ReturnType<typeof budget>>) => (b.level === "over" ? `Lebih bajet ${rm(-b.left)}` : b.left === 0 ? "Bajet dah habis" : `Baki ${rm(b.left)}`);
+
+/** Unsold projects whose renovation spending has reached 80% of its budget. Nothing is drawn when there are none. */
+export function BudgetAlerts({ list }: { list: Project[] }) {
+  const items = list.flatMap((p) => { const b = budget(p); return p.status !== "Terjual" && b && b.level !== "ok" ? [{ p, b }] : []; }).sort((a, z) => z.b.used - a.b.used);
+  if (!items.length) return null;
+  return (
+    <section aria-label="Bajet reno perlu perhatian" className="panel mb-5 divide-y divide-line px-5 sm:px-7">
+      {items.map(({ p, b }) => (
+        <Link key={p.id} href={`/projek/${p.id}?tab=belanja`} className="group flex items-center gap-4 py-4"><HardHat className={`size-5 shrink-0 ${LEVEL[b.level][0]}`} />
+          <span className="min-w-0 flex-1"><span className="block font-medium">Bajet reno <span className={LEVEL[b.level][0]}>dah guna {Math.floor(b.used)}%</span></span><span className="block text-sm break-words text-dim">Projek {p.no}, {p.name} · {budgetText(b)}</span></span>
+          <span className="text-sm text-dim group-hover:text-ink">Lihat</span></Link>
+      ))}
+    </section>
+  );
+}
+
+/** Renovation budget against spending, or an invitation to set one while the house is unsold. */
+export function BudgetBar({ p }: { p: Project }) {
+  const b = budget(p);
+  if (!b) return p.status === "Terjual" ? null : <p className="mb-8 text-sm text-dim">Belum ada bajet reno. <Link href={`/projek/${p.id}/edit`} className="text-ink underline underline-offset-4">Tetapkan bajet</Link> untuk dapat amaran bila belanja hampir habis.</p>;
+  return (
+    <section aria-label="Bajet reno" className="panel mb-8 p-5 sm:p-7">
+      <div className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1"><h2 className="font-medium">Bajet reno</h2><p className={`num font-semibold ${LEVEL[b.level][0]}`}>{budgetText(b)}</p></div>
+      <div className="mt-4 h-2 overflow-hidden rounded-full bg-raised" aria-hidden><span className={`grow block h-full rounded-full ${LEVEL[b.level][1]}`} style={{ width: `${Math.min(100, b.used)}%` }} /></div>
+      <p className="num mt-3 text-sm text-dim">{rm(b.spent)} daripada {rm(b.limit)} dah guna ({Math.floor(b.used)}%)</p>
+      <p className="mt-1 text-[13px] text-dim">Kira {RENO.map((c) => c.toLowerCase()).join(", ")}.</p>
     </section>
   );
 }

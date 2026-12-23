@@ -166,5 +166,5 @@ export function Documents({ projectId, list }: { projectId: string; list: Doc[] 
 
 export function DeleteProject({ id, name, files }: { id: string; name: string; files: (string | null)[] }) {
   const { busy, run } = useSave(), router = useRouter();
-  return <Confirm title="Padam projek ini?" text={`${name}. Semua belanja, resit, gambar, video dan dokumen projek ini akan hilang dan tak boleh dipulihkan. Rekod owner kekal.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Padam projek</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Projek dipadam")} />;
+  return <Confirm title="Padam projek ini?" text={`${name}. Semua belanja, resit, voucher, gambar, video dan dokumen projek ini akan hilang dan tak boleh dipulihkan. Rekod owner kekal.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Padam projek</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Projek dipadam")} />;
 }
