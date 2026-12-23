@@ -283,7 +283,7 @@ function readStatus(l: string) {
 }
 
 // Words that praise or describe any unit. A line made only of these is not a property's name.
-const PRAISE = new Set(("cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +
+const PRAISE = new Set(("paling guys guy gais korang bossku tuan puan semua cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +
   "extend extended newly new superb super good great best nice beautiful cantik city lake pool hill view views open facing freehold leasehold corner cornerlot lot endlot end intermediate spacious land area size huge big large wide " +
   "backyard house rumah investment invest rental return returns roi yield for below market value price bmv mv urgent sale sell must hot deal listing move in condition guarded gated high ceiling extra only this ground floor level top " +
   "vacant tenanted basic limited last ready to stay own owner direct and with bumi non strata title well maintained kitchen partially furnished ft sqft x").split(" "));
