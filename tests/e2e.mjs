@@ -1050,7 +1050,9 @@ async function radarFlow() {
   const napic = createServer((req, res) => {
     if (broken) { res.statusCode = 503; return res.end(); }
     if (req.url.startsWith("/profile/")) return res.end(JSON.stringify({ allowDataAccess: true, lastPublishDate: version }));
-    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, new URL(req.url, "http://x").searchParams.get("State"))].join("\n"));
+    const asked = new URL(req.url, "http://x").searchParams.get("State");
+    if (asked === "Kuala Lumpur") return res.end("\n"); // as NAPIC does
+    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, asked ?? "Kuala Lumpur")].join("\n"));
   }).listen(3997);
   await p.goto("/radar/data", { waitUntil: "networkidle" });
   broken = true; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor();

@@ -96,11 +96,11 @@ export function MobileNav(props: { name: string; due: number; owner: boolean }) 
   );
 }
 
-const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", Search], ["/matching", "Match", Sparkles], ["/deals", "Deals", Handshake], ["/leads", "Leads", Users]] as const;
+const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", Search], ["/radar", "Radar", Radar], ["/matching", "Match", Sparkles], ["/deals", "Deals", Handshake], ["/leads", "Leads", Users]] as const;
 export function BottomNav() {
   const active = useActive();
   return (
-    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-5 border-t bg-card lg:hidden print:hidden">
+    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-6 border-t bg-card lg:hidden print:hidden">
       {BOTTOM.map(([href, label, Icon]) => (
         <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={cn("flex flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground", active === href && "font-semibold text-brand")}>
           <Icon className="size-5" />{label}
