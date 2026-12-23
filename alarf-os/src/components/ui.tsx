@@ -7,6 +7,8 @@ import { toast } from "sonner";
 
 const KNOWN: [RegExp, string][] = [
   [/sold_after_start/, "Tarikh terjual tak boleh lebih awal daripada tarikh deal atau tarikh iklan."],
+  [/sale_steps_after_sale/, "Tarikh SPA, loan atau duit masuk tak boleh lebih awal daripada tarikh terjual."],
+  [/signed_before_end/, "Tarikh sign tak boleh lebih lewat daripada tarikh tamat."],
   [/sold_needs_price/, "Projek terjual perlukan harga jual dan tarikh terjual."],
   [/voucher_over_expense/, "Jumlah voucher melebihi belanja ini. Muat semula halaman dan semak baki."],
   [/expense_below_vouchers/, "Jumlah belanja tak boleh kurang daripada voucher yang dah dibuat. Batalkan voucher dulu."],

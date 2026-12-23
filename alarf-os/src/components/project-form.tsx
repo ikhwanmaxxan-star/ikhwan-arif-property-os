@@ -19,7 +19,7 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
       const row = {
         name: text("name"), area: text("area"), address: text("address"), property_type: text("property_type"), status, notes: text("notes"),
         deal_price: price("deal_price", "Harga bersih owner"), target_price: price("target_price", "Harga sasaran"), reno_budget: price("reno_budget", "Bajet reno"), sale_price: sold ? price("sale_price", "Harga jual") : null,
-        deal_date: text("deal_date"), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null,
+        deal_date: text("deal_date"), agreement_signed: text("agreement_signed"), poa_signed: text("poa_signed"), ...(sold ? {} : { spa_date: null, loan_date: null, paid_date: null }), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null,
       };
       if (!row.name) throw new Error("Masukkan nama projek.");
       if (row.deal_price === null) throw new Error("Masukkan harga bersih owner.");
@@ -27,6 +27,7 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
       if (sold && (!row.sale_price || !row.sold_date)) throw new Error("Projek terjual perlukan harga jual dan tarikh terjual.");
       if (row.sold_date && [row.deal_date, row.listed_date].some((d) => d && d > row.sold_date!)) throw new Error("Tarikh terjual tak boleh lebih awal daripada tarikh deal atau tarikh iklan.");
       if (row.deal_date && [row.agreement_end, row.poa_end].some((d) => d && d < row.deal_date!)) throw new Error("Tarikh tamat agreement atau PA tak boleh lebih awal daripada tarikh deal.");
+      if ((row.agreement_signed && row.agreement_end && row.agreement_signed > row.agreement_end) || (row.poa_signed && row.poa_end && row.poa_signed > row.poa_end)) throw new Error("Tarikh sign tak boleh lebih lewat daripada tarikh tamat.");
       if (owner === "new") {
         if (!text("owner_name")) throw new Error("Masukkan nama owner baru.");
         const made = await ok(db.from("owners").insert({ name: text("owner_name"), phone: text("owner_phone") }).select("id").single());
@@ -51,9 +52,11 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
         <Field label="Harga sasaran" hint="Untuk anggaran untung sebelum terjual"><Money name="target_price" defaultValue={p?.target_price ?? ""} /></Field>
         <Field label="Tarikh mula iklan" hint="Untuk kira berapa lama terjual"><input type="date" name="listed_date" defaultValue={p?.listed_date ?? ""} className="field" /></Field>
         <Field label="Bajet reno" hint="Amaran keluar bila belanja reno cecah 80%" className="sm:col-span-2"><Money name="reno_budget" defaultValue={p?.reno_budget ?? ""} /></Field>
-        {sold && <><Field label="Harga jual"><Money name="sale_price" required defaultValue={p?.sale_price ?? ""} /></Field><Field label="Tarikh terjual"><input type="date" name="sold_date" required defaultValue={p?.sold_date ?? today()} className="field" /></Field></>}
+        {sold && <><Field label="Harga jual"><Money name="sale_price" required defaultValue={p?.sale_price ?? ""} /></Field><Field label="Tarikh terjual" hint="Tarikh pembeli booking"><input type="date" name="sold_date" required defaultValue={p?.sold_date ?? today()} className="field" /></Field></>}
       </section>
       <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Agreement dan power of attorney</h2>
+        <Field label="Tarikh sign mutual agreement" hint="Untuk kira dah berapa lama unit ini belum terjual"><input type="date" name="agreement_signed" defaultValue={p?.agreement_signed ?? ""} className="field" /></Field>
+        <Field label="Tarikh sign power of attorney"><input type="date" name="poa_signed" defaultValue={p?.poa_signed ?? ""} className="field" /></Field>
         <Field label="Agreement tamat" hint="Dashboard beri amaran 60 hari sebelum tamat"><input type="date" name="agreement_end" defaultValue={p?.agreement_end ?? ""} className="field" /></Field>
         <Field label="Power of attorney tamat"><input type="date" name="poa_end" defaultValue={p?.poa_end ?? ""} className="field" /></Field>
       </section>

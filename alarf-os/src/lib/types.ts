@@ -1,7 +1,7 @@
 import type { Status } from "./calc";
 export type Project = {
   id: string; no: number; name: string; area: string | null; address: string | null; property_type: string | null; status: Status;
-  deal_price: number; target_price: number | null; sale_price: number | null; deal_date: string | null; listed_date: string | null; sold_date: string | null; agreement_end: string | null; poa_end: string | null;
+  deal_price: number; target_price: number | null; sale_price: number | null; deal_date: string | null; listed_date: string | null; sold_date: string | null; agreement_end: string | null; poa_end: string | null; agreement_signed: string | null; poa_signed: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null;
   owner_id: string | null; notes: string | null; spent: number; advance: number; reno_budget: number | null; reno_spent: number; owner_name: string | null; owner_phone: string | null; cover_path: string | null; cover?: string;
 };
 export type Expense = { id: string; project_id: string; spent_on: string; category: string; amount: number; advance: boolean; paid_to: string | null; notes: string | null; receipt_path: string | null; receipt?: string };

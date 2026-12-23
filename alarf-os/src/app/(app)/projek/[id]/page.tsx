@@ -1,10 +1,13 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ImageIcon, Pencil } from "lucide-react";
-import { Amount, BudgetBar, Expiries, Progress, tone } from "@/components/display";
+import { Amount, BudgetBar, Expiries, Progress, Waiting, tone } from "@/components/display";
+import { BackupButton } from "@/components/backup-button";
+import { SaleSteps } from "@/components/sale-steps";
 import { DeleteProject, Documents, Expenses, Photos, Videos } from "@/components/project-tabs";
 import { Vouchers } from "@/components/vouchers";
 import { OWNER_PAY, day, daysText, daysToSell, money, pct, rm, waLink } from "@/lib/calc";
+import { backupFiles } from "@/lib/backup";
 import { getProject } from "@/lib/data";
 
 export const metadata = { title: "Projek" };
@@ -35,6 +38,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         <div><dt className="text-sm text-dim">{m.estimate ? "Anggaran ROI" : "ROI"}</dt><dd className="mt-3"><span className={`figure text-[22px] sm:text-[26px] ${tone(m.roi)}`}>{pct(m.roi)}</span></dd></div>
         {m.estimate && <div className="col-span-2 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 border-t border-line pt-5 xl:col-span-4"><dt className="text-dim">Harga jual paling rendah tanpa rugi</dt><dd className="num text-lg font-semibold">{rm(m.floor)}</dd></div>}
       </dl>
+      <Waiting p={p} /><SaleSteps p={p} />
       <nav aria-label="Bahagian projek" className="mt-6 mb-8 flex justify-between gap-3 overflow-x-auto sm:justify-start sm:gap-7 border-b border-line">{TABS.map(([k, l]) => <Link key={k} href={k ? `?tab=${k}` : `/projek/${p.id}`} scroll={false} aria-current={tab === k ? "page" : undefined} className="tab shrink-0">{l}</Link>)}</nav>
       {tab === "belanja" ? <><BudgetBar p={p} /><Expenses projectId={p.id} list={expenses} total={p.spent} /></> : tab === "voucher" ? <Vouchers projectId={p.id} expenses={expenses} list={vouchers} /> : tab === "gambar" ? <Photos projectId={p.id} list={media.filter((x) => x.kind !== "video")} /> : tab === "video" ? <Videos projectId={p.id} list={media.filter((x) => x.kind === "video")} /> : tab === "dokumen" ? <Documents projectId={p.id} list={docs} /> : (
         <div className="grid gap-8 lg:grid-cols-2">
@@ -47,10 +51,11 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {p.reno_budget && <div className="mt-6"><BudgetBar p={p} /></div>}
           </section>
           <section><h2 className="mb-2 text-xl font-semibold">Maklumat</h2>
-            <dl className="divide-y divide-line">{row("Tarikh deal", day(p.deal_date))}{row("Mula iklan", day(p.listed_date))}{p.status === "Terjual" && row("Tarikh terjual", day(p.sold_date))}{p.status !== "Terjual" && <>{row("Agreement tamat", day(p.agreement_end))}{row("Power of attorney tamat", day(p.poa_end))}</>}{days !== null && row("Masa untuk terjual", daysText(days), "font-bold")}
+            <dl className="divide-y divide-line">{row("Tarikh deal", day(p.deal_date))}{row("Sign mutual agreement", day(p.agreement_signed))}{row("Sign power of attorney", day(p.poa_signed))}{row("Mula iklan", day(p.listed_date))}{p.status === "Terjual" && row("Tarikh terjual", day(p.sold_date))}{p.status !== "Terjual" && <>{row("Agreement tamat", day(p.agreement_end))}{row("Power of attorney tamat", day(p.poa_end))}</>}{days !== null && row("Masa untuk terjual", daysText(days), "font-bold")}
               {row("Owner", p.owner_name ? <>{p.owner_name}{wa && <> · <a href={wa} target="_blank" rel="noreferrer" className="underline underline-offset-4">WhatsApp</a></>}</> : "–")}{p.address && row("Alamat", p.address)}</dl>
             {p.notes && <p className="mt-3 whitespace-pre-wrap text-dim">{p.notes}</p>}
           </section>
+          <section><h2 className="mb-2 text-xl font-semibold">Backup fail</h2><p className="mb-4 text-sm text-dim">Semua gambar, video, resit, dokumen, voucher dan slip projek ini, tersusun dalam folder.</p><BackupButton no={p.no} files={backupFiles(d)} /></section>
           <div><DeleteProject id={p.id} name={`Projek ${p.no}, ${p.name}`} files={[...expenses.map((e) => e.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((v) => v.slip_path)]} /></div>
         </div>
       )}

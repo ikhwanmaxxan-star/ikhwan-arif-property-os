@@ -4,6 +4,8 @@ export const OWNER_PAY = "Bayaran kepada owner";
 export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", OWNER_PAY, "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
 /** Categories that count against the renovation budget. The database view project_summary lists the same four. */
 export const RENO = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan"];
+/** What happens between a booking and the money arriving. */
+export const SALE_STEPS = [["sold_date", "Booking"], ["spa_date", "SPA"], ["loan_date", "Loan lulus"], ["paid_date", "Duit masuk"]] as const;
 export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
@@ -38,12 +40,27 @@ export function daysToSell(p: Dates, from: "listed" | "deal" = "listed") {
 }
 export const daysText = (n: number) => (n === 0 ? "Hari yang sama" : `${n} hari`);
 
-export function totals(list: (Money & Dates)[]) {
+/** Where a sale has got to. Null while the house is unsold. */
+export function saleStep(p: { status: string; sold_date: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null }, now = today()) {
+  if (p.status !== "Terjual" || !p.sold_date) return null;
+  const last = SALE_STEPS.filter(([k]) => p[k]).at(-1)!;
+  return { label: last[1], received: Boolean(p.paid_date), days: Math.max(0, dayNo(now) - dayNo(p.sold_date)) };
+}
+/** How long an unsold house has waited since the first of its two agreements was signed: "long" from 90 days, "late" from 180. */
+export function waiting(p: { status: string; agreement_signed: string | null; poa_signed: string | null }, now = today()) {
+  const since = [p.agreement_signed, p.poa_signed].filter((d) => d !== null).sort()[0];
+  if (p.status === "Terjual" || !since || since > now) return null;
+  const days = dayNo(now) - dayNo(since);
+  return { since, days, level: days >= 180 ? "late" as const : days >= 90 ? "long" as const : "ok" as const };
+}
+
+export function totals(list: (Money & Dates & { paid_date: string | null })[]) {
   const done = list.filter((p) => p.status === "Terjual"), open = list.filter((p) => p.status !== "Terjual");
   const sum = (a: number[]) => sen(a.reduce((n, v) => n + v, 0));
   const profit = sum(done.map((p) => money(p).profit ?? 0)), capital = sum(done.map((p) => money(p).capital));
+  const due = done.filter((p) => !p.paid_date), pending = sum(due.map((p) => money(p).profit ?? 0));
   const days = done.map((p) => daysToSell(p)).filter((d) => d !== null);
-  return { active: sum(open.map((p) => money(p).capital)), profit, roi: capital > 0 ? (profit * 100) / capital : null, days: days.length ? Math.round(sum(days) / days.length) : null, sold: done.length, open: open.length };
+  return { active: sum([...open, ...due].map((p) => money(p).capital)), profit, received: sen(profit - pending), pending, due: due.length, roi: capital > 0 ? (profit * 100) / capital : null, days: days.length ? Math.round(sum(days) / days.length) : null, sold: done.length, open: open.length };
 }
 
 /** "RM 12,500.50" → 12500.5. Anything unclear is refused rather than guessed. */

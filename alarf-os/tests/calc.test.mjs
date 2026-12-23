@@ -3,9 +3,10 @@ import assert from "node:assert/strict";
 import { inWords, pv } from "../src/lib/voucher.ts";
 import writeExcelFile from "write-excel-file/universal-single-thread";
 import { workbook } from "../src/lib/excel.ts";
-import { budget, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { backupFiles, clean } from "../src/lib/backup.ts";
+import { budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
-const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
+const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
 
 test("a sold project uses its sale price", () => {
@@ -27,9 +28,10 @@ test("sen are not lost to rounding error", () => {
 });
 test("totals keep estimates out of earned profit", () => {
   const t = totals([sold(), sold({ deal_price: 100000, spent: 0, sale_price: 110000, sold_date: "2026-04-01" }), p({ target_price: 900000 })]);
-  assert.equal(t.active, 50000); assert.equal(t.profit, 80000); assert.equal(t.days, 12);
+  assert.equal(t.active, 100000); assert.equal(t.profit, 80000); assert.equal(t.pending, 80000); assert.equal(t.received, 0); assert.equal(t.due, 2);
+  const got = totals([sold({ paid_date: "2026-08-01" }), sold({ sale_price: 240000 })]); assert.equal(got.received, 70000); assert.equal(got.pending, -10000); assert.equal(got.active, 50000); assert.equal(t.days, 12);
   assert.equal(t.roi.toFixed(2), "160.00");
-  assert.deepEqual(totals([]), { active: 0, profit: 0, roi: null, days: null, sold: 0, open: 0 });
+  assert.deepEqual(totals([]), { active: 0, profit: 0, received: 0, pending: 0, due: 0, roi: null, days: null, sold: 0, open: 0 });
 });
 test("money paid early to the owner is capital, and lowers what is still owed, not the profit", () => {
   const off = money(sold({ spent: 60000, advance: 10000 })), extra = money(sold({ spent: 60000 }));
@@ -61,6 +63,23 @@ test("voucher numbers and amounts in words", () => {
   const w = (n) => inWords(n).replace(/^Ringgit Malaysia | sahaja$/g, "");
   for (const [n, t] of [[10000, "sepuluh ribu"], [70000, "tujuh puluh ribu"], [1000, "seribu"], [1100, "seribu seratus"], [11, "sebelas"], [15.5, "lima belas dan lima puluh sen"], [12345.67, "dua belas ribu tiga ratus empat puluh lima dan enam puluh tujuh sen"], [1001000, "satu juta seribu"], [101000, "seratus satu ribu"], [0.05, "lima sen"], [8.2, "lapan dan dua puluh sen"]]) assert.equal(w(n), t);
   assert.equal(pv(7), "PV-0007"); assert.equal(pv(12345), "PV-12345");
+});
+test("a sale moves from booking to money received, and cash buyers can skip the loan", () => {
+  assert.equal(saleStep(p()), null);
+  assert.deepEqual(saleStep(sold(), "2026-05-04"), { label: "Booking", received: false, days: 10 });
+  assert.equal(saleStep(sold({ spa_date: "2026-05-01" })).label, "SPA"); assert.equal(saleStep(sold({ spa_date: "2026-05-01", paid_date: "2026-08-01" })).received, true);
+});
+test("waiting counts from the first signature and stops at the sale", () => {
+  const w = (o) => waiting(p(o), "2026-12-01");
+  assert.equal(w({}), null); assert.equal(w({ agreement_signed: "2026-12-05" }), null); assert.equal(waiting(sold({ agreement_signed: "2026-01-01" }), "2026-12-01"), null);
+  assert.deepEqual(w({ agreement_signed: "2026-11-21", poa_signed: "2026-11-11" }), { since: "2026-11-11", days: 20, level: "ok" });
+  assert.equal(w({ poa_signed: "2026-09-02" }).level, "long"); assert.equal(w({ poa_signed: "2026-06-04" }).level, "late"); assert.equal(w({ poa_signed: "2026-06-05" }).level, "long");
+});
+test("backup names are safe, unique and never drop a file", () => {
+  assert.equal(clean('a/b\\c:"d"?. '), "a b c d");
+  const e = { category: "Renovasi", spent_on: "2026-01-02", amount: 10, paid_to: "A/B", receipt_path: "u/p/x.pdf" };
+  const f = backupFiles({ project: { id: "i", no: 1, name: "Blok A/2" }, expenses: [{ ...e, receipt: "https://x" }, e], media: [], docs: [], vouchers: [] });
+  assert.deepEqual(f.map((x) => x.name), ["Projek 1 - Blok A 2/Resit/01 2026-01-02 Renovasi RM10.00 A B.pdf", "Projek 1 - Blok A 2/Resit/02 2026-01-02 Renovasi RM10.00 A B.pdf"]); assert.equal(f[1].url, "");
 });
 test("days to sell", () => {
   assert.equal(daysToSell(sold()), 23);

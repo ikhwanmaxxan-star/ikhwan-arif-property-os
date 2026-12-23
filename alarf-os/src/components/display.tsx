@@ -1,6 +1,6 @@
 import Link from "next/link";
-import { CalendarClock, HardHat } from "lucide-react";
-import { RENO, STATUSES, budget, day, daysText, daysToSell, expiries, leftText, money, pct, rm, type Status } from "@/lib/calc";
+import { CalendarClock, HardHat, Hourglass } from "lucide-react";
+import { RENO, STATUSES, budget, day, daysText, daysToSell, expiries, leftText, money, pct, rm, saleStep, waiting, type Status } from "@/lib/calc";
 import type { Project } from "@/lib/types";
 
 export const tone = (n: number | null) => (n === null ? "text-dim" : n < 0 ? "text-bad" : "text-good");
@@ -27,19 +27,36 @@ export function Progress({ status }: { status: Status }) {
   );
 }
 
+const WAIT = { ok: "bg-bg text-ink", long: "bg-lamp text-lampink", late: "bg-bad text-bg" } as const;
+/** Days since signing for one unsold house, or a nudge to fill the dates in. */
+export function Waiting({ p }: { p: Project }) {
+  const w = waiting(p);
+  if (p.status === "Terjual") return null;
+  if (!w) return p.agreement_signed || p.poa_signed ? null : <p className="panel mt-5 px-5 py-4 text-sm text-dim sm:px-7">Tarikh sign agreement dan PA belum diisi. <Link href={`/projek/${p.id}/edit`} className="text-ink underline underline-offset-4">Isi sekarang</Link> untuk nampak dah berapa lama unit ini belum terjual.</p>;
+  return (
+    <section aria-label="Tempoh belum terjual" className="panel mt-5 flex flex-wrap items-center justify-between gap-x-10 gap-y-5 p-6 sm:p-8">
+      <div className="flex items-center gap-4"><span className={`flex size-12 shrink-0 items-center justify-center rounded-2xl ${w.level === "ok" ? "bg-raised text-ink" : WAIT[w.level]}`}><Hourglass className="size-5" /></span>
+        <div><p className={`figure text-4xl ${w.level === "late" ? "text-bad" : w.level === "long" ? "text-lamp" : ""}`}>{w.days} hari</p><p className="mt-2 text-sm text-dim">belum terjual sejak sign</p></div></div>
+      <dl className="grid grid-cols-2 gap-x-8 text-sm"><div><dt className="text-dim">Sign mutual agreement</dt><dd className="mt-1 font-semibold">{day(p.agreement_signed)}</dd></div><div><dt className="text-dim">Sign power of attorney</dt><dd className="mt-1 font-semibold">{day(p.poa_signed)}</dd></div></dl>
+    </section>
+  );
+}
+
 export function ProjectCard({ p }: { p: Project }) {
-  const m = money(p), d = daysToSell(p);
+  const m = money(p), d = daysToSell(p), w = waiting(p), sale = saleStep(p);
   return (
     <Link href={`/projek/${p.id}`} className="panel zoom flex flex-col overflow-hidden">
       <span className="relative block aspect-[4/3] overflow-hidden bg-raised">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.cover ? <img src={p.cover} alt="" loading="lazy" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center"><Mark className="w-20 opacity-60" /></span>}
         <span className="absolute top-4 left-4 rounded-full bg-bg px-3 py-1.5 text-[13px] leading-none font-medium">Projek {p.no}</span>
+        {w && <span className={`num absolute right-4 bottom-4 left-4 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-tight ${WAIT[w.level]}`}><Hourglass className="size-4 shrink-0" /><span><b>{w.days} hari</b> belum terjual<span className="block">Sign {day(w.since)}</span></span></span>}
       </span>
       <span className="flex flex-1 flex-col p-5">
         <span className="wide text-lg leading-snug font-semibold break-words">{p.name}</span>
         <span className="mt-0.5 mb-4 text-sm text-dim">{[p.area, d !== null && `terjual ${d ? "dalam " : ""}${daysText(d).toLowerCase()}`].filter(Boolean).join(" · ") || " "}</span>
         <Progress status={p.status} />
+        {sale && <span className={`mt-3 text-[13px] ${sale.received ? "text-good" : "text-lamp"}`}>{sale.received ? "Duit dah masuk" : `${sale.label}, duit belum masuk`}</span>}
         <span className="mt-auto flex items-end justify-between gap-3 pt-6">
           <span className="min-w-0"><span className="mb-2 block text-[13px] text-dim">{m.estimate ? "Anggaran untung" : "Untung"}</span><Amount n={m.profit} className="text-[28px]" /></span>
           <span className="num text-right text-sm"><span className={`block font-semibold ${tone(m.roi)}`}>{m.roi === null ? "" : `ROI ${pct(m.roi)}`}</span><span className="text-dim">Modal {rm(m.capital)}</span></span>

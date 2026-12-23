@@ -93,6 +93,12 @@ await said("Ditolak daripada harga bersih"); await said("Belum ada bajet reno");
 await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Edit belanja" }).first().click(); await page.getByRole("dialog").getByLabel("Bayaran ini").selectOption("tidak"); await press("Simpan belanja", page.getByRole("dialog")); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.goto(one); await said("RM100,100"); await said("RM329,900");
 await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Padam belanja" }).first().click(); await press("Padam", page.getByRole("dialog")); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
 
+// ------------------------------------------------------------ signing dates
+await page.goto(one); await said("Tarikh sign agreement dan PA belum diisi");
+await page.goto(`${one}/edit`); await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(62)); await press("Simpan projek"); await said("Tarikh sign tak boleh lebih lewat");
+await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(-95)); await page.getByLabel("Tarikh sign power of attorney").fill(inDays(-90)); await press("Simpan projek"); await page.waitForURL(one);
+await page.getByRole("region", { name: "Tempoh belum terjual" }).getByText("95 hari").waitFor(); await shot("sign", true); await page.goto("/"); await page.getByText("95 hari").first().waitFor(); await shot("dashboard-sign", true); ok("days since signing show on the project and the dashboard while the house is unsold");
+
 // ------------------------------------------------------------ payment vouchers
 await page.goto(`${one}?tab=voucher`); const reno = page.getByRole("article", { name: /Voucher Renovasi/ });
 { await press("Buat voucher", reno); const d = page.getByRole("dialog"); assert.equal(await d.getByLabel("Dibayar kepada").inputValue(), "Kontraktor Contoh");
@@ -125,8 +131,17 @@ await setBudget("30,000"); await page.waitForURL(one); await said("Lebih bajet R
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
 assert.doesNotMatch(await page.getByTestId("caption").innerText(), /terjual/i); await said("Projek ini belum terjual");
 await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Harga jual").fill("415000"); await page.getByLabel("Tarikh terjual").fill("2026-01-01"); await press("Simpan projek"); await said("Tarikh terjual tak boleh lebih awal");
-await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); assert.equal(await warn.count(), 0);
+await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); assert.equal(await warn.count(), 0); assert.equal(await page.getByRole("region", { name: "Tempoh belum terjual" }).count(), 0);
 await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 280,000 − 44,900 = 90,100, on 44,900 paid out");
+
+const steps = page.getByRole("region", { name: "Kemajuan jualan" }); await steps.getByText("Duit belum masuk").waitFor();
+await page.goto("/"); await page.getByTestId("pending").getByText("RM90,100").waitFor(); await page.getByTestId("profit").getByText("RM0").waitFor(); await said("RM44,900"); await page.goto(one);
+await press("Tandakan SPA", steps); await page.getByRole("dialog").getByLabel("Tarikh SPA").fill("2026-07-10"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("10 Jul 2026").waitFor(); await shot("jualan", true);
+await press("Tandakan Duit masuk", steps); await page.getByRole("dialog").getByLabel("Tarikh Duit masuk").fill("2026-10-02"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("Duit dah masuk").waitFor(); ok("profit is pending until the money is marked as received");
+const zipOf = async (name, file) => { const [z] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]); await z.saveAs(`${tmp}/${file}`); execFileSync("unzip", ["-tq", `${tmp}/${file}`]); return execFileSync("unzip", ["-Z1", `${tmp}/${file}`]).toString().trim().split("\n").sort(); };
+const every = await zipOf(/Muat turun \d+ fail/, "semua.zip"); console.log(every.join("\n")); assert.equal(every.length, 8); assert.ok(every.some((f) => f.endsWith("Video/01.webm")));
+assert.equal(execFileSync("unzip", ["-p", `${tmp}/semua.zip`, "*Semua voucher.pdf"]).subarray(0, 5).toString(), "%PDF-");
+const slim = await zipOf("Tanpa video", "tanpa.zip"); assert.equal(slim.length, 7); ok("every file of a project downloads as one ZIP, with or without video");
 
 await page.goto("/tetapan"); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf");
 await page.getByLabel("No. SSM").fill("202600000000 (0000000-X)"); await page.getByLabel("Alamat").fill("Kondominium Contoh Yang Panjang, Jalan Contoh Permai 2, Bandar Contoh, 56000 Cheras, Kuala Lumpur"); await page.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await page.getByLabel("No. akaun bank").fill("0000000001");
@@ -150,7 +165,7 @@ await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard
 // ------------------------------------------------------------ the rest, added directly
 const uid = sql("select id from auth.users");
 sql(`insert into projects (user_id, no, name, area, status, deal_price, target_price, deal_date) values ('${uid}', null, 'Apartment Contoh dengan nama yang sangat panjang untuk semak susunan', 'Kajang', 'Reno', 150000, 235000, '2026-08-01'), ('${uid}', null, 'Semi-D Contoh', 'Nilai', 'Untuk Dijual', 390000, null, '2026-05-01');
-  insert into projects (user_id, no, name, area, status, deal_price, sale_price, deal_date, listed_date, sold_date) values ('${uid}', null, 'Flat Contoh', 'Seremban', 'Terjual', 90000, 84000, '2026-03-01', '2026-04-01', '2026-04-01');
+  insert into projects (user_id, no, name, area, status, deal_price, sale_price, deal_date, listed_date, sold_date, paid_date) values ('${uid}', null, 'Flat Contoh', 'Seremban', 'Terjual', 90000, 84000, '2026-03-01', '2026-04-01', '2026-04-01', '2026-04-01');
   insert into expenses (user_id, project_id, spent_on, category, amount) select '${uid}', id, '2026-08-02', 'Bahan binaan', 10.10 from projects, generate_series(1, 1200) where no = 2;`);
 assert.equal(sql("select spent from project_summary where no = 2"), "12120.00");
 await page.goto("/"); await page.getByTestId("profit").getByText("RM84,100").waitFor(); await said("RM12,120"); await said("−RM6,000"); await shot("dashboard", true); ok("dashboard totals: a loss counts, estimates do not, 1,200 expenses are all counted");
