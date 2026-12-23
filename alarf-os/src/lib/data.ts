@@ -1,0 +1,48 @@
+import "server-only";
+import { cache } from "react";
+import { requireUser } from "./supabase/server";
+import type { Expense, Media, Owner, Project, Settings } from "./types";
+
+const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
+
+/** Links to private files, valid for a day. A file that is missing simply has no link. */
+async function links(paths: (string | null | undefined)[]) {
+  const list = [...new Set(paths.filter((p): p is string => Boolean(p)))], out = new Map<string, string>();
+  if (!list.length) return out;
+  const { supabase } = await requireUser();
+  const { data } = await supabase.storage.from("files").createSignedUrls(list, 86400);
+  data?.forEach((d) => { if (d.path && d.signedUrl) out.set(d.path, d.signedUrl); });
+  return out;
+}
+
+export const getProjects = cache(async () => {
+  const { supabase } = await requireUser();
+  const list = must<Project[]>(await supabase.from("project_summary").select("*").order("no", { ascending: false }));
+  const l = await links(list.map((p) => p.cover_path));
+  return list.map((p) => ({ ...p, cover: l.get(p.cover_path ?? "") }));
+});
+
+export async function getProject(id: string) {
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const { supabase } = await requireUser();
+  const [p, e, m] = await Promise.all([
+    supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
+    supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }),
+    supabase.from("media").select("*").eq("project_id", id).order("created_at"),
+  ]);
+  const project = must<Project | null>(p), expenses = must<Expense[]>(e), media = must<Media[]>(m);
+  if (!project) return null;
+  const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path)]);
+  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })) };
+}
+
+export async function getOwners() {
+  const { supabase } = await requireUser();
+  return must<Owner[]>(await supabase.from("owners").select("id,name,phone,email,notes").order("name"));
+}
+
+export const getSettings = cache(async (): Promise<Settings> => {
+  const { supabase } = await requireUser();
+  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,logo_path").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, logo_path: null };
+  return { ...s, logo: (await links([s.logo_path])).get(s.logo_path ?? "") };
+});

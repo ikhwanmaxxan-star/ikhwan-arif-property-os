@@ -1,0 +1,78 @@
+/** Every figure and piece of wording that depends on a project's numbers. No imports, so the tests run it directly. */
+export const STATUSES = ["Deal", "Reno", "Untuk Dijual", "Terjual"] as const;
+export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
+export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
+export type Status = (typeof STATUSES)[number];
+export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number };
+export type Dates = { status: string; deal_date: string | null; listed_date: string | null; sold_date: string | null };
+
+const sen = (n: number) => Math.round(n * 100) / 100;
+
+/** Capital is the deal price plus every expense. Until the sale, the target price stands in and the result is an estimate. */
+export function money(p: Money) {
+  const isSold = p.status === "Terjual", price = isSold ? p.sale_price : p.target_price;
+  const capital = sen(p.deal_price + p.spent), profit = price === null ? null : sen(price - capital);
+  return { capital, price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
+}
+
+const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
+/** From advertising to sold, or from the deal when asked or when there is no advertising date. Null unless sold. */
+export function daysToSell(p: Dates, from: "listed" | "deal" = "listed") {
+  const start = from === "listed" ? (p.listed_date ?? p.deal_date) : p.deal_date;
+  return p.status === "Terjual" && start && p.sold_date ? dayNo(p.sold_date) - dayNo(start) : null;
+}
+export const daysText = (n: number) => (n === 0 ? "Hari yang sama" : `${n} hari`);
+
+export function totals(list: (Money & Dates)[]) {
+  const done = list.filter((p) => p.status === "Terjual"), open = list.filter((p) => p.status !== "Terjual");
+  const sum = (a: number[]) => sen(a.reduce((n, v) => n + v, 0));
+  const profit = sum(done.map((p) => money(p).profit ?? 0)), capital = sum(done.map((p) => money(p).capital));
+  const days = done.map((p) => daysToSell(p)).filter((d) => d !== null);
+  return { active: sum(open.map((p) => money(p).capital)), profit, roi: capital > 0 ? (profit * 100) / capital : null, days: days.length ? Math.round(sum(days) / days.length) : null, sold: done.length, open: open.length };
+}
+
+/** "RM 12,500.50" → 12500.5. Anything unclear is refused rather than guessed. */
+export function readRM(s: string) {
+  const t = s.replace(/^\s*RM/i, "").replace(/[,\s]/g, "");
+  return /^\d{1,11}(\.\d{1,2})?$/.test(t) ? Number(t) : null;
+}
+export function rm(n: number | null | undefined) {
+  if (n === null || n === undefined) return "–";
+  const v = Math.abs(n).toLocaleString("en-MY", { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 });
+  return `${n < 0 ? "−" : ""}RM${v}`;
+}
+export const pct = (n: number | null) => (n === null ? "–" : `${n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`);
+
+const MONTHS = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogos", "Sep", "Okt", "Nov", "Dis"];
+export function day(iso: string | null) {
+  if (!iso) return "–";
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${d} ${MONTHS[m - 1]} ${y}`;
+}
+/** Today in Malaysia, whatever the device or server clock is set to. */
+export const today = () => new Date(Date.now() + 288e5).toISOString().slice(0, 10);
+
+/** The player address for YouTube and Google Drive links; null for sites that can only be opened. */
+export function videoEmbed(link: string) {
+  let u: URL;
+  try { u = new URL(link); } catch { return null; }
+  const host = u.hostname.replace(/^(www|m)\./, ""), parts = u.pathname.split("/").filter(Boolean);
+  const id = host === "youtu.be" ? parts[0] : host === "youtube.com" ? (parts[0] === "watch" ? u.searchParams.get("v") : ["shorts", "embed", "live"].includes(parts[0]) ? parts[1] : null) : null;
+  if (id && /^[\w-]{11}$/.test(id)) return `https://www.youtube-nocookie.com/embed/${id}`;
+  if (host === "drive.google.com" && parts[0] === "file" && /^[\w-]+$/.test(parts[2] ?? "")) return `https://drive.google.com/file/d/${parts[2]}/preview`;
+  return null;
+}
+
+export function waLink(phone: string | null) {
+  const d = (phone ?? "").replace(/\D/g, "").replace(/^0/, "60");
+  return d.length >= 9 ? `https://wa.me/${d}` : null;
+}
+
+export function caption(p: Dates & { name: string; area: string | null; sale_price: number | null }, s: { company: string; phone: string | null; handle: string | null }, days: number | null, showPrice: boolean) {
+  const sold = p.status === "Terjual", place = p.area ? ` di ${p.area}` : "";
+  const lines = sold
+    ? [`TERJUAL! ${p.name}${p.area && !p.name.includes(p.area) ? `, ${p.area}` : ""}`, "", "Dari rumah lama kepada rumah yang sedia diduduki.", ...(days === null ? [] : [days === 0 ? "Terjual pada hari yang sama." : `Terjual dalam masa ${days} hari.`]), ...(showPrice && p.sale_price ? [`Harga jual: ${rm(p.sale_price)}`] : [])]
+    : [`Sebelum dan selepas: ${p.name}`, "", `Satu lagi projek ubah suai kami${place}.`];
+  const contact = [s.phone && `WhatsApp ${s.phone}`, s.handle].filter(Boolean).join(" · ");
+  return [...lines, "", "Ada rumah lama yang nak dilepaskan? Hubungi kami.", s.company, ...(contact ? [contact] : []), "", "#SebelumSelepas #FlipRumah #RumahMalaysia #Hartanah"].join("\n");
+}

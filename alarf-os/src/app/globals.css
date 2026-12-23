@@ -1,0 +1,43 @@
+@import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+@theme {
+  --font-sans: "Archivo Variable", system-ui, sans-serif;
+  --color-bg: #14181a;
+  --color-panel: #1c2123;
+  --color-raised: #262c2f;
+  --color-line: #333b3e;
+  --color-field: #6b777b;
+  --color-ink: #f3f1ec;
+  --color-dim: #a9b3b6;
+  --color-lamp: #ffb938;
+  --color-lampink: #251800;
+  --color-good: #63d39b;
+  --color-bad: #ff8f7d;
+}
+
+:root { color-scheme: dark; }
+html { scrollbar-gutter: stable; }
+body { background: var(--color-bg); color: var(--color-ink); font-size: 15px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+h1, h2, .wide { font-stretch: 112%; letter-spacing: -0.015em; text-wrap: balance; }
+.num { font-variant-numeric: tabular-nums; }
+:focus-visible { outline: 2px solid var(--color-lamp); outline-offset: 2px; }
+button, [role="button"], summary { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.5; }
+
+@layer components {
+  .panel { background: var(--color-panel); border-radius: 14px; }
+  .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 10px; font-weight: 600; font-size: 14px; white-space: nowrap; background: var(--color-raised); transition: background 0.15s; }
+  .btn:hover:not(:disabled) { background: var(--color-line); }
+  .btn-main { background: var(--color-lamp); color: var(--color-lampink); }
+  .btn-main:hover:not(:disabled) { background: #ffca66; }
+  .btn-icon { min-height: 40px; width: 40px; padding: 0; background: transparent; color: var(--color-dim); }
+  .field { width: 100%; min-height: 44px; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--color-field); background: var(--color-bg); color: var(--color-ink); font-size: 16px; }
+  .field::placeholder { color: #8b979b; }
+  .chip { display: inline-flex; align-items: center; min-height: 38px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 500; color: var(--color-dim); white-space: nowrap; }
+  .chip:hover { color: var(--color-ink); }
+  .chip[aria-current], .chip[aria-pressed="true"] { background: var(--color-raised); color: var(--color-ink); font-weight: 600; }
+}
+dialog { margin: auto; color: inherit; background: var(--color-panel); border-radius: 16px; width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); overflow-y: auto; }
+dialog::backdrop { background: rgb(5 8 9 / 0.7); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }

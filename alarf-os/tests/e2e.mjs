@@ -1,0 +1,132 @@
+// Whole flow in a real browser, against an EMPTY local database (npx supabase db reset) and a running app.
+//   APP_URL=http://localhost:3100 SHOTS_DIR=/tmp/shots node tests/e2e.mjs
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+
+const { chromium, devices } = createRequire(import.meta.url)("playwright");
+const APP = process.env.APP_URL ?? "http://localhost:3000", SHOTS = process.env.SHOTS_DIR;
+const API = "http://127.0.0.1:54321", KEY = readFileSync(new URL("../.env.local", import.meta.url), "utf8").match(/PUBLISHABLE_KEY=(\S+)/)[1];
+if (!/localhost|127\.0\.0\.1/.test(APP)) throw new Error("Refusing to create test records on a non-local app.");
+if (SHOTS) mkdirSync(SHOTS, { recursive: true });
+const sql = (q) => execFileSync("psql", ["postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-Atc", q]).toString().trim();
+const tmp = mkdtempSync(`${tmpdir()}/alarf-`), ok = (m) => console.log("ok  ", m), problems = [];
+const browser = await chromium.launch();
+const watch = (page) => { page.on("pageerror", (e) => problems.push(`${page.url()} ${e.message}`)); page.on("console", (m) => m.type() === "error" && problems.push(`${page.url()} ${m.text()}`)); page.setDefaultTimeout(10_000); return page; };
+const ctx = await browser.newContext({ baseURL: APP, viewport: { width: 1360, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, permissions: ["clipboard-read", "clipboard-write"] });
+let page = watch(await ctx.newPage());
+const shot = async (name, full = false) => { if (SHOTS) { await page.waitForLoadState("networkidle"); await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); } };
+const said = (t) => page.getByText(t).first().waitFor();
+const press = (name, scope = page) => scope.getByRole("button", { name, exact: true }).click();
+
+// Drawn sample rooms, so the test needs no outside files.
+const room = (after) => { const [wall, floor, trim, sofa] = after ? ["#e9dfcd", "#b98a5a", "#ffffff", "#2f5d62"] : ["#8f8a72", "#5e5648", "#6c6655", "#59493f"];
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 1200" width="1600" height="1200"><rect width="1600" height="1200" fill="${wall}"/><path d="M0 860h1600v340H0z" fill="${floor}"/><path d="M0 846h1600v18H0z" fill="${trim}"/>
+  ${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 200} 1200 ${500 + i * 75} 864" stroke="#0002" stroke-width="4"/>`).join("")}
+  <rect x="180" y="190" width="420" height="430" fill="${trim}"/><rect x="204" y="214" width="372" height="382" fill="${after ? "#bfe3ee" : "#77806f"}"/><path d="M390 214v382M204 405h372" stroke="${trim}" stroke-width="16"/>
+  ${after ? `<path d="M130 160h110v560H130zM540 160h110v560H540z" fill="#f7f3ea"/><path d="M1100 0v170" stroke="#333" stroke-width="6"/><path d="m1010 250 40-80h100l40 80z" fill="#ffb938"/><rect x="900" y="330" width="230" height="170" fill="#fff"/><path d="m920 480 60-90 50 60 30-30 50 60z" fill="#d98f5c"/><rect x="1170" y="330" width="150" height="170" fill="#fff"/><circle cx="1245" cy="415" r="45" fill="#2f5d62"/><ellipse cx="960" cy="1060" rx="560" ry="90" fill="#efe6d6"/><path d="M1400 960h110l-15-130h-80z" fill="#fff"/><path d="M1455 830c-120-80-110-220-60-290 20 100 40 130 60 200 10-90 50-170 110-190 10 120-20 220-110 280z" fill="#4e7d4a"/>`
+    : `<path d="M760 0c40 200-30 260 30 420s-60 200-20 420" stroke="#5a5545" stroke-width="7" fill="none"/><path d="M1200 90c120-30 260 40 300 190s-120 160-220 90-160-250-80-280z" fill="#77725c"/><path d="M980 420l60 90-30 70 80 60" stroke="#4f4a3c" stroke-width="6" fill="none"/><rect x="1330" y="880" width="170" height="150" fill="#7a6146"/><rect x="1290" y="1000" width="130" height="110" fill="#8a6f51"/><path d="M204 214l200 180M420 596l150-160" stroke="#555c4e" stroke-width="5"/>`}
+  <rect x="720" y="690" width="560" height="190" rx="40" fill="${sofa}"/><rect x="680" y="780" width="640" height="190" rx="36" fill="${sofa}"/><path d="M1000 790v90" stroke="#0004" stroke-width="5"/><path d="M730 970v40M1270 970v40" stroke="#2b221b" stroke-width="16"/></svg>`; };
+const art = await browser.newPage({ viewport: { width: 1600, height: 1200 } });
+for (const k of ["before", "after"]) { await art.setContent(`<style>body{margin:0}svg{display:block}</style>${room(k === "after")}`); await art.screenshot({ path: `${tmp}/${k}.png` }); }
+await art.close();
+
+// ------------------------------------------------------------ one account only
+await page.goto("/projek"); await page.waitForURL(/\/login/);
+await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("pendek");
+await press("Cipta akaun"); await said("Guna sekurang-kurangnya 10 aksara");
+await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Cipta akaun");
+await said("Mula dengan projek pertama");
+const second = await fetch(`${API}/auth/v1/signup`, { method: "POST", headers: { apikey: KEY, "content-type": "application/json" }, body: JSON.stringify({ email: "lain@example.com", password: "kata-laluan-2" }) });
+assert.ok(!second.ok); ok("the first account is created and a second is refused");
+
+// ------------------------------------------------------------ project 1: sold, with a new owner
+await page.goto("/projek/baru");
+await page.getByLabel("Nama projek").fill("Teres Taman Seri Bangi"); await page.getByLabel("Kawasan").fill("Bangi"); await page.getByLabel("Jenis rumah").selectOption("Teres 2 tingkat");
+await page.getByLabel("Harga deal").fill("dua ratus ribu"); await press("Simpan projek"); await said("Harga deal tak sah");
+await page.getByLabel("Harga deal").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-06-01"); await page.getByLabel("Harga sasaran").fill("430000");
+await page.getByLabel("Owner rumah").selectOption("new"); await page.getByLabel("Nama owner").fill("Pn. Contoh Satu"); await page.getByLabel("Telefon owner").fill("012-000 0001");
+await press("Simpan projek"); await page.waitForURL(/\/projek\/[0-9a-f-]{36}$/); await said("Projek 1");
+const one = page.url();
+ok("a project is saved with its owner; a price in words is refused");
+
+await page.goto(`${one}?tab=belanja`);
+const spend = async (amount, cat, to, file) => { await press("Rekod belanja"); const d = page.getByRole("dialog"); await d.getByLabel("Jumlah").fill(amount); await d.getByLabel("Kategori").selectOption(cat); await d.getByLabel("Dibayar kepada").fill(to); if (file) await d.getByLabel("Resit").setInputFiles(file); await press("Simpan belanja", d); await d.waitFor({ state: "hidden" }); await page.getByText(to).first().waitFor(); };
+await spend("32,500.50", "Renovasi", "Kontraktor Contoh", `${tmp}/before.png`); await spend("6,800", "Guaman", "Peguam Contoh"); await spend("5,600", "Duti setem", "LHDN");
+await page.getByTestId("spent").getByText("RM44,900.50").waitFor();
+const receipt = await page.getByRole("link", { name: "Lihat resit" }).getAttribute("href");
+assert.equal((await fetch(receipt)).headers.get("content-type"), "image/jpeg");
+await shot("belanja"); ok("expenses add up and the receipt opens");
+await page.getByRole("button", { name: "Edit belanja" }).last().click(); await page.getByRole("dialog").getByLabel("Jumlah").fill("32500"); await press("Simpan belanja", page.getByRole("dialog"));
+await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("an expense is corrected");
+
+await page.goto(`${one}?tab=gambar`);
+for (const [k, l] of [["before", "sebelum"], ["after", "selepas"]]) { await page.getByLabel(`Tambah gambar ${l}`).setInputFiles(`${tmp}/${k}.png`); await page.getByRole("button", { name: `Pilih gambar ${l}` }).waitFor(); }
+await page.getByLabel("Banding sebelum dan selepas").waitFor(); await shot("sebelum-selepas"); ok("before and after photos are compared");
+writeFileSync(`${tmp}/nota.txt`, "x");
+await page.getByLabel("Tambah gambar sebelum").setInputFiles(`${tmp}/nota.txt`); await said("Gambar gagal dimuat naik"); ok("a file that is not a photo is refused");
+
+await page.goto(`${one}?tab=video`);
+await page.getByLabel("Link video").fill("http://x"); await press("Tambah link"); await said("Link tak sah");
+await page.getByLabel("Link video").fill("https://www.tiktok.com/@contoh/video/123"); await press("Tambah link"); await page.getByRole("link", { name: "Buka video" }).waitFor();
+const clip = await browser.newPage(); // a real recording, made on the spot
+const bytes = await clip.evaluate(() => new Promise((res) => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; const g = c.getContext("2d"); let i = 0; const t = setInterval(() => { g.fillStyle = `hsl(${i++ * 9} 60% 50%)`; g.fillRect(0, 0, 320, 180); }, 40), r = new MediaRecorder(c.captureStream(25), { mimeType: "video/webm" }), parts = []; r.ondataavailable = (e) => parts.push(e.data); r.onstop = async () => { clearInterval(t); res([...new Uint8Array(await new Blob(parts).arrayBuffer())]); }; r.start(); setTimeout(() => r.stop(), 900); }));
+await clip.close(); writeFileSync(`${tmp}/klip.webm`, Buffer.from(bytes));
+await page.getByLabel("Fail video").setInputFiles(`${tmp}/klip.webm`); await page.locator("video").waitFor();
+await page.waitForFunction(() => document.querySelector("video").readyState >= 1); ok("a video link and an uploaded video both work");
+
+// ------------------------------------------------------------ poster before and after the sale
+await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
+assert.doesNotMatch(await page.getByTestId("caption").innerText(), /terjual/i); await said("Projek ini belum terjual");
+await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Harga jual").fill("415000"); await page.getByLabel("Tarikh terjual").fill("2026-01-01"); await press("Simpan projek"); await said("Tarikh terjual tak boleh lebih awal");
+await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("27.7%"); await said("23 hari");
+await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 324,900 = 90,100");
+
+await page.goto("/tetapan"); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf"); await press("Simpan tetapan"); await said("Tetapan disimpan");
+await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
+assert.match(await page.getByTestId("caption").innerText(), /23 hari/);
+for (const d of ["Belah", "Jalur", "Penuh"]) for (const [s, w, h] of [["Post 4:5", 1080, 1350], ["Segi empat", 1080, 1080], ["Story 9:16", 1080, 1920]]) {
+  await press(d); await press(s);
+  const [dl] = await Promise.all([page.waitForEvent("download"), press("Muat turun")]), path = `${SHOTS ?? tmp}/${dl.suggestedFilename()}`; await dl.saveAs(path);
+  const png = readFileSync(path); assert.equal(png.readUInt32BE(16), w); assert.equal(png.readUInt32BE(20), h);
+}
+await press("Belah"); await press("Post 4:5"); await shot("poster");
+const pixels = () => page.locator("canvas").evaluate((c) => c.toDataURL().length + c.toDataURL().slice(4000, 9000)), was = await pixels(), box = await page.locator("canvas").boundingBox();
+await page.mouse.move(box.x + 60, box.y + 120); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y + 120, { steps: 4 }); await page.mouse.up(); assert.notEqual(await pixels(), was);
+await press("Dari deal"); assert.match(await page.getByTestId("caption").innerText(), /134 hari/); await page.getByLabel("Tunjuk harga jual").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
+await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); ok("nine posters download at the right size; dragging, days and price choices work");
+
+// ------------------------------------------------------------ the rest, added directly
+const uid = sql("select id from auth.users");
+sql(`insert into projects (user_id, no, name, area, status, deal_price, target_price, deal_date) values ('${uid}', null, 'Apartment Contoh dengan nama yang sangat panjang untuk semak susunan', 'Kajang', 'Reno', 150000, 235000, '2026-08-01'), ('${uid}', null, 'Semi-D Contoh', 'Nilai', 'Untuk Dijual', 390000, null, '2026-05-01');
+  insert into projects (user_id, no, name, area, status, deal_price, sale_price, deal_date, listed_date, sold_date) values ('${uid}', null, 'Flat Contoh', 'Seremban', 'Terjual', 90000, 84000, '2026-03-01', '2026-04-01', '2026-04-01');
+  insert into expenses (user_id, project_id, spent_on, category, amount) select '${uid}', id, '2026-08-02', 'Bahan binaan', 10.10 from projects, generate_series(1, 1200) where no = 2;`);
+assert.equal(sql("select spent from project_summary where no = 2"), "12120.00");
+await page.goto("/"); await page.getByTestId("profit").getByText("RM84,100").waitFor(); await said("RM552,120"); await said("−RM6,000"); await shot("dashboard", true); ok("dashboard totals: a loss counts, estimates do not, 1,200 expenses are all counted");
+await page.goto("/projek?tapis=terjual"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2);
+await page.goto("/projek?tapis=belum"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2); await shot("projek-belum"); ok("sold and unsold filters");
+await page.goto("/owner"); await page.getByLabel("Cari owner").fill("0120000001"); await page.getByRole("link", { name: /Projek 1/ }).waitFor(); await shot("owner"); await page.getByLabel("Cari owner").fill("tiada"); await said("Tiada owner yang sepadan"); ok("owner list, search and linked project");
+
+// ------------------------------------------------------------ phone
+const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
+const desk = page; page = watch(await phone.newPage());
+for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], ["/tetapan", "hp-tetapan"]]) {
+  await page.goto(path); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name);
+}
+page = desk; ok("nothing is wider than a phone screen");
+
+// ------------------------------------------------------------ privacy and deleting
+for (const t of ["projects", "owners", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
+assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
+assert.equal(sql("select count(*) from storage.objects"), "4");
+await page.goto(one); await press("Padam projek"); await press("Padam", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
+assert.equal(sql("select count(*) from storage.objects"), "0"); assert.equal(sql("select count(*) from owners"), "1"); ok("deleting a project removes its files and keeps the owner");
+await page.goto(one); await said("Tak jumpa halaman ini");
+await page.goto("/tetapan"); await press("Log keluar"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("salah-salah-1"); await press("Log masuk"); await said("Email atau kata laluan salah");
+await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Log masuk"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); ok("sign out and in");
+
+await browser.close();
+const real = problems.filter((p) => !/404|status of 400/.test(p)); // the missing page and the wrong password, both on purpose
+assert.deepEqual(real, []); console.log("All good.");
