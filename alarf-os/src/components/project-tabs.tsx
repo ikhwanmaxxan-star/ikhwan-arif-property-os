@@ -42,7 +42,7 @@ export function Expenses({ projectId, list, total }: { projectId: string; list: 
   const { busy, run } = useSave();
   return (
     <section>
-      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Jumlah belanja, tidak termasuk harga deal</p><p data-testid="spent" className="num text-2xl font-bold">{rm(total)}</p></div>
+      <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Jumlah belanja, tidak termasuk harga deal</p><p data-testid="spent" className="figure mt-2 text-4xl">{rm(total)}</p></div>
         <Dialog title="Rekod belanja" button={<><Plus className="size-4" />Rekod belanja</>} className="btn btn-main">{(close) => <ExpenseForm projectId={projectId} close={close} />}</Dialog></div>
       {list.length ? <ul className="panel divide-y divide-line px-4">{list.map((e) => (
         <li key={e.id} className="flex items-center gap-2 py-3">
@@ -61,7 +61,7 @@ export function Expenses({ projectId, list, total }: { projectId: string; list: 
 function Compare({ before, after }: { before: string; after: string }) {
   const [x, setX] = useState(50);
   return (
-    <div className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-[14px] bg-panel select-none">
+    <div className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-[20px] bg-panel select-none">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={after} alt="Selepas" draggable={false} className="absolute inset-0 size-full object-cover" />
       {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -90,15 +90,15 @@ export function Photos({ projectId, list }: { projectId: string; list: Media[] }
   }, "Gambar disimpan");
   const b = chosen("before"), a = chosen("after");
   const strip = (kind: "before" | "after", title: string) => (
-    <section><h2 className="mb-3 text-lg font-bold">{title}</h2>
+    <section><h2 className="mb-3 text-xl font-semibold">{title}</h2>
       <div className="grid grid-cols-3 gap-2">
         {side(kind).map((m) => <div key={m.id} className="relative">
-          <button type="button" aria-label={`Pilih gambar ${title.toLowerCase()}`} aria-pressed={chosen(kind)?.id === m.id} onClick={() => setPick({ ...pick, [kind]: m.id })} className="block aspect-square w-full overflow-hidden rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-lamp">
+          <button type="button" aria-label={`Pilih gambar ${title.toLowerCase()}`} aria-pressed={chosen(kind)?.id === m.id} onClick={() => setPick({ ...pick, [kind]: m.id })} className="block aspect-square w-full overflow-hidden rounded-2xl aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-lamp">
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={m.src} alt="" loading="lazy" className="size-full object-cover" /></button>
           <Confirm title="Padam gambar ini?" text="Gambar ini akan hilang daripada projek dan poster." label="Padam gambar" busy={busy} className="btn btn-icon absolute top-1 right-1 size-9! min-h-0! bg-bg! text-ink!" button={<Trash2 className="size-4" />} action={() => run(async () => { await ok(createClient().from("media").delete().eq("id", m.id)); await removeFiles([m.path]); }, "Gambar dipadam")} />
         </div>)}
-        <label className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-[10px] border border-dashed border-field text-center text-sm text-dim focus-within:outline-2 focus-within:outline-lamp hover:text-ink ${busy ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-5" />{left ? `${left} lagi…` : "Tambah"}
+        <label className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1.5 rounded-2xl border border-dashed border-field text-center text-sm text-dim focus-within:outline-2 focus-within:outline-lamp hover:text-ink ${busy ? "pointer-events-none opacity-50" : ""}`}><ImagePlus className="size-5" />{left ? `${left} lagi…` : "Tambah"}
           <input type="file" multiple disabled={busy} accept="image/jpeg,image/png,image/webp" className="sr-only" aria-label={`Tambah gambar ${title.toLowerCase()}`} onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ""; if (f.length) add(kind, f); }} /></label>
       </div>
     </section>

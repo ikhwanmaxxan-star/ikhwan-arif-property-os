@@ -59,7 +59,7 @@ export function PosterStudio({ project: p, projects, media, settings: s }: { pro
     <div><p className="mb-1.5 text-sm font-medium">{label}</p>{list.length ? <div className="flex gap-2 overflow-x-auto p-1">{list.map((m) => <button key={m.id} type="button" aria-label={`Guna gambar ${label.toLowerCase()} ini`} aria-pressed={m.src === src} onClick={() => { setPick({ ...pick, [side]: m.id }); setFocus({ ...focus, [side]: { x: 0.5, y: 0.5 } }); }} className="size-16 shrink-0 overflow-hidden rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-lamp">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={m.src} alt="" className="size-full object-cover" /></button>)}</div> : <p className="text-sm text-dim">Belum ada. <Link href={`/projek/${p.id}?tab=gambar`} className="text-ink underline underline-offset-4">Tambah gambar</Link></p>}</div>); };
-  const group = <T extends string>(label: string, items: readonly (readonly [T, string, ...unknown[]])[], value: T, set: (v: T) => void) => <div role="group" aria-label={label}><p className="mb-1.5 text-sm font-medium">{label}</p><div className="flex flex-wrap gap-1 rounded-[12px] bg-panel p-1">{items.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => set(k)} className="chip flex-1 justify-center">{l}</button>)}</div></div>;
+  const group = <T extends string>(label: string, items: readonly (readonly [T, string, ...unknown[]])[], value: T, set: (v: T) => void) => <div role="group" aria-label={label}><p className="mb-1.5 text-sm font-medium">{label}</p><div className="flex flex-wrap gap-1 rounded-3xl bg-panel p-1">{items.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => set(k)} className="chip flex-1 justify-center">{l}</button>)}</div></div>;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
@@ -69,11 +69,13 @@ export function PosterStudio({ project: p, projects, media, settings: s }: { pro
           {group("Saiz", SIZES, size, setSize)}
       </div>
       <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
+        <div className="panel px-4 py-6 sm:p-8">
         <canvas ref={canvas} width={1080} height={1350} role="img" aria-label={`Poster ${p.name}`} data-ready={complete} className="mx-auto w-4/5 max-w-[30rem] outline outline-line cursor-grab touch-none rounded-[10px] active:cursor-grabbing sm:w-full"
           onPointerDown={(e) => { const q = point(e); drag.current = { side: layout.current?.hit(q.x, q.y) ?? "after", ...q }; e.currentTarget.setPointerCapture(e.pointerId); }} onPointerMove={move} onPointerUp={() => { drag.current = null; }} onPointerCancel={() => { drag.current = null; }} />
         <p className="mt-3 text-center text-sm text-dim">Seret gambar pada poster untuk laras kedudukan.</p>
-        <div className="mt-4 flex justify-center gap-2"><button type="button" className="btn btn-main" disabled={!complete} onClick={download}><Download className="size-4" />Muat turun</button><button type="button" className="btn" disabled={!complete} onClick={share}><Share2 className="size-4" />Kongsi</button></div>
-        <section className="panel mx-auto mt-8 max-w-[30rem] p-5"><div className="mb-2 flex items-center justify-between"><h2 className="font-bold">Caption</h2><button type="button" className="btn" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Caption disalin"), () => toast.error("Tak dapat salin. Pilih teks dan salin sendiri."))}><CopyIcon className="size-4" />Salin</button></div><p data-testid="caption" className="text-sm whitespace-pre-wrap">{text}</p></section>
+        </div>
+        <div className="mt-5 flex justify-center gap-2"><button type="button" className="btn btn-main" disabled={!complete} onClick={download}><Download className="size-4" />Muat turun</button><button type="button" className="btn" disabled={!complete} onClick={share}><Share2 className="size-4" />Kongsi</button></div>
+        <section className="panel mt-6 p-5 sm:p-6"><div className="mb-2 flex items-center justify-between"><h2 className="font-bold">Caption</h2><button type="button" className="btn" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Caption disalin"), () => toast.error("Tak dapat salin. Pilih teks dan salin sendiri."))}><CopyIcon className="size-4" />Salin</button></div><p data-testid="caption" className="text-sm whitespace-pre-wrap">{text}</p></section>
       </div>
       <div className="grid content-start gap-5 lg:col-start-2">
           {thumbs("before", "Sebelum")}{thumbs("after", "Selepas")}

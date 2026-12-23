@@ -42,7 +42,7 @@ export function Dialog({ title, button, className, label, children }: { title: s
     <>
       <button type="button" className={className ?? "btn"} aria-label={label} title={label} onClick={() => { setOpen(true); box()?.showModal(); }}>{button}</button>
       <dialog id={id} aria-label={title} onClose={() => setOpen(false)}>
-        {open && <div className="p-5 sm:p-6"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-lg font-bold">{title}</h2><button type="button" className="btn btn-icon -mr-2" aria-label="Tutup" onClick={close}><X className="size-5" /></button></div>{children(close)}</div>}
+        {open && <div className="p-5 sm:p-6"><div className="mb-4 flex items-center justify-between gap-3"><h2 className="text-xl font-semibold">{title}</h2><button type="button" className="btn btn-icon -mr-2" aria-label="Tutup" onClick={close}><X className="size-5" /></button></div>{children(close)}</div>}
       </dialog>
     </>
   );

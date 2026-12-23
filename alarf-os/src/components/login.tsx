@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
+import { Mark } from "./display";
 import { Field } from "./ui";
 
 type Mode = "masuk" | "daftar" | "lupa" | "reset";
@@ -36,19 +37,19 @@ export function Login({ start, notice }: { start: Mode; notice?: string }) {
     setBusy(false);
   };
   return (
-    <main className="flex min-h-dvh items-center justify-center p-5">
-      <form onSubmit={submit} className="grid w-full max-w-sm gap-4">
-        <div className="mb-2 flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/icon.svg" alt="" className="size-11" /><span className="wide text-xl font-extrabold">Al-Arf OS</span>
-        </div>
-        <h1 className="text-2xl font-extrabold">{TITLE[mode]}</h1>
+    <main className="grid min-h-dvh lg:grid-cols-[1.15fr_1fr]">
+      <div className="relative hidden overflow-hidden bg-panel lg:block" aria-hidden><svg viewBox="0 0 800 1000" preserveAspectRatio="xMidYMax slice" className="absolute inset-0 size-full"><path d="M400 210 0 560v440h400z" fill="#2b3130" /><path d="m400 210 400 350v440H400z" fill="#f4b94a" /><path d="M110 690h170v190H110z" fill="#1c201f" /><path d="M195 690v190M110 785h170" stroke="#2b3130" strokeWidth="10" /><path d="M520 690h170v190H520z" fill="#fff3d6" /><path d="M605 690v190M520 785h170" stroke="#f4b94a" strokeWidth="10" /></svg></div>
+      <div className="flex items-center justify-center p-6">
+      <form onSubmit={submit} className="rise grid w-full max-w-sm gap-5">
+        <div className="mb-6 flex items-center gap-3"><Mark className="w-9" /><span className="wide text-xl font-semibold">Al-Arf OS</span></div>
+        <h1 className="text-3xl font-semibold">{TITLE[mode]}</h1>
         {mode !== "reset" && <Field label="Email"><input name="email" type="email" required autoComplete="email" className="field" /></Field>}
         {mode !== "lupa" && <Field label="Kata laluan" hint={mode === "masuk" ? undefined : "Sekurang-kurangnya 10 aksara"}><input name="password" type="password" required autoComplete={mode === "masuk" ? "current-password" : "new-password"} className="field" /></Field>}
         {msg && <p role="alert" className="rounded-[10px] bg-raised px-3 py-2.5 text-sm">{msg}</p>}
         <button className="btn btn-main" disabled={busy}>{TITLE[mode]}</button>
         {(mode === "masuk" || mode === "lupa") && <button type="button" className="justify-self-start text-sm text-dim underline underline-offset-4 hover:text-ink" onClick={() => { setMode(mode === "masuk" ? "lupa" : "masuk"); setMsg(""); }}>{mode === "masuk" ? "Lupa kata laluan" : "Kembali ke log masuk"}</button>}
       </form>
+      </div>
     </main>
   );
 }

@@ -1,16 +1,26 @@
 import Link from "next/link";
-import { ImageOff } from "lucide-react";
 import { STATUSES, daysText, daysToSell, money, pct, rm, type Status } from "@/lib/calc";
 import type { Project } from "@/lib/types";
 
 export const tone = (n: number | null) => (n === null ? "text-dim" : n < 0 ? "text-bad" : "text-good");
 
+/** A headline amount: the currency steps back so the number is what is read. */
+export function Amount({ n, className = "" }: { n: number | null; className?: string }) {
+  if (n === null) return <span className={`figure ${className}`}>–</span>;
+  return <span className={`figure ${n < 0 ? "text-bad" : ""} ${className}`}>{n < 0 && "−"}<span className="cur">RM</span>{rm(Math.abs(n)).slice(2)}</span>;
+}
+
+/** The company mark, half before and half after. Stands in for a house that has no photo yet. */
+export function Mark({ className = "" }: { className?: string }) {
+  return <svg viewBox="0 0 64 64" className={className} aria-hidden><path d="M8 30 32 9v46H8z" fill="#3a4240" /><path d="m32 9 24 21v25H32z" fill="#f4b94a" /></svg>;
+}
+
 /** Four steps from deal to sold; the ones already passed are lit. */
 export function Progress({ status }: { status: Status }) {
   const at = STATUSES.indexOf(status);
   return (
-    <span className="flex items-center gap-2.5 text-[13px]">
-      <span className="flex gap-1" aria-hidden>{STATUSES.map((s, i) => <span key={s} className={`h-1.5 w-4 rounded-full ${i <= at ? "bg-lamp" : "bg-line"}`} />)}</span>
+    <span className="flex items-center gap-3 text-[13px]">
+      <span className="flex gap-1" aria-hidden>{STATUSES.map((s, i) => <span key={s} className={`h-[3px] w-5 rounded-full ${i <= at ? "bg-lamp" : "bg-ink/20"}`} />)}</span>
       <span className="font-medium">{status}</span>
     </span>
   );
@@ -19,28 +29,28 @@ export function Progress({ status }: { status: Status }) {
 export function ProjectCard({ p }: { p: Project }) {
   const m = money(p), d = daysToSell(p);
   return (
-    <Link href={`/projek/${p.id}`} className="panel group flex flex-col overflow-hidden transition-colors hover:bg-raised">
-      <span className="relative block aspect-[16/10] bg-raised">
+    <Link href={`/projek/${p.id}`} className="panel zoom flex flex-col overflow-hidden">
+      <span className="relative block aspect-[4/3] overflow-hidden bg-raised">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {p.cover ? <img src={p.cover} alt="" loading="lazy" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center text-field"><ImageOff className="size-7" aria-label="Belum ada gambar" /></span>}
-        <span className="absolute top-3 left-3 rounded-lg bg-bg px-2.5 py-1 text-[13px] font-semibold">Projek {p.no}</span>
+        {p.cover ? <img src={p.cover} alt="" loading="lazy" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center"><Mark className="w-20 opacity-60" /></span>}
+        <span className="absolute top-4 left-4 rounded-full bg-bg px-3 py-1.5 text-[13px] leading-none font-medium">Projek {p.no}</span>
       </span>
-      <span className="flex flex-1 flex-col p-4">
-        <span className="wide text-[17px] leading-snug font-bold break-words">{p.name}</span>
-        <span className="mt-0.5 mb-3 text-sm text-dim">{[p.area, d !== null && `terjual ${d ? "dalam " : ""}${daysText(d).toLowerCase()}`].filter(Boolean).join(" · ") || " "}</span>
+      <span className="flex flex-1 flex-col p-5">
+        <span className="wide text-lg leading-snug font-semibold break-words">{p.name}</span>
+        <span className="mt-0.5 mb-4 text-sm text-dim">{[p.area, d !== null && `terjual ${d ? "dalam " : ""}${daysText(d).toLowerCase()}`].filter(Boolean).join(" · ") || " "}</span>
         <Progress status={p.status} />
-        <span className="num mt-4 grid grid-cols-3 gap-2 border-t border-line pt-3 text-sm">
-          <Fig k="Modal" v={rm(m.capital)} /><Fig k={m.estimate ? "Anggaran untung" : "Untung"} v={rm(m.profit)} c={tone(m.profit)} /><Fig k={m.estimate ? "Anggaran ROI" : "ROI"} v={pct(m.roi)} c={tone(m.roi)} />
+        <span className="mt-auto flex items-end justify-between gap-3 pt-6">
+          <span className="min-w-0"><span className="mb-2 block text-[13px] text-dim">{m.estimate ? "Anggaran untung" : "Untung"}</span><Amount n={m.profit} className="text-[28px]" /></span>
+          <span className="num text-right text-sm"><span className={`block font-semibold ${tone(m.roi)}`}>{m.roi === null ? "" : `ROI ${pct(m.roi)}`}</span><span className="text-dim">Modal {rm(m.capital)}</span></span>
         </span>
       </span>
     </Link>
   );
 }
-const Fig = ({ k, v, c = "" }: { k: string; v: string; c?: string }) => <span className="flex min-w-0 flex-col justify-between"><span className="text-[13px] leading-tight text-dim">{k}</span><span className={`mt-1 font-semibold ${c}`}>{v}</span></span>;
 
 export function Head({ title, children }: { title: string; children?: React.ReactNode }) {
-  return <div className="mb-6 flex flex-wrap items-center justify-between gap-3"><h1 className="text-2xl font-extrabold sm:text-3xl">{title}</h1>{children}</div>;
+  return <div className="mb-8 flex flex-wrap items-center justify-between gap-3"><h1 className="text-3xl font-semibold sm:text-4xl">{title}</h1>{children}</div>;
 }
 export function Empty({ title, text, children }: { title: string; text: string; children?: React.ReactNode }) {
-  return <div className="panel px-6 py-14 text-center"><p className="wide text-lg font-bold">{title}</p><p className="mx-auto mt-1 mb-5 max-w-md text-dim">{text}</p>{children}</div>;
+  return <div className="panel flex flex-col items-center px-6 py-16 text-center"><Mark className="mb-6 w-16" /><p className="wide text-xl font-semibold">{title}</p><p className="mt-1.5 mb-6 max-w-md text-dim">{text}</p>{children}</div>;
 }

@@ -35,7 +35,7 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
     }, p ? "Projek dikemas kini" : "Projek ditambah");
   };
   return (
-    <form onSubmit={submit} className="grid max-w-3xl gap-8">
+    <form onSubmit={submit} className="grid max-w-3xl gap-10">
       <section className="grid gap-4 sm:grid-cols-2">
         <Field label="Nama projek" hint="Contoh: Teres Taman Seri Bangi"><input name="name" required maxLength={120} defaultValue={p?.name} className="field" /></Field>
         <Field label="Kawasan" hint="Dipaparkan pada poster"><input name="area" maxLength={80} defaultValue={p?.area ?? ""} className="field" /></Field>
@@ -43,14 +43,14 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
         <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as Status)} className="field">{STATUSES.map((s) => <option key={s}>{s}</option>)}</select></Field>
         <Field label="Alamat penuh" hint="Untuk rekod kau sahaja" className="sm:col-span-2"><input name="address" maxLength={500} defaultValue={p?.address ?? ""} className="field" /></Field>
       </section>
-      <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-lg font-bold sm:col-span-2">Harga dan tarikh</h2>
+      <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Harga dan tarikh</h2>
         <Field label="Harga deal"><Money name="deal_price" required defaultValue={p?.deal_price} /></Field>
         <Field label="Tarikh deal"><input type="date" name="deal_date" defaultValue={p ? (p.deal_date ?? "") : today()} className="field" /></Field>
         <Field label="Harga sasaran" hint="Untuk anggaran untung sebelum terjual"><Money name="target_price" defaultValue={p?.target_price ?? ""} /></Field>
         <Field label="Tarikh mula iklan" hint="Untuk kira berapa lama terjual"><input type="date" name="listed_date" defaultValue={p?.listed_date ?? ""} className="field" /></Field>
         {sold && <><Field label="Harga jual"><Money name="sale_price" required defaultValue={p?.sale_price ?? ""} /></Field><Field label="Tarikh terjual"><input type="date" name="sold_date" required defaultValue={p?.sold_date ?? today()} className="field" /></Field></>}
       </section>
-      <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-lg font-bold sm:col-span-2">Owner dan nota</h2>
+      <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Owner dan nota</h2>
         <Field label="Owner rumah" className="sm:col-span-2"><select value={owner} onChange={(e) => setOwner(e.target.value)} className="field"><option value="">Belum dipilih</option><option value="new">Tambah owner baru</option>{owners.map((o) => <option key={o.id} value={o.id}>{o.name}{o.phone ? ` (${o.phone})` : ""}</option>)}</select></Field>
         {owner === "new" && <><Field label="Nama owner"><input name="owner_name" maxLength={160} className="field" /></Field><Field label="Telefon owner"><input name="owner_phone" type="tel" maxLength={30} className="field" /></Field></>}
         <Field label="Nota" className="sm:col-span-2"><textarea name="notes" rows={3} maxLength={4000} defaultValue={p?.notes ?? ""} className="field" /></Field>

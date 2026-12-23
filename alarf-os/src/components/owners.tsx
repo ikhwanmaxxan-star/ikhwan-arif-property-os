@@ -33,7 +33,7 @@ export function Owners({ list }: { list: Row[] }) {
   const shown = list.filter((o) => !words || [o.name, o.email, o.notes, ...o.deals.map((d) => d.name)].some((t) => t?.toLowerCase().includes(words)) || (digits.length > 2 && o.phone?.replace(/\D/g, "").includes(digits)));
   return (
     <>
-      <div className="mb-5 flex gap-2"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari nama, telefon atau projek" aria-label="Cari owner" className="field max-w-md" /><Dialog title="Owner baru" button={<><Plus className="size-4" />Owner baru</>} className="btn btn-main min-h-11!">{(close) => <OwnerForm close={close} />}</Dialog></div>
+      <div className="mb-5 flex gap-2"><input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Cari owner" aria-label="Cari owner" className="field max-w-md" /><Dialog title="Owner baru" button={<><Plus className="size-4" />Owner baru</>} className="btn btn-main min-h-11!">{(close) => <OwnerForm close={close} />}</Dialog></div>
       {shown.length ? <ul className="panel divide-y divide-line px-4 sm:px-5">{shown.map((o) => { const wa = waLink(o.phone); return (
         <li key={o.id} className="flex items-start gap-3 py-4">
           <div className="min-w-0 flex-1"><p className="font-semibold break-words">{o.name}</p><p className="text-sm break-words text-dim">{[o.phone, o.email].filter(Boolean).join(" · ") || "Tiada nombor telefon"}</p>
