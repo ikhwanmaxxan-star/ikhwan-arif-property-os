@@ -98,7 +98,7 @@ export default async function DashboardPage() {
         <Tile href="/master?days=1" label="New Listings Today" value={m.today} note="See what came in" />
         <Tile href="/master?tab=drops" label="Price Reductions" value={m.dropped} note="Now cheaper" />
         <Tile href="/master?tab=due" label="Listings Needing Verification" value={m.due} note="Ask the agents" />
-        <Tile href="/radar" label="Potential BMV Opportunities" value={bmv.data ?? 0} note="15% or more below sold prices" />
+        <Tile href="/radar" label="Potential BMV Opportunities" value={bmv.data ?? 0} note="20% to 30% below sold prices" />
         <Tile href="/master/telegram" label="Total Telegram Sources" value={d.sources} note="Import more" />
       </div>
       <Suspense><BuyerMatches /></Suspense>

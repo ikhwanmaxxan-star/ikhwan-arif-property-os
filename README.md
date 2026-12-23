@@ -11,7 +11,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
    `vercel.json` runs the app in Singapore too, so each page does not cross the world to reach the database. Change both together.
-2. Open **SQL Editor** and run the fifteen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_status_from_posts`, `…15_assistant`).
+2. Open **SQL Editor** and run the seventeen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_status_from_posts`, `…15_assistant`, `…16_team`, `…17_radar_band`).
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -113,7 +113,7 @@ the dashboard or Deal Matcher opens. Co-agency is always shown as something to c
 
 ## BMV Radar
 
-`market_records` holds completed sales (NAPIC files the owner downloads and imports) and portal asking prices (typed in, or from a file the owner may use).
+`market_records` holds completed sales (NAPIC's published Open Sales Data, copied by `src/lib/napic.ts` into rows marked `shared` that every member reads, plus files the owner imports) and portal asking prices (typed in, or from a file the owner may use).
 Nothing is collected from a portal automatically. `comparables()` picks similar records of one source: same project within 25% of the size, or, when there are
 fewer than three, same area within 20%. Sales go back three years, asking prices one. `value_listings()` stores the median, adjusted for size, in `valuations`,
 separately for each source, and rows are dropped when the listing or the market data changes. Fewer than three records give no estimate.

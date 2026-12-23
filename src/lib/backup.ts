@@ -12,6 +12,7 @@ const TABLES = {
   assistant_ads: ["id"], assistant_blocked: ["id"], assistant_chats: ["id"], assistant_messages: ["id"],
   team_invites: null, // links that expire; members back up their own records
   telegram_bots: null, submission_links: null, assistant_settings: null, // hold keys, which do not belong in a file: connect the bot, make the link and set up the assistant again
+  market_official: null, // NAPIC's published sales are copied again from NAPIC
   valuations: null, // worked out again from the market records
 } satisfies Record<Table, string[] | null>;
 
@@ -28,6 +29,7 @@ export async function readBackup(supabase: ReturnType<typeof createClient>, onPr
     // With one key, each page starts after the last row read, so a record added meanwhile cannot shift the pages
     for (let more = true; more;) {
       let q = supabase.from(name as "leads").select("*").limit(PAGE);
+      if (name === "market_records") q = q.eq("shared" as "id", "false");
       for (const k of keys) q = q.order(k as "id");
       if (keys.length > 1) q = q.range(rows.length, rows.length + PAGE - 1);
       else if (rows.length) q = q.gt(keys[0] as "id", String(rows.at(-1)![keys[0]]));

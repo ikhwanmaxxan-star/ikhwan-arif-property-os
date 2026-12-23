@@ -1,5 +1,5 @@
 // This file plays the part of Telegram, Claude and WhatsApp. Start the app with:
-//   TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
+//   NAPIC_DATA_URL=http://127.0.0.1:3997 TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
 //   WHATSAPP_API_URL=http://127.0.0.1:3998/messages WHATSAPP_API_KEY=test WHATSAPP_KEY_HEADER=D360-API-KEY
 // End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
@@ -960,7 +960,8 @@ async function radarFlow() {
   const p = await newPage(state), up = p.getByLabel("Market data file");
   await p.goto("/radar");
   await p.getByText("Add market data to start").waitFor();
-  await p.getByRole("link", { name: "Add market data" }).click();
+  await p.getByRole("button", { name: "Get sales from NAPIC" }).waitFor();
+  await p.getByRole("link", { name: "Market data", exact: true }).first().click();
   await p.waitForLoadState("networkidle");
   const head = "Property Type,District,Mukim,Scheme Name/Area,Road Name,\"Month, Year of Transaction Date\",Tenure,Land/Parcel Area,Main Floor Area,Unit Level,Transaction Price";
   const lines = [0, 1, 2, 3, 4, 5].map((n) => `2 - 2 1/2 Storey Terraced,Gombak,Rawang,TAMAN UJI RADAR,JALAN ${n},${klDay(-40 - n * 30)},Freehold,130,150,,"RM ${598 + n},000"`);
@@ -1025,9 +1026,13 @@ async function radarFlow() {
   ok("radar: buyers who fit are named and shortlisted, and show on the lead");
   await p.goto("/radar?min=40"); await p.getByText("Nothing here").waitFor();
   await p.goto("/radar?max=400000"); await p.getByText("Nothing here").waitFor();
+  await p.goto("/radar?min=10&most=20"); await p.getByText("Nothing here").waitFor(); await p.getByRole("link", { name: /Check first/ }).click(); await card.waitFor();
   await p.goto("/radar"); await card.getByRole("link", { name: "See the comparables and costs" }).click();
   await p.getByRole("heading", { name: "NAPIC completed sales" }).waitFor();
   assert.equal(await p.locator("table").nth(0).locator("tbody tr").count(), 6); assert.equal(await p.locator("table").nth(1).locator("tbody tr").count(), 3);
+  assert.match(await p.getByRole("link", { name: /Brickz/ }).getAttribute("href"), /site%3Abrickz\.my%20Tmn%20Uji%20Radar/);
+  await p.getByLabel("Where it comes from").fill("Mudah"); await p.locator('input[name="price"]').fill("715,000"); await p.getByRole("button", { name: "Add price" }).click(); // the rest is filled in from the listing
+  await p.waitForFunction(() => document.querySelectorAll("table")[1]?.querySelectorAll("tbody tr").length === 4);
   const profit = p.getByTestId("flip-profit"), before = await profit.innerText();
   await p.getByLabel("Renovation").fill("10,000");
   assert.notEqual(await profit.innerText(), before);
@@ -1038,6 +1043,25 @@ async function radarFlow() {
   await shot(p, "radar-detail");
   ok("radar: sales and asking prices compared separately, shortlist limits hold, comparables shown, flip costs saved");
   radarListing = p.url();
+
+  // NAPIC's published sales, from a stand-in for its site
+  let version = 1, broken = false;
+  const sold = (n, state) => Array.from({ length: n }, (_, i) => `${{ Selangor: "Gombak", "Negeri Sembilan": "Seremban" }[state] ?? state},130,150,,"${klDay(-60 - i).slice(0, 7)}",2 - 2 1/2 Storey Terraced,JALAN ${state} ${i},TAMAN RASMI,Freehold,"RM ${700 + i},000",sq.m,sq.m,`);
+  const napic = createServer((req, res) => {
+    if (broken) { res.statusCode = 503; return res.end(); }
+    if (req.url.startsWith("/profile/")) return res.end(JSON.stringify({ allowDataAccess: true, lastPublishDate: version }));
+    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, new URL(req.url, "http://x").searchParams.get("State"))].join("\n"));
+  }).listen(3997);
+  await p.goto("/radar/data", { waitUntil: "networkidle" });
+  broken = true; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor();
+  broken = false; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await toast(p, "15 completed sales from NAPIC are ready");
+  await p.getByText(/^15 home sales from the last three years/).waitFor();
+  await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "You already have NAPIC's latest sales");
+  version = 2; await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "12 completed sales from NAPIC are ready");
+  await shot(p, "radar-napic");
+  await p.goto("/radar"); await card.waitFor();
+  await new Promise((r) => napic.close(r) && napic.closeAllConnections());
+  ok("radar: NAPIC sales copied in one tap, replaced by newer ones, and kept when NAPIC is down");
   await p.context().close();
 }
 async function submissionFlow() {
