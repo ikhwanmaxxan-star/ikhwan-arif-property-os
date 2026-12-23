@@ -8,8 +8,8 @@ import { Button } from "@/components/ui/button";
 import { copyOfficial, finishOfficial, startOfficial } from "@/lib/actions/napic";
 import { RADAR_STATES } from "@/lib/market";
 
-/** Copies NAPIC's published sales, one state at a time. With `auto` it looks for newer ones by itself and stays silent when there are none. */
-export function OfficialSales({ auto = false, label }: { auto?: boolean; label: string }) {
+/** Copies NAPIC's published sales, one state at a time. With `auto` it looks for newer ones by itself and stays silent when there are none. With `first` it starts by itself and shows what it does. */
+export function OfficialSales({ auto = false, first = false, label }: { auto?: boolean; first?: boolean; label: string }) {
   const router = useRouter(), busy = useRef(false);
   const [step, setStep] = useState(""), [error, setError] = useState("");
   const run = useCallback(async (quiet: boolean) => {
@@ -34,7 +34,7 @@ export function OfficialSales({ auto = false, label }: { auto?: boolean; label: 
     } catch (e) { setError(e instanceof Error && e.message ? e.message : "The copy stopped. Try again."); }
     setStep(""); busy.current = false;
   }, [router]);
-  useEffect(() => { if (!auto) return; const t = setTimeout(() => void run(true)); return () => clearTimeout(t); }, [auto, run]);
+  useEffect(() => { if (!auto && !first) return; const t = setTimeout(() => void run(auto)); return () => clearTimeout(t); }, [auto, first, run]);
   if (auto && !step && !error) return null;
   return (
     <div className={auto ? "mb-5" : ""}>

@@ -70,14 +70,15 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const href = (t: string) => { const q = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "tab" ? [[k, v]] : []))); if (t !== "shortlist") q.set("tab", t); return `/radar${q.size ? `?${q}` : ""}`; };
   return (
     <>
-      <PageHeader title="BMV Radar" description={`Listings priced ${most < 100 ? `${min}% to ${most}%` : `at least ${min}%`} below what similar properties sold for, up to ${formatRM(max)}. An estimate, not a valuer's report.`}>
+      <PageHeader title="BMV Radar" description="Finds homes priced below what similar ones sold for. An estimate, not a valuer's report.">
         <Button asChild variant="outline" className="bg-card"><Link href="/radar/data"><Database />Market data</Link></Button>
       </PageHeader>
-      {empty ? <EmptyState icon={Radar} title="Add market data to start" description={live ? "The radar compares your listings with completed sales. NAPIC publishes them for free, and one tap gets them for all three states. It takes a few minutes the first time." : "The radar needs completed sales to compare your listings with. The owner can get them from NAPIC."}>{live ? <OfficialSales label="Get sales from NAPIC" /> : <Button asChild><Link href="/radar/data">Add market data</Link></Button>}</EmptyState> : <>
+      {empty ? <EmptyState icon={Radar} title={live ? "Getting the radar ready" : "Add market data to start"} description={live ? "The radar compares your listings with completed sales. The app is getting them from NAPIC now, for all three states. This happens once and takes a few minutes. The radar opens when it is done." : "The radar needs completed sales to compare your listings with. The owner can get them from NAPIC."}>{live ? <OfficialSales first label="Get sales from NAPIC" /> : <Button asChild><Link href="/radar/data">Add market data</Link></Button>}</EmptyState> : <>
         {due && <OfficialSales auto label="" />}
         <RadarRefresher />
-        {!profile.demo_mode && records.transactions > 0 && <TelegramRadar key={`${min}/${most}/${max}`} scope={profile.is_owner ? "" : profile.id} band={{ min, most, max }} />}
-        <h2 className="mb-3 font-semibold">Saved listings</h2>
+        {!profile.demo_mode && records.transactions > 0 && <TelegramRadar key={max} scope={profile.is_owner ? "" : profile.id} band={{ min: 15, most: 70, max }} />}
+        <h2 className="font-semibold">Saved listings</h2>
+        <p className="mt-0.5 mb-3 text-sm text-muted-foreground">Priced {most < 100 ? `${min}% to ${most}%` : `at least ${min}%`} below completed sales, up to {formatRM(max)}.</p>
         <form action="/radar" className="mb-5 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_1fr_1fr_1.2fr_1.4fr_auto] [&_label]:text-[13px] [&_label]:font-medium [&_label>div]:mt-1.5 [&_label>div]:w-full">
           {tab !== "shortlist" && <input type="hidden" name="tab" value={tab} />}
           <label>At least % below<Input name="min" inputMode="decimal" defaultValue={min} className="mt-1.5 font-normal" /></label>

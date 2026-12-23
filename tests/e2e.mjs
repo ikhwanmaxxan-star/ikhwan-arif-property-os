@@ -959,7 +959,8 @@ ok("reports and date range");
 async function radarFlow() {
   const p = await newPage(state), up = p.getByLabel("Market data file");
   await p.goto("/radar");
-  await p.getByText("Add market data to start").waitFor();
+  await p.getByText("Getting the radar ready").waitFor();
+  await p.getByText("NAPIC could not be reached").waitFor(); // it starts by itself, and can be started again
   await p.getByRole("button", { name: "Get sales from NAPIC" }).waitFor();
   await p.getByRole("link", { name: "Market data", exact: true }).first().click();
   await p.waitForLoadState("networkidle");
