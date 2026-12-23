@@ -3,7 +3,7 @@
 import { redirect } from "next/navigation";
 import { createClient, requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
-import { newPasswordSchema, signInSchema, signUpSchema } from "@/lib/validation";
+import { joinSchema, newPasswordSchema, signInSchema, signUpSchema } from "@/lib/validation";
 import { fail, invalid } from "./helpers";
 
 type Input = Record<string, unknown>;
@@ -21,6 +21,7 @@ export async function signIn(input: Input): Promise<Result> {
   if (error) {
     if (error.code === "email_not_confirmed") return fail("Confirm your email first. Check your inbox for the link.");
     if (error.code === "invalid_credentials") return fail("Email or password is incorrect.");
+    if (error.code === "user_banned") return fail("Your access is paused. Ask the owner of this system.");
     if (error.status === 429) return fail("Too many attempts. Wait a minute and try again.");
     console.error("[signIn]", error.code, error.message);
     return fail("Could not sign in. Please try again.");
@@ -45,6 +46,22 @@ export async function signUp(input: Input): Promise<Result<{ needsConfirmation: 
     return fail("Could not create the account. Please try again.");
   }
   return { ok: true, data: { needsConfirmation: !data.session } };
+}
+
+/** Uses a link from the owner: creates the member's account, or sets a new password for it, then signs in. */
+export async function acceptInvite(token: unknown, input: Input): Promise<Result> {
+  const p = joinSchema.safeParse(input);
+  if (!p.success) return invalid(p.error);
+  if (typeof token !== "string" || !/^[0-9a-f]{64}$/.test(token)) return fail("This link is not complete. Ask for a new one.");
+  const supabase = await createClient();
+  const { data: email, error } = await supabase.rpc("accept_invite", { p_token: token, p_name: p.data.full_name ?? "", p_password: p.data.password });
+  if (error) {
+    if (error.code === "P0001") return fail(error.message);
+    console.error("[acceptInvite]", error.code, error.message);
+    return fail("Could not create the account. Please try again.");
+  }
+  await supabase.auth.signOut({ scope: "local" }).catch(() => {});
+  return signIn({ email, password: p.data.password });
 }
 
 export async function signOut() {

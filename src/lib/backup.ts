@@ -10,6 +10,7 @@ const TABLES = {
   advertising_records: ["id"], ad_templates: ["user_id", "platform"], buyer_searches: ["lead_id"], buyer_shortlist: ["lead_id", "listing_id"],
   wanted_posts: ["id"], deals: ["id"], market_records: ["id"], submissions: ["id"], telegram_channels: ["id"], saved_searches: ["id"], search_aliases: ["id"],
   assistant_ads: ["id"], assistant_blocked: ["id"], assistant_chats: ["id"], assistant_messages: ["id"],
+  team_invites: null, // links that expire; members back up their own records
   telegram_bots: null, submission_links: null, assistant_settings: null, // hold keys, which do not belong in a file: connect the bot, make the link and set up the assistant again
   valuations: null, // worked out again from the market records
 } satisfies Record<Table, string[] | null>;

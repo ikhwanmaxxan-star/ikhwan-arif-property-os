@@ -4,13 +4,13 @@ import { PageHeader } from "@/components/shared/display";
 import { aiReady } from "@/lib/assistant/ai";
 import { promptVersion } from "@/lib/assistant/prompt";
 import { SCENARIOS } from "@/lib/assistant/scenarios";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Practice" };
 export const maxDuration = 300; // one test is up to five turns
 
 export default async function PracticePage() {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data: s, error } = await supabase.from("assistant_settings").select("services, suite_version, suite_passed").maybeSingle();
   if (error) throw new Error(error.message);
   return (

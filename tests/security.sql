@@ -172,6 +172,33 @@ select pg_temp.must_fail('B links A''s property', $$insert into follow_up_tasks 
 select pg_temp.must_fail('B uploads into A''s folder', $$insert into storage.objects (bucket_id, name) values ('property-images', '00000000-0000-4000-8000-00000000000a/p/x.jpg')$$);
 select pg_temp.must_fail('B edits profile id', $$update users set id = gen_random_uuid()$$);
 
+-- Team: only the owner manages it, links work once, and nothing else opens an account
+select pg_temp.must_be('B is a member, not an owner', 'select is_owner()::text', 'false');
+select pg_temp.must_fail('member invites', $$select team_invite('x@test.local', null, repeat('a', 64))$$);
+select pg_temp.must_fail('member writes an invitation directly', $$insert into team_invites (email, token_hash) values ('x@test.local', repeat('a', 64))$$);
+select pg_temp.must_fail('member pauses the owner', $$select team_pause('00000000-0000-4000-8000-00000000000a', true)$$);
+select pg_temp.must_be('member sees no member list', 'select count(*)::text from team_members()', '0');
+select pg_temp.must_fail('member makes themselves owner', 'update users set is_owner = true');
+select pg_temp.must_fail('member sets up the assistant', $$insert into assistant_settings (secret_hash, services, prompt_version) values (repeat('a', 64), 'x', 'x')$$);
+select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
+select pg_temp.must_fail('inviting an email that has an account', $$select team_invite('B@test.local', null, repeat('b', 64))$$);
+select team_invite('New@Test.local', null, encode(sha256('old-link'), 'hex')), team_invite('new@test.local', null, encode(sha256('good-link'), 'hex'));
+select pg_temp.must_be('owner lists members', 'select string_agg(email, $x$,$x$) from team_members()', 'b@test.local');
+select pg_temp.must_fail('owner cannot be paused', $$select team_pause('00000000-0000-4000-8000-00000000000a', true)$$);
+set local role anon;
+select pg_temp.must_fail('visitor reads invitations', 'select * from team_invites');
+select pg_temp.must_be('a replaced link is dead', $$select (invite_info('old-link') is null)::text$$, 'true');
+select pg_temp.must_be('a guess finds nothing', $$select (invite_info('x') is null)::text$$, 'true');
+select pg_temp.must_fail('short password', $$select accept_invite('good-link', 'New Member', 'short')$$);
+select pg_temp.must_be('the link creates the invited account', $$select accept_invite('good-link', 'New Member', 'long-password-1')$$, 'new@test.local');
+select pg_temp.must_fail('the link used twice', $$select accept_invite('good-link', 'Other', 'long-password-2')$$);
+reset role;
+select pg_temp.must_be('a new member never owns the system', $$select is_owner::text || full_name from users where email = 'new@test.local'$$, 'falseNew Member');
+update team_invites set used_at = used_at - interval '1 second';
+select pg_temp.must_fail('registering without a link', $$insert into auth.users (id, email) values (gen_random_uuid(), 'stranger@test.local')$$);
+select pg_temp.must_fail('a used invitation registers nobody', $$insert into auth.users (id, email) values (gen_random_uuid(), 'new@test.local')$$);
+set local role authenticated;
+
 -- Demo mode keeps fictional and real records apart, and matching never breaks a mandatory requirement
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 create function pg_temp.want(extra text) returns jsonb language sql as $$ select ('{"txn":"For Sale","flex":0,"states":["Selangor"],"reqs":[{"key":"location","level":"must","value":[["setia alam"]]},{"key":"price_max","level":"must","value":650000},{"key":"tenure","level":"must","value":["Freehold"]},{"key":"bedrooms","level":"must","value":4}' || extra || ']}')::jsonb $$;

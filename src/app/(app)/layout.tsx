@@ -21,7 +21,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const { supabase } = await requireUser();
   const [profile, counts, bot] = await Promise.all([getProfile(), supabase.rpc("task_counts"), supabase.from("telegram_bots").select("last_received_at").maybeSingle()]);
   const c = counts.data as { today: number; overdue: number } | null;
-  const nav = { name: profile.full_name || profile.email || "Account", due: (c?.today ?? 0) + (c?.overdue ?? 0) };
+  const nav = { name: profile.full_name || profile.email || "Account", owner: profile.is_owner, due: (c?.today ?? 0) + (c?.overdue ?? 0) };
   return (
     <div className="min-h-dvh transition-[padding] lg:pl-(--nav) print:pl-0">
       <Sidebar {...nav} />

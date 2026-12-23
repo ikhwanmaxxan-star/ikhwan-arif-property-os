@@ -7,13 +7,13 @@ import { alertsReady } from "@/lib/assistant/notify";
 import { promptVersion } from "@/lib/assistant/prompt";
 import { canConnect, whatsappReady } from "@/lib/assistant/whatsapp";
 import { formatDateTime } from "@/lib/format";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Assistant settings" };
 const USE: Record<string, string> = { New: "Not answered yet", Owner: "Owner ad", Ignore: "Ignored" };
 
 export default async function AssistantSettingsPage() {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const [settings, ads, blocked, bot] = await Promise.all([
     supabase.from("assistant_settings").select("*").maybeSingle(),
     supabase.from("assistant_ads").select("*").order("created_at", { ascending: false }).limit(200),

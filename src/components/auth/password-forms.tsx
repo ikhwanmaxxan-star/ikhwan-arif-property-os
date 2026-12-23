@@ -27,6 +27,7 @@ export function ForgotForm() {
           </FormErrors>
         </form>
       )}
+      <p className="mt-4 text-sm text-muted-foreground">No email? Ask the owner of this system for a new password link.</p>
       <Link href="/login" className="mt-4 inline-block text-sm text-brand hover:underline">Back to sign in</Link>
     </div>
   );

@@ -30,7 +30,7 @@ export default async function SettingsPage() {
           <p className="mb-4 text-sm text-muted-foreground">Save a copy of your listings, buyers, notes, assistant chats and market data on this device. Do it once a week, and keep the file private because it holds phone numbers. Photos are not included.</p>
           {profile.demo_mode ? <p className="text-sm">Return to Live Mode to back up your real records.</p> : <BackupButton />}
         </Panel>
-        <Panel title="Account"><DetailList items={[["Email", profile.email], ["Owner since", formatDate(profile.created_at)]]} /></Panel>
+        <Panel title="Account"><DetailList items={[["Email", profile.email], [profile.is_owner ? "Owner since" : "Member since", formatDate(profile.created_at)]]} /></Panel>
         <Panel title="Password"><div className="max-w-sm"><NewPasswordForm /></div></Panel>
       </div>
     </>

@@ -35,7 +35,7 @@ Without this, confirmation and password-reset emails open the wrong page.
 
 ### 4. Create your account straight away
 
-Open the app and register. **The first account becomes the owner, and the database refuses every sign-up after it**, so do this
+Open the app and register. **The first account becomes the owner, and after that the database accepts only people the owner invites from the Team page**, so do this
 as soon as the app is live. Then fill in **Settings** (agency, REN number, phone, loan rate).
 
 Before relying on it daily, set up your own SMTP sender in Supabase (its built-in email is meant for testing) and check that your
@@ -180,4 +180,4 @@ Create a migration with `user_id`, the "owner only" policy and composite foreign
 - **Industrial property**: add `Industrial` to the `property_type` check and to `PROPERTY_TYPES`; put specialised fields in a 1:1 table.
 - **Commission, documents**: new tables referencing `properties (id, user_id)` and `leads (id, user_id)`.
 - **AI matching and scoring**: buyer and tenant requirements are already typed columns comparable with `properties`.
-- **Team**: replace the `enforce_single_owner` trigger with invitations and widen the policies.
+- **Shared listings for the team**: members have separate records today; sharing needs wider policies.

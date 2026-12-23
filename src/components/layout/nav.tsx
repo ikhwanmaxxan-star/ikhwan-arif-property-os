@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
-import { BarChart3, Bell, Bot, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Inbox, Megaphone, Menu, MessagesSquare, PanelLeft, Radar, Search, Send, Settings, Sparkles, TextSearch, Upload, Users } from "lucide-react";
+import { BarChart3, Bell, Bot, Building2, CalendarDays, CheckSquare, Handshake, Heart, LayoutDashboard, LogOut, Inbox, Megaphone, Menu, MessagesSquare, PanelLeft, Radar, Search, Send, Settings, Sparkles, TextSearch, Upload, Users, UsersRound } from "lucide-react";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { signOut } from "@/lib/actions/auth";
 import { cn } from "@/lib/utils";
@@ -18,9 +18,11 @@ const GROUPS = [
     { href: "/properties", label: "My Listings", icon: Building2 }, { href: "/advertising", label: "Advertising", icon: Megaphone }, { href: "/tasks", label: "Follow-Up Tasks", icon: CheckSquare }, { href: "/calendar", label: "Calendar", icon: CalendarDays },
   ] },
   { title: "Management", items: [
-    { href: "/master/telegram", label: "Telegram Sources", icon: Send }, { href: "/master/submissions", label: "Agent Submissions", icon: Inbox }, { href: "/master/import", label: "Import Listings", icon: Upload }, { href: "/reports", label: "Reports", icon: BarChart3 }, { href: "/settings", label: "Settings", icon: Settings },
+    { href: "/master/telegram", label: "Telegram Sources", icon: Send }, { href: "/master/submissions", label: "Agent Submissions", icon: Inbox }, { href: "/master/import", label: "Import Listings", icon: Upload }, { href: "/reports", label: "Reports", icon: BarChart3 }, { href: "/team", label: "Team", icon: UsersRound }, { href: "/settings", label: "Settings", icon: Settings },
   ] },
 ];
+/** Only the owner sees these. */
+const OWNER = ["/team", "/assistant"];
 const ALL = GROUPS.flatMap((g) => g.items.map((i) => i.href));
 
 /** The most specific menu entry for the open page. */
@@ -42,7 +44,7 @@ export function Logo({ className, mini }: { className?: string; mini?: boolean }
 
 const keep = (name: string, value: string) => { document.cookie = `${name}=${value};path=/;max-age=31536000;samesite=lax`; };
 
-function NavContent({ name, due, mini, onNavigate }: { name: string; due: number; mini?: boolean; onNavigate?: () => void }) {
+function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due: number; owner: boolean; mini?: boolean; onNavigate?: () => void }) {
   const active = useActive();
   const hide = mini && "in-data-[nav=mini]:hidden";
   return (
@@ -52,7 +54,7 @@ function NavContent({ name, due, mini, onNavigate }: { name: string; due: number
         {GROUPS.map((g) => (
           <div key={g.title} className="space-y-0.5">
             <p className={cn("px-3 pb-1 text-xs opacity-70", hide)}>{g.title}</p>
-            {g.items.map(({ href, label, icon: Icon }) => (
+            {g.items.filter((i) => owner || !OWNER.includes(i.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} onClick={onNavigate} aria-current={active === href ? "page" : undefined} title={label}
                 className={cn("flex h-9 items-center gap-3 rounded-lg px-3.5 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active === href && "bg-sidebar-active font-semibold text-white [&>svg]:text-emerald-400")}>
                 <Icon className="size-4.5 shrink-0" />
@@ -77,11 +79,11 @@ function NavContent({ name, due, mini, onNavigate }: { name: string; due: number
   );
 }
 
-export function Sidebar(props: { name: string; due: number }) {
+export function Sidebar(props: { name: string; due: number; owner: boolean }) {
   return <aside className="fixed inset-y-0 left-0 z-30 hidden w-(--nav) transition-[width] lg:block print:hidden"><NavContent {...props} mini /></aside>;
 }
 
-export function MobileNav(props: { name: string; due: number }) {
+export function MobileNav(props: { name: string; due: number; owner: boolean }) {
   const [open, setOpen] = useState(false);
   return (
     <Sheet open={open} onOpenChange={setOpen}>

@@ -1284,7 +1284,7 @@ const cutOff = () => [...document.querySelectorAll("main *")].filter(e=>{const r
 const sizes = { small: { width: 320, height: 568 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/telegram?q=setiawangsa", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/assistant", assistantChat, "/assistant/practice", "/assistant/settings", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/telegram?q=setiawangsa", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/assistant", assistantChat, "/assistant/practice", "/assistant/settings", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/team", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -1322,6 +1322,60 @@ await page.getByRole("button", { name: "Delete" }).click();
 await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 await page.waitForURL(/\/leads$/);
 ok("property (with photo files) and lead deleted after confirmation");
+
+// ------------------------------------------------------------ team
+{
+  await page.goto("/team", { waitUntil: "networkidle" });
+  await page.getByLabel("Member's email").fill("Ali@example.com");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const invite = await page.getByLabel("Link to send").inputValue();
+  assert.match(invite, /\/join\/[0-9a-f]{64}$/);
+  await page.getByText("Waiting to join").waitFor();
+  await shot(page, "team");
+  const ali = await newPage();
+  await ali.goto(invite, { waitUntil: "networkidle" });
+  await shot(ali, "join");
+  await ali.getByLabel("Full name").fill("Ali Contoh");
+  await ali.getByLabel("Password").fill("ali-password-1");
+  await ali.getByRole("button", { name: "Create account" }).click();
+  await ali.waitForURL(/\/telegram$/);
+  await ali.getByText("Step 1 of 2").waitFor();
+  assert.equal(await ali.getByRole("link", { name: "Team", exact: true }).count(), 0);
+  assert.equal(await ali.getByRole("link", { name: "Owner Assistant" }).count(), 0);
+  for (const path of ["/team", "/assistant", "/assistant/settings", "/assistant/practice"]) { await ali.goto(path); await ali.waitForURL(/\/dashboard$/); }
+  await ali.goto("/master"); await ali.getByRole("heading", { name: "Smart Search" }).waitFor();
+  assert.ok(!(await ali.locator("main").innerText()).includes("Harmoni"), "a member sees none of the owner's listings");
+  await ali.goto(listing); await ali.getByRole("heading", { name: /not found/i }).waitFor();
+  // Two people on one computer: each account keeps its own Telegram connection
+  await ali.goto("/telegram", { waitUntil: "networkidle" });
+  await ali.evaluate(() => localStorage.setItem("hartaos-telegram-app", JSON.stringify({ id: 1, hash: "a".repeat(32) })));
+  await ali.reload({ waitUntil: "networkidle" }); await ali.getByText("Step 1 of 2").waitFor();
+  const twice = await newPage(); await twice.goto(invite); await twice.getByText("This link no longer works").waitFor(); await twice.context().close();
+  ok("team: a member joins by link, sees only their own records and none of the owner's tools");
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByText("Ali Contoh").first().waitFor();
+  await shot(page, "team-member");
+  await page.getByRole("button", { name: "New password link" }).click();
+  const reset = await page.getByLabel("Link to send").inputValue();
+  await page.keyboard.press("Escape");
+  const signIn = async (password) => { await ali.goto("/login", { waitUntil: "networkidle" }); await ali.getByLabel("Email").fill("ali@example.com"); await ali.getByLabel("Password").fill(password); await ali.getByRole("button", { name: "Sign in" }).click(); };
+  await ali.goto(reset, { waitUntil: "networkidle" });
+  await ali.getByLabel("Password").fill("ali-password-2");
+  await ali.getByRole("button", { name: "Save and sign in" }).click();
+  await ali.waitForURL(/\/dashboard$/);
+  await page.getByRole("button", { name: "Pause access" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Pause access" }).click();
+  await page.getByRole("button", { name: "Allow again" }).waitFor();
+  await ali.goto("/leads"); await ali.waitForURL(/\/login/); // signed out at once, without going round in circles
+  await signIn("ali-password-2"); await toast(ali, "Your access is paused");
+  await page.getByRole("button", { name: "Allow again" }).click();
+  await page.getByRole("button", { name: "New password link" }).waitFor();
+  await signIn("ali-password-1"); await toast(ali, "Email or password is incorrect.");
+  await signIn("ali-password-2"); await ali.waitForURL(/\/dashboard$/);
+  await ali.context().close();
+  ok("team: new password link, pause signs a member out, allow lets them back in");
+}
 
 await page.getByLabel("Sign out").click();
 await page.waitForURL(/\/login$/);

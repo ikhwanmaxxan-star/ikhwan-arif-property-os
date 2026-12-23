@@ -13,7 +13,7 @@ import { answer } from "@/lib/assistant/turn";
 import { registerWebhook, sendText, whatsappReady } from "@/lib/assistant/whatsapp";
 import { CATEGORIES, TIMELINES } from "@/lib/constants";
 import { formatDateTime, fromLocalInput } from "@/lib/format";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { uuid } from "@/lib/validation";
 import { dbFail, fail, invalid } from "./helpers";
@@ -30,7 +30,7 @@ async function newAddress() {
   return { secret, address: `${/^(localhost|127\.)/.test(host) ? "http" : "https"}://${host}/api/whatsapp/${secret}` };
 }
 /** Only the hash is kept. The address used until now stops working. */
-async function keepSecret({ supabase, user }: Awaited<ReturnType<typeof requireUser>>, secret: string): Promise<Fail | null> {
+async function keepSecret({ supabase, user }: Awaited<ReturnType<typeof requireOwner>>, secret: string): Promise<Fail | null> {
   const secret_hash = createHash("sha256").update(secret).digest("hex");
   const had = await supabase.from("assistant_settings").update({ secret_hash }).eq("user_id", user.id).select("user_id");
   if (had.error) return dbFail("keepSecret", had.error);
@@ -40,7 +40,7 @@ async function keepSecret({ supabase, user }: Awaited<ReturnType<typeof requireU
 }
 
 export async function createAddress(): Promise<Result<string>> {
-  const me = await requireUser(), { secret, address } = await newAddress(), problem = await keepSecret(me, secret);
+  const me = await requireOwner(), { secret, address } = await newAddress(), problem = await keepSecret(me, secret);
   if (problem) return problem;
   done();
   return { ok: true, data: address };
@@ -48,7 +48,7 @@ export async function createAddress(): Promise<Result<string>> {
 
 /** The partner gets the address first, so a refusal leaves the one in use working. */
 export async function connectWhatsApp(): Promise<Result> {
-  const me = await requireUser(), { secret, address } = await newAddress(), refused = await registerWebhook(address);
+  const me = await requireOwner(), { secret, address } = await newAddress(), refused = await registerWebhook(address);
   if (refused) return fail(refused);
   return (await keepSecret(me, secret)) ? fail("360dialog has the new address, but it could not be saved here. Press the button again.") : done();
 }
@@ -56,7 +56,7 @@ export async function connectWhatsApp(): Promise<Result> {
 export async function setMode(input: unknown): Promise<Result> {
   const p = z.enum(["Off", "Draft", "Live"]).safeParse(input);
   if (!p.success) return fail("Choose Off, Draft or Live.");
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireOwner();
   const { data: s, error } = await supabase.from("assistant_settings").select("services, tested_version").maybeSingle();
   if (error) return dbFail("setMode", error);
   if (!s) return fail("Create the WhatsApp address under Settings first.");
@@ -76,7 +76,7 @@ export async function setMode(input: unknown): Promise<Result> {
 export async function saveServices(input: unknown): Promise<Result> {
   const p = z.object({ services: z.string().trim().min(10, "Write at least a sentence").max(1500) }).safeParse(input);
   if (!p.success) return invalid(p.error);
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireOwner();
   const { data, error } = await supabase.from("assistant_settings").update({ services: p.data.services, prompt_version: promptVersion(p.data.services) }).eq("user_id", user.id).select("user_id");
   if (error) return dbFail("saveServices", error);
   return data.length ? done() : fail("Create the WhatsApp address first.");
@@ -85,14 +85,14 @@ export async function saveServices(input: unknown): Promise<Result> {
 export async function setAdUse(id: string, use: unknown): Promise<Result> {
   const p = z.enum(["Owner", "Ignore"]).safeParse(use);
   if (bad(id) || !p.success) return fail("Ad not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { error } = await supabase.from("assistant_ads").update({ use: p.data }).eq("id", id);
   return error ? dbFail("setAdUse", error) : done();
 }
 
 export async function unblock(id: string): Promise<Result> {
   if (bad(id)) return fail("Number not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { error } = await supabase.from("assistant_blocked").delete().eq("id", id);
   return error ? dbFail("unblock", error) : done();
 }
@@ -103,7 +103,7 @@ type Out = { number_id: string; contact: string; phone: string | null; message_i
 
 /** The message is already marked as being sent, so pressing twice cannot send it twice. */
 async function deliver(out: Out, body: string): Promise<Result> {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const r = await sendText(out.number_id, out.contact, out.phone, body);
   const { error } = await supabase.from("assistant_messages").update({ state: r.ok ? "Sent" : r.unknown ? "Unknown" : "Failed", ...(r.ok ? { wa_id: r.wa_id } : {}) }).eq("id", out.message_id).eq("state", "Sending");
   if (error) console.error("[deliver]", error.code);
@@ -117,14 +117,14 @@ export async function approveDraft(id: string, input: unknown): Promise<Result> 
   if (bad(id)) return fail("Reply not found.");
   if (!p.success) return invalid(p.error);
   if (!whatsappReady()) return fail("WhatsApp is not connected yet. See Settings.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data, error } = await supabase.rpc("assistant_begin_send", { p_message: id, p_body: p.data.body });
   return error ? why("approveDraft", error) : deliver(data as Out, p.data.body);
 }
 
 export async function rejectDraft(id: string): Promise<Result> {
   if (bad(id)) return fail("Reply not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { error } = await supabase.from("assistant_messages").update({ state: "Rejected" }).eq("id", id).eq("state", "Draft");
   return error ? dbFail("rejectDraft", error) : done();
 }
@@ -134,14 +134,14 @@ export async function sendReply(chatId: string, input: unknown): Promise<Result>
   if (bad(chatId)) return fail("Chat not found.");
   if (!p.success) return invalid(p.error);
   if (!whatsappReady()) return fail("WhatsApp is not connected yet. See Settings.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data, error } = await supabase.rpc("assistant_write", { p_chat: chatId, p_body: p.data.body });
   return error ? why("sendReply", error) : deliver(data as Out, p.data.body);
 }
 
 export async function takeOver(chatId: string): Promise<Result> {
   if (bad(chatId)) return fail("Chat not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   // The chat first: from here on nothing the AI writes can be sent
   const { error } = await supabase.from("assistant_chats").update({ handler: "Human", handler_reason: "You took over" }).eq("id", chatId).eq("handler", "AI");
   if (error) return dbFail("takeOver", error);
@@ -151,7 +151,7 @@ export async function takeOver(chatId: string): Promise<Result> {
 
 export async function handBack(chatId: string): Promise<Result> {
   if (bad(chatId)) return fail("Chat not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data, error } = await supabase.from("assistant_chats").update({ handler: "AI", handler_reason: null }).eq("id", chatId).eq("handler", "Human").select("id");
   if (error) return dbFail("handBack", error);
   return data.length ? done() : fail("This client asked not to be messaged.");
@@ -159,7 +159,7 @@ export async function handBack(chatId: string): Promise<Result> {
 
 export async function markPersonal(chatId: string): Promise<Result> {
   if (bad(chatId)) return fail("Chat not found.");
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { error } = await supabase.rpc("assistant_forget", { p_chat: chatId });
   return error ? why("markPersonal", error) : done();
 }
@@ -170,7 +170,7 @@ export async function acceptAppointment(chatId: string, input: unknown): Promise
   if (!p.success) return invalid(p.error);
   const at = fromLocalInput(p.data.starts_at);
   if (Date.parse(at) < Date.now()) return fail("Please check the highlighted fields.", { starts_at: "This time has passed" });
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data: c, error } = await supabase.from("assistant_chats").select("name, phone, facts, lead_id, handler, assistant_messages(body, author)").eq("id", chatId).maybeSingle();
   if (error) return dbFail("acceptAppointment", error);
   if (!c) return fail("Chat not found.");
@@ -203,7 +203,7 @@ const factsSchema = z.object({
 });
 export type Practised = { reply: string | null; facts: Facts; score: string | null; alerts: string[]; stopped: boolean; optOut: boolean; cost: number };
 const services = async () => {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   return (await supabase.from("assistant_settings").select("services").maybeSingle()).data?.services ?? DEFAULT_SERVICES;
 };
 
@@ -223,7 +223,7 @@ export async function runScenario(index: unknown): Promise<Result<Tested>> {
   if (!p.success) return fail("Test not found.");
   if (!aiReady()) return fail("The AI is not connected yet. See Settings.");
   const text = await services(), version = promptVersion(text), r = await play(askClaude, SCENARIOS[p.data], text), passed = r.problems.length === 0;
-  const { supabase, user } = await requireUser();
+  const { supabase, user } = await requireOwner();
   const { data: s, error } = await supabase.from("assistant_settings").select("services, suite_version, suite_passed, tested_version").maybeSingle();
   if (error) return dbFail("runScenario", error);
   if (s && s.services === text) {

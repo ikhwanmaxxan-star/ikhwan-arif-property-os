@@ -999,6 +999,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_invites": {
+                  Row: {
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"member_id": string | null,"token_hash": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"member_id"?: string | null,"token_hash": string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"member_id"?: string | null,"token_hash"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_invites_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_invites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"telegram_bots": {
                   Row: {
                     "created_at": string,"id": string,"import_id": string | null,"last_received_at": string | null,"link_code": string | null,"owner_chat_id": number | null,"secret_hash": string,"user_id": string,"username": string
@@ -1053,14 +1079,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"id": string,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
+                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"id": string,"is_owner": boolean,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id": string,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id": string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Update: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id"?: string,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id"?: string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Relationships: [
                     
@@ -1273,7 +1299,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "ad_key":
+            "accept_invite":
+{ Args: { "p_name": string,"p_password": string,"p_token": string }; Returns: string
+                           },
+"ad_key":
 { Args: { "p_phone": string,"p_text": string }; Returns: string
                            },
 "ad_ready":
@@ -1384,6 +1413,12 @@ isOneToOne: false
 "import_telegram":
 { Args: { "p_failed": number,"p_job": string,"p_rows": Json,"p_wanted": Json }; Returns: Json
                            },
+"invite_info":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"is_owner":
+{ Args: Record<PropertyKey, never>; Returns: boolean
+                           },
 "is_registration_open":
 { Args: Record<PropertyKey, never>; Returns: boolean
                            },
@@ -1452,6 +1487,17 @@ isOneToOne: false
                            },
 "task_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"team_invite":
+{ Args: { "p_email": string,"p_hash": string,"p_member": string }; Returns: undefined
+                           },
+"team_members":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"full_name": string,"id": string,"joined": string,"last_sign_in": string,"paused": boolean
+            }[]
+                           },
+"team_pause":
+{ Args: { "p_member": string,"p_paused": boolean }; Returns: undefined
                            },
 "telegram_receive":
 { Args: { "p_bot": string,"p_event": Json,"p_secret": string }; Returns: Json
