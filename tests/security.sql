@@ -298,6 +298,7 @@ select pg_temp.must_be('the shortlist keeps to the percentage, price, state and 
 select pg_temp.must_be('a listing below the band is listed apart', $$select (radar_page('shortlist', 5, 1450000, '{}', '', 15) -> 'counts' ->> 'shortlist') || (radar_page('deeper', 5, 1450000, '{}', '', 15) -> 'counts' ->> 'deeper') || jsonb_array_length(radar_page('deeper', 5, 1450000, '{}', '', 15) -> 'rows') || jsonb_array_length(radar_page('shortlist', 20, 1450000, '{}', '', 30) -> 'rows')$$, '0111');
 select pg_temp.must_be('search and buyer matching use the same estimate', $$select (search_master('{"bmv_min":20}') ->> 'total') || (search_master('{"bmv_min":21}') ->> 'total') || (search_master('{"bmv_min":20}') #>> '{rows,0,bmv}') || ' ' || pg_temp.groups('{"txn":"For Sale","flex":0,"reqs":[{"key":"bmv","level":"must","value":20},{"key":"location","level":"must","value":[["rawang"]]}]}') || ' ' || bmv_count()$$, '1020.2 Imported=check,Radar cheap=pass,Radar farm=check,Radar Johor=check 1');
 select pg_temp.must_be('a listing with no estimate is one to check, and a smaller gap is only close', $$select pg_temp.groups('{"txn":"For Sale","flex":0,"reqs":[{"key":"bmv","level":"must","value":24},{"key":"keyword","level":"prefer","value":["x"]},{"key":"location","level":"must","value":[["rawang"]]}]}')$$, 'Imported=check,Radar cheap=near,Radar farm=check,Radar Johor=check');
+select pg_temp.must_be('an ad that is only looked at gets the same estimate, and nothing is stored', $$select (estimate_ads('[{"title":"Teres Taman Radar Uji","area":"Rawang","state":"Selangor","category":"Double Storey Terrace","storeys":2,"tenure":"Freehold","land_sqft":1400,"asking_price":400000},{"title":"x","state":"Selangor","asking_price":1}]') #>> '{0,discount}') || '/' || (estimate_ads('[{"title":"x","state":"Selangor","asking_price":1}]') #>> '{0,reason}') || '/' || (select count(*) from master_listings where title like 'Teres Taman%')$$, '20.2/Type/0');
 update master_listings set asking_price = 450000 where title = 'Radar cheap';
 select pg_temp.must_be('a new price throws the estimate away', $$select count(*)::text from valuations where listing_id = '70000000-0000-4000-8000-000000000001'$$, '0');
 select value_listings();
@@ -347,6 +348,7 @@ select pg_temp.must_fail('anon imports an export', $$select import_telegram('400
 select pg_temp.must_fail('anon reads market data', 'select * from market_records');
 select pg_temp.must_fail('anon copies official sales', $$select import_official('40000000-0000-4000-8000-000000000023', '[]')$$);
 select pg_temp.must_fail('anon finishes a copy', $$select finish_official('40000000-0000-4000-8000-000000000023', 1)$$);
+select pg_temp.must_fail('anon estimates ads', $$select estimate_ads('[]')$$);
 select pg_temp.must_fail('anon reads estimates', 'select * from valuations');
 select pg_temp.must_fail('anon opens the radar', $$select radar_page('shortlist', 15, 1, '{}', '')$$);
 select pg_temp.must_fail('anon reads submissions', 'select * from submissions');

@@ -7,8 +7,10 @@ import { PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
 
 export type LiveMessage = { id: number; date: number; text: string; chat: { id: number; title: string; username?: string; group: boolean; linkable: boolean } };
 export type Hit = {
-  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[];
+  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; ask: AdFacts | null;
 };
+/** What a price is compared on. */
+export type AdFacts = { title: string; project_name: string | null; area: string | null; city: string | null; state: string; category: string | null; storeys: number | null; tenure: string | null; built_up_sqft: number | null; land_sqft: number | null; asking_price: number };
 export type LiveResults = { good: Hit[]; check: Hit[]; gone: number; other: number };
 export type Plan = { intent: SearchIntent; queries: string[]; places: string[][] };
 
@@ -91,6 +93,7 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
       const size = num("built_up_sqft"), land = num("land_sqft");
       const hit: Hit = {
         key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing,
+        ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
         facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],
       };
       // Agents post one advertisement in many groups: the newest is shown, the others are counted

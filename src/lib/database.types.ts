@@ -1401,6 +1401,11 @@ isOneToOne: false
               "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
             }[]
                            },
+"comparables_of":
+{ Args: { "l": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']>,"p_source": string }; Returns: {
+              "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
+            }[]
+                           },
 "correct_terms":
 { Args: { "terms": Json,"uid": string }; Returns: Json
                            },
@@ -1421,6 +1426,14 @@ isOneToOne: false
                            },
 "duplicate_queue":
 { Args: { "p_limit": number,"p_offset": number }; Returns: Json
+                           },
+"estimate_ads":
+{ Args: { "p_rows": Json }; Returns: Json
+                           },
+"estimate_of":
+{ Args: { "l": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']>,"p_source": string }; Returns: {
+              "basis": string,"confidence": string,"discount": number,"high": number,"latest": string,"low": number,"n": number,"reason": string,"scope": string,"spread": number,"value": number
+            }[]
                            },
 "find_duplicate_properties":
 { Args: { "p_address"?: string,"p_area": string,"p_built_up"?: number,"p_category": string,"p_exclude"?: string,"p_floor"?: string,"p_owner_phone"?: string,"p_project"?: string,"p_title": string }; Returns: {

@@ -201,7 +201,7 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
 
-function Cards({ hits }: { hits: Hit[] }) {
+export function Cards({ hits, extra }: { hits: Hit[]; extra?: (h: Hit) => React.ReactNode }) {
   if (!hits.length) return null;
   return (
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -210,6 +210,7 @@ function Cards({ hits }: { hits: Hit[] }) {
           <p className="text-lg font-semibold tabular-nums">{priceText(h)}</p>
           <p className="mt-0.5 font-medium break-words">{h.title}</p>
           <p className="mt-1 text-[13px] text-muted-foreground">{[h.area, ...h.facts].filter(Boolean).join(" · ")}</p>
+          {extra?.(h)}
           {h.missing.length > 0 && <p className="mt-2 text-[13px] text-warn">{h.missing.join(". ")}.</p>}
           <p className="mt-3 mb-4 text-[13px] break-words text-muted-foreground">{h.channel} · {day(h.date)}{h.copies > 0 && ` · also posted ${h.copies} more ${h.copies === 1 ? "time" : "times"}`}</p>
           {h.url ? (

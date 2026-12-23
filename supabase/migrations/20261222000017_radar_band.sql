@@ -85,13 +85,12 @@ create function public.place_near(a text, b text) returns boolean
 language sql immutable set search_path = '' as $$ select a is null or b is null or position(a in b) > 0 or position(b in a) > 0 $$;
 
 -- Sales or asking prices that resemble one listing: same project first, otherwise same area. Never wider than that.
-create or replace function public.comparables(p_listing uuid, p_source text)
+create function public.comparables_of(l public.master_listings, p_source text)
 returns table (id uuid, scheme text, road text, area text, category text, tenure text, land_sqft numeric, built_up_sqft numeric, floor_level text, price numeric, dated date, source_name text, source_url text, adjusted numeric, scope text, basis text)
 language plpgsql stable set search_path = '' as $$
 #variable_conflict use_column
-declare l public.master_listings; g text; pk text; ak text; tk text; b text; size numeric; since date; found_n int := 0; who uuid[]; strata boolean; grps text[]; from_title boolean := false; v_names text[];
+declare g text; pk text; ak text; tk text; b text; size numeric; since date; found_n int := 0; who uuid[]; strata boolean; grps text[]; from_title boolean := false; v_names text[];
 begin
-  select * into l from public.master_listings m where m.id = p_listing;
   g := public.market_group(l.category, l.storeys); ak := public.place_key(coalesce(l.area, l.city));
   who := array[(select auth.uid()), public.team_owner()];
   -- A home with a floor area, no land and no stated type may still be found by its project
@@ -141,32 +140,55 @@ begin
   end if;
 end $$;
 
+create or replace function public.comparables(p_listing uuid, p_source text)
+returns table (id uuid, scheme text, road text, area text, category text, tenure text, land_sqft numeric, built_up_sqft numeric, floor_level text, price numeric, dated date, source_name text, source_url text, adjusted numeric, scope text, basis text)
+language sql stable set search_path = '' as $$ select c.* from public.master_listings m cross join lateral public.comparables_of(m, p_source) c where m.id = p_listing $$;
+
+create function public.estimate_of(l public.master_listings, p_source text)
+returns table (value numeric, low numeric, high numeric, n int, scope text, basis text, spread numeric, latest date, discount numeric, confidence text, reason text)
+language plpgsql stable set search_path = '' as $$
+#variable_conflict use_column
+declare v record; w numeric;
+begin
+  select count(*)::int as n, percentile_cont(0.5) within group (order by c.adjusted) as mid, percentile_cont(0.25) within group (order by c.adjusted) as lo, percentile_cont(0.75) within group (order by c.adjusted) as hi,
+    max(c.dated) as latest, max(c.scope) as scope, max(c.basis) as basis into v from public.comparables_of(l, p_source) c;
+  if v.n < 3 then
+    return query select null::numeric, null::numeric, null::numeric, v.n, null::text, null::text, null::numeric, null::date, null::numeric, null::text,
+      case when public.market_group(l.category, l.storeys) is null then 'Type' when l.built_up_sqft is null and l.land_sqft is null then 'Size' else 'Records' end;
+    return;
+  end if;
+  w := round(((v.hi - v.lo) / v.mid)::numeric, 3);
+  return query select round(v.mid::numeric, -3), round(v.lo::numeric, -3), round(v.hi::numeric, -3), v.n, v.scope, v.basis, w, v.latest, round(((1 - l.asking_price / v.mid) * 100)::numeric, 1),
+    case when v.scope = 'Project' and v.basis <> 'None' and v.n >= 5 and w <= 0.2 and v.latest >= public.kl_today() - 540 then 'High'
+      when v.basis <> 'None' and ((v.scope = 'Project' and w <= 0.35) or (v.scope = 'Area' and v.n >= 10 and w <= 0.2)) then 'Medium' else 'Low' end, null::text;
+end $$;
+
+-- Estimates for advertisements that are only being looked at. Nothing is stored.
+create function public.estimate_ads(p_rows jsonb) returns jsonb
+language plpgsql stable set search_path = '' as $$
+begin
+  if jsonb_typeof(p_rows) <> 'array' or jsonb_array_length(p_rows) > 25 then raise exception 'Too many at once' using errcode = '22023'; end if;
+  return (select coalesce(jsonb_agg(to_jsonb(e) order by x.o), '[]') from jsonb_array_elements(p_rows) with ordinality x(v, o)
+    cross join lateral public.estimate_of(jsonb_populate_record(null::public.master_listings, x.v), 'Transaction') e);
+end $$;
+revoke execute on function public.comparables_of(public.master_listings, text), public.estimate_of(public.master_listings, text), public.estimate_ads(jsonb) from public, anon, authenticated;
+grant execute on function public.comparables_of(public.master_listings, text), public.estimate_of(public.master_listings, text), public.estimate_ads(jsonb) to authenticated;
+
 create or replace function public.value_listings() returns jsonb
 language plpgsql set search_path = '' as $$
-declare l record; s text; v record; total int; done int := 0; started timestamptz := clock_timestamp();
+declare l record; s text; total int; done int := 0; started timestamptz := clock_timestamp();
 begin
   delete from public.valuations where created_at < (public.kl_today()::timestamp at time zone 'Asia/Kuala_Lumpur'); -- worked out afresh each day
   if not exists (select 1 from public.market_records) then return '{"left":0,"checked":0}'; end if;
   for l in
-    select m.id, m.asking_price, m.category, m.storeys, m.built_up_sqft, m.land_sqft, count(*) over () as left_n from public.radar_listings m
+    select m.id, count(*) over () as left_n from public.radar_listings m
     where not exists (select 1 from public.valuations x where x.listing_id = m.id) order by m.asking_price limit 1500
   loop
     total := l.left_n;
     exit when done > 0 and clock_timestamp() - started > interval '3 seconds';
     foreach s in array array['Transaction','Asking'] loop
-      select count(*)::int as n, percentile_cont(0.5) within group (order by c.adjusted) as mid, percentile_cont(0.25) within group (order by c.adjusted) as lo, percentile_cont(0.75) within group (order by c.adjusted) as hi,
-        max(c.dated) as latest, max(c.scope) as scope, max(c.basis) as basis into v from public.comparables(l.id, s) c;
-      if v.n < 3 then
-        insert into public.valuations (listing_id, source, n, reason) values (l.id, s, v.n, case when public.market_group(l.category, l.storeys) is null then 'Type' when l.built_up_sqft is null and l.land_sqft is null then 'Size' else 'Records' end)
-          on conflict do nothing;
-      else
-        insert into public.valuations (listing_id, source, value, low, high, n, scope, basis, spread, latest, discount, confidence)
-          select l.id, s, round(v.mid::numeric, -3), round(v.lo::numeric, -3), round(v.hi::numeric, -3), v.n, v.scope, v.basis, x.spread, v.latest, round(((1 - l.asking_price / v.mid) * 100)::numeric, 1),
-            case when v.scope = 'Project' and v.basis <> 'None' and v.n >= 5 and x.spread <= 0.2 and v.latest >= public.kl_today() - 540 then 'High'
-              when v.basis <> 'None' and ((v.scope = 'Project' and x.spread <= 0.35) or (v.scope = 'Area' and v.n >= 10 and x.spread <= 0.2)) then 'Medium' else 'Low' end
-          from (select round(((v.hi - v.lo) / v.mid)::numeric, 3) as spread) x
-          on conflict do nothing;
-      end if;
+      insert into public.valuations (listing_id, source, value, low, high, n, scope, basis, spread, latest, discount, confidence, reason)
+        select m.id, s, e.* from public.master_listings m cross join lateral public.estimate_of(m, s) e where m.id = l.id on conflict do nothing;
     end loop;
     done := done + 1;
   end loop;

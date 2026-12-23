@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Database, Radar, Users } from "lucide-react";
 import { OfficialSales } from "@/components/radar/official-sales";
 import { RadarRefresher } from "@/components/radar/refresher";
+import { TelegramRadar } from "@/components/radar/telegram-radar";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -75,6 +76,8 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
       {empty ? <EmptyState icon={Radar} title="Add market data to start" description={live ? "The radar compares your listings with completed sales. NAPIC publishes them for free, and one tap gets them for all three states. It takes a few minutes the first time." : "The radar needs completed sales to compare your listings with. The owner can get them from NAPIC."}>{live ? <OfficialSales label="Get sales from NAPIC" /> : <Button asChild><Link href="/radar/data">Add market data</Link></Button>}</EmptyState> : <>
         {due && <OfficialSales auto label="" />}
         <RadarRefresher />
+        {!profile.demo_mode && records.transactions > 0 && <TelegramRadar key={`${min}/${most}/${max}`} scope={profile.is_owner ? "" : profile.id} band={{ min, most, max }} />}
+        <h2 className="mb-3 font-semibold">Saved listings</h2>
         <form action="/radar" className="mb-5 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_1fr_1fr_1.2fr_1.4fr_auto] [&_label]:text-[13px] [&_label]:font-medium [&_label>div]:mt-1.5 [&_label>div]:w-full">
           {tab !== "shortlist" && <input type="hidden" name="tab" value={tab} />}
           <label>At least % below<Input name="min" inputMode="decimal" defaultValue={min} className="mt-1.5 font-normal" /></label>
