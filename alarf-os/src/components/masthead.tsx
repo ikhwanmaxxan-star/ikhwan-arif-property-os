@@ -12,7 +12,7 @@ export const wordmark = (company: string) => company.replace(/\s*sdn\.?\s*bhd\.?
 const UNITS = [0, 230, 460, 690, 920, 1150];
 
 /** A terrace row. Drawn twice: as a plan (before) and as finished homes with the lights on (after). */
-function Terrace({ lit }: { lit: boolean }) {
+export function Terrace({ lit }: { lit: boolean }) {
   const c = lit
     ? { roof: "#4a5450", wall: "#343c39", gable: "#3e4744", slab: "#f4b94a", glass: "#ffd98c", door: "#1b1f1e", edge: "none", bar: "#7a5a1e" }
     : { roof: "none", wall: "none", gable: "none", slab: "none", glass: "none", door: "none", edge: "#56625e", bar: "#56625e" };

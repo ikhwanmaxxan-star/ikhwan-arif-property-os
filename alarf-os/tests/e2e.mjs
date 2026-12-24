@@ -195,7 +195,7 @@ assert.equal(sql("select count(*) from storage.objects"), "6");
 await page.goto(one); await press("Padam projek"); await press("Padam", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
 assert.equal(sql("select count(*) from storage.objects"), "0"); assert.equal(sql("select count(*) from owners"), "1"); assert.equal(sql("select (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "0:3"); ok("deleting a project removes its files and keeps the owner");
 await page.goto(one); await said("Tak jumpa halaman ini");
-await page.goto("/tetapan"); await press("Log keluar"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("salah-salah-1"); await press("Log masuk"); await said("Email atau kata laluan salah");
+await page.goto("/tetapan"); await press("Log keluar"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("salah-salah-1"); await page.getByLabel("Tunjukkan aksara").click(); assert.equal(await page.getByLabel("Kata laluan").getAttribute("type"), "text"); await page.getByLabel("Sembunyikan aksara").click(); await press("Log masuk"); await said("Email atau kata laluan salah");
 await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Log masuk"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); await page.getByRole("region", { name: "Tentang syarikat" }).getByText("Dimiliki sepenuhnya oleh Ikhwan Arif").waitFor(); ok("sign out and in; the company headline names the owner");
 
 await browser.close();
