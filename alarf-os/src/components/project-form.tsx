@@ -19,13 +19,14 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
       const row = {
         name: text("name"), area: text("area"), address: text("address"), property_type: text("property_type"), status, notes: text("notes"),
         deal_price: price("deal_price", "Harga bersih owner"), target_price: price("target_price", "Harga sasaran"), reno_budget: price("reno_budget", "Bajet reno"), sale_price: sold ? price("sale_price", "Harga jual") : null,
-        deal_date: text("deal_date"), agreement_signed: text("agreement_signed"), poa_signed: text("poa_signed"), ...(sold ? {} : { spa_date: null, loan_date: null, paid_date: null }), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null,
+        deal_date: text("deal_date"), agreement_signed: text("agreement_signed"), poa_signed: text("poa_signed"), ...(sold ? {} : { spa_date: null, loan_date: null, paid_date: null }), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), ready_date: text("ready_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null,
       };
       if (!row.name) throw new Error("Masukkan nama projek.");
       if (row.deal_price === null) throw new Error("Masukkan harga bersih owner.");
       if (row.reno_budget === 0) throw new Error("Bajet reno mesti lebih daripada 0. Kosongkan kalau belum ada bajet.");
       if (sold && (!row.sale_price || !row.sold_date)) throw new Error("Projek terjual perlukan harga jual dan tarikh terjual.");
       if (row.sold_date && [row.deal_date, row.listed_date].some((d) => d && d > row.sold_date!)) throw new Error("Tarikh terjual tak boleh lebih awal daripada tarikh deal atau tarikh iklan.");
+      if (row.deal_date && row.ready_date && row.ready_date < row.deal_date) throw new Error("Tarikh siap renovation tak boleh lebih awal daripada tarikh deal.");
       if (row.deal_date && [row.agreement_end, row.poa_end].some((d) => d && d < row.deal_date!)) throw new Error("Tarikh tamat agreement atau PA tak boleh lebih awal daripada tarikh deal.");
       if ((row.agreement_signed && row.agreement_end && row.agreement_signed > row.agreement_end) || (row.poa_signed && row.poa_end && row.poa_signed > row.poa_end)) throw new Error("Tarikh sign tak boleh lebih lewat daripada tarikh tamat.");
       if (owner === "new") {
@@ -50,7 +51,8 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
         <Field label="Harga bersih owner" hint="Jumlah yang owner dapat bila rumah terjual"><Money name="deal_price" required defaultValue={p?.deal_price} /></Field>
         <Field label="Tarikh deal"><input type="date" name="deal_date" defaultValue={p ? (p.deal_date ?? "") : today()} className="field" /></Field>
         <Field label="Harga sasaran" hint="Untuk anggaran untung sebelum terjual"><Money name="target_price" defaultValue={p?.target_price ?? ""} /></Field>
-        <Field label="Tarikh mula iklan" hint="Untuk kira berapa lama terjual"><input type="date" name="listed_date" defaultValue={p?.listed_date ?? ""} className="field" /></Field>
+        <Field label="Tarikh siap renovation" hint="Masa terjual dikira dari sini sampai booking"><input type="date" name="ready_date" defaultValue={p?.ready_date ?? ""} className="field" /></Field>
+        <Field label="Tarikh mula iklan" hint="Kalau iklan bermula selepas rumah siap, kiraan ikut tarikh ini"><input type="date" name="listed_date" defaultValue={p?.listed_date ?? ""} className="field" /></Field>
         <Field label="Bajet reno" hint="Amaran keluar bila belanja reno cecah 80%" className="sm:col-span-2"><Money name="reno_budget" defaultValue={p?.reno_budget ?? ""} /></Field>
         {sold && <><Field label="Harga jual"><Money name="sale_price" required defaultValue={p?.sale_price ?? ""} /></Field><Field label="Tarikh terjual" hint="Tarikh pembeli booking"><input type="date" name="sold_date" required defaultValue={p?.sold_date ?? today()} className="field" /></Field></>}
       </section>

@@ -16,7 +16,7 @@ const TABS = [["", "Ringkasan"], ["belanja", "Belanja"], ["voucher", "Voucher"],
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params, { tab = "" } = await searchParams, d = await getProject(id);
   if (!d) notFound();
-  const { project: p, expenses, media, docs, vouchers } = d, m = money(p), days = daysToSell(p), wa = waLink(p.owner_phone), cover = (media.find((x) => x.kind === "after" && x.src) ?? media.find((x) => x.kind === "before" && x.src))?.src;
+  const { project: p, expenses, media, docs, vouchers } = d, m = money(p), days = daysToSell(p), signedDays = daysToSell(p, "signed"), wa = waLink(p.owner_phone), cover = (media.find((x) => x.kind === "after" && x.src) ?? media.find((x) => x.kind === "before" && x.src))?.src;
   const key = (e: (typeof expenses)[number]) => (e.category === OWNER_PAY && !e.advance ? `${OWNER_PAY} (kos tambahan)` : e.category);
   const cats = Object.entries(expenses.reduce<Record<string, number>>((a, e) => ({ ...a, [key(e)]: (a[key(e)] ?? 0) + e.amount }), {})).sort((a, b) => b[1] - a[1]);
   const row = (k: string, v: React.ReactNode, c = "") => <div className="flex items-baseline justify-between gap-4 py-2.5"><dt className="text-dim">{k}</dt><dd className={`num text-right ${c}`}>{v}</dd></div>;
@@ -51,7 +51,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
             {p.reno_budget && <div className="mt-6"><BudgetBar p={p} /></div>}
           </section>
           <section><h2 className="mb-2 text-xl font-semibold">Maklumat</h2>
-            <dl className="divide-y divide-line">{row("Tarikh deal", day(p.deal_date))}{row("Sign mutual agreement", day(p.agreement_signed))}{row("Sign power of attorney", day(p.poa_signed))}{row("Mula iklan", day(p.listed_date))}{p.status === "Terjual" && row("Tarikh terjual", day(p.sold_date))}{p.status !== "Terjual" && <>{row("Agreement tamat", day(p.agreement_end))}{row("Power of attorney tamat", day(p.poa_end))}</>}{days !== null && row("Masa untuk terjual", daysText(days), "font-bold")}
+            <dl className="divide-y divide-line">{row("Tarikh deal", day(p.deal_date))}{row("Sign mutual agreement", day(p.agreement_signed))}{row("Sign power of attorney", day(p.poa_signed))}{row("Siap renovation", day(p.ready_date))}{row("Mula iklan", day(p.listed_date))}{p.status === "Terjual" && row("Tarikh terjual", day(p.sold_date))}{p.status !== "Terjual" && <>{row("Agreement tamat", day(p.agreement_end))}{row("Power of attorney tamat", day(p.poa_end))}</>}{days !== null && row("Masa untuk terjual", daysText(days), "font-bold")}{signedDays !== null && signedDays !== days && row("Dari sign sampai terjual", daysText(signedDays))}
               {row("Owner", p.owner_name ? <>{p.owner_name}{wa && <> · <a href={wa} target="_blank" rel="noreferrer" className="underline underline-offset-4">WhatsApp</a></>}</> : "–")}{p.address && row("Alamat", p.address)}</dl>
             {p.notes && <p className="mt-3 whitespace-pre-wrap text-dim">{p.notes}</p>}
           </section>

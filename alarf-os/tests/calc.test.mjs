@@ -6,7 +6,7 @@ import { workbook } from "../src/lib/excel.ts";
 import { backupFiles, clean } from "../src/lib/backup.ts";
 import { budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
-const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
+const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
 
 test("a sold project uses its sale price", () => {
@@ -31,7 +31,7 @@ test("totals keep estimates out of earned profit", () => {
   assert.equal(t.active, 100000); assert.equal(t.profit, 80000); assert.equal(t.pending, 80000); assert.equal(t.received, 0); assert.equal(t.due, 2);
   const got = totals([sold({ paid_date: "2026-08-01" }), sold({ sale_price: 240000 })]); assert.equal(got.received, 70000); assert.equal(got.pending, -10000); assert.equal(got.active, 50000); assert.equal(t.days, 12);
   assert.equal(t.roi.toFixed(2), "160.00");
-  assert.deepEqual(totals([]), { active: 0, profit: 0, received: 0, pending: 0, due: 0, roi: null, days: null, sold: 0, open: 0 });
+  assert.deepEqual(totals([]), { active: 0, profit: 0, received: 0, pending: 0, due: 0, signedDays: null, roi: null, days: null, sold: 0, open: 0 });
 });
 test("money paid early to the owner is capital, and lowers what is still owed, not the profit", () => {
   const off = money(sold({ spent: 60000, advance: 10000 })), extra = money(sold({ spent: 60000 }));
@@ -83,8 +83,12 @@ test("backup names are safe, unique and never drop a file", () => {
 });
 test("days to sell", () => {
   assert.equal(daysToSell(sold()), 23);
-  assert.equal(daysToSell(sold(), "deal"), 113);
-  assert.equal(daysToSell(sold({ listed_date: null })), 113);
+  const signed = { agreement_signed: "2027-01-01", sold_date: "2027-02-01", listed_date: null };
+  assert.equal(daysToSell(sold(signed)), 31); assert.equal(daysToSell(sold(signed), "signed"), 31);
+  const ready = { agreement_signed: "2026-12-12", ready_date: "2027-01-01", sold_date: "2027-01-15" };
+  assert.equal(daysToSell(sold(ready)), 14, "an early advert does not count the renovation"); assert.equal(daysToSell(sold({ ...ready, listed_date: "2027-01-05" })), 10); assert.equal(daysToSell(sold(ready), "signed"), 34);
+  assert.equal(daysToSell(sold({ ready_date: "2026-05-30" })), 23, "sold before it was finished: counted from the advert");
+  assert.equal(daysToSell(sold({ listed_date: null })), null, "never from the deal date"); assert.equal(daysToSell(sold(), "signed"), null);
   assert.equal(daysToSell(sold({ sold_date: "2026-04-01" })), 0);
   assert.equal(daysToSell(sold({ listed_date: null, deal_date: null })), null);
   assert.equal(daysToSell(p({ sold_date: "2026-04-01" })), null);

@@ -15,10 +15,10 @@ const MIDDLE: Focus = { before: { x: 0.5, y: 0.5 }, after: { x: 0.5, y: 0.5 } };
 
 export function PosterStudio({ project: p, projects, media, settings: s }: { project: Project; projects: { id: string; no: number; name: string; status: string }[]; media: Media[]; settings: Settings }) {
   const router = useRouter(), canvas = useRef<HTMLCanvasElement>(null), layout = useRef<Layout>(null), drag = useRef<{ side: Side; x: number; y: number } | null>(null);
-  const [design, setDesign] = useState<Design>("belah"), [size, setSize] = useState<Size>("post"), [from, setFrom] = useState<"listed" | "deal">("listed"), [price, setPrice] = useState(false);
+  const [design, setDesign] = useState<Design>("belah"), [size, setSize] = useState<Size>("post"), [from, setFrom] = useState<"ready" | "signed">("ready"), [price, setPrice] = useState(false);
   const [pick, setPick] = useState<Partial<Record<Side, string>>>({}), [focus, setFocus] = useState(MIDDLE), [imgs, setImgs] = useState<Map<string, HTMLImageElement>>(new Map()), [ready, setReady] = useState(false);
   const chosen = (side: Side) => { const list = media.filter((m) => m.kind === side); return (list.find((m) => m.id === pick[side]) ?? list[0])?.src; };
-  const before = chosen("before"), after = chosen("after"), days = daysToSell(p, from), sold = p.status === "Terjual", choice = sold && p.listed_date && p.deal_date;
+  const before = chosen("before"), after = chosen("after"), days = daysToSell(p, from), sold = p.status === "Terjual", fromSigned = daysToSell(p, "signed"), choice = sold && fromSigned !== null && fromSigned !== daysToSell(p);
   const text = useMemo(() => caption(p, s, days, price), [p, s, days, price]);
 
   useEffect(() => { loadFonts().finally(() => setReady(true)); }, []);
@@ -79,7 +79,7 @@ export function PosterStudio({ project: p, projects, media, settings: s }: { pro
       </div>
       <div className="grid content-start gap-5 lg:col-start-2">
           {thumbs("before", "Sebelum")}{thumbs("after", "Selepas")}
-          {choice && group("Kira hari terjual", [["listed", "Dari iklan"], ["deal", "Dari deal"]] as const, from, setFrom)}
+          {choice && group("Kira hari terjual", [["ready", "Dari siap"], ["signed", "Dari sign"]] as const, from, setFrom)}
           {sold && <label className="flex items-center gap-3 text-sm font-medium"><input type="checkbox" checked={price} onChange={(e) => setPrice(e.target.checked)} className="size-5 accent-lamp" />Tunjuk harga jual</label>}
           {!sold && <p className="text-sm text-dim">Projek ini belum terjual, jadi poster tidak menulis Terjual. Tukar status projek bila dah jual.</p>}
       </div>

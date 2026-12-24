@@ -10,7 +10,7 @@ export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lai
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
 export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number; advance: number };
-export type Dates = { status: string; deal_date: string | null; listed_date: string | null; sold_date: string | null };
+export type Dates = { status: string; deal_date: string | null; listed_date: string | null; ready_date: string | null; agreement_signed: string | null; poa_signed: string | null; sold_date: string | null };
 
 const sen = (n: number) => Math.round(n * 100) / 100;
 
@@ -33,10 +33,15 @@ export function budget(p: { reno_budget: number | null; reno_spent: number }) {
 }
 
 const dayNo = (iso: string) => Date.parse(`${iso}T00:00:00Z`) / 864e5;
-/** From advertising to sold, or from the deal when asked or when there is no advertising date. Null unless sold. */
-export function daysToSell(p: Dates, from: "listed" | "deal" = "listed") {
-  const start = from === "listed" ? (p.listed_date ?? p.deal_date) : p.deal_date;
-  return p.status === "Terjual" && start && p.sold_date ? dayNo(p.sold_date) - dayNo(start) : null;
+/** The first of the two agreements to be signed. */
+const signedOn = (p: { agreement_signed: string | null; poa_signed: string | null }) => [p.agreement_signed, p.poa_signed].filter((d) => d !== null).sort()[0];
+/** Days to the booking: "ready" counts from when the house was both finished and advertised, or from signing if neither date is known. Dates after the sale are ignored. */
+export function daysToSell(p: Dates, from: "ready" | "signed" = "ready") {
+  const end = p.sold_date;
+  if (p.status !== "Terjual" || !end) return null;
+  const signed = signedOn(p), ready = [p.ready_date, p.listed_date].filter((d) => d !== null && d <= end).sort().at(-1);
+  const start = from === "ready" ? (ready ?? signed) : signed;
+  return start && start <= end ? dayNo(end) - dayNo(start) : null;
 }
 export const daysText = (n: number) => (n === 0 ? "Hari yang sama" : `${n} hari`);
 
@@ -48,7 +53,7 @@ export function saleStep(p: { status: string; sold_date: string | null; spa_date
 }
 /** How long an unsold house has waited since the first of its two agreements was signed: "long" from 90 days, "late" from 180. */
 export function waiting(p: { status: string; agreement_signed: string | null; poa_signed: string | null }, now = today()) {
-  const since = [p.agreement_signed, p.poa_signed].filter((d) => d !== null).sort()[0];
+  const since = signedOn(p);
   if (p.status === "Terjual" || !since || since > now) return null;
   const days = dayNo(now) - dayNo(since);
   return { since, days, level: days >= 180 ? "late" as const : days >= 90 ? "long" as const : "ok" as const };
@@ -59,8 +64,8 @@ export function totals(list: (Money & Dates & { paid_date: string | null })[]) {
   const sum = (a: number[]) => sen(a.reduce((n, v) => n + v, 0));
   const profit = sum(done.map((p) => money(p).profit ?? 0)), capital = sum(done.map((p) => money(p).capital));
   const due = done.filter((p) => !p.paid_date), pending = sum(due.map((p) => money(p).profit ?? 0));
-  const days = done.map((p) => daysToSell(p)).filter((d) => d !== null);
-  return { active: sum([...open, ...due].map((p) => money(p).capital)), profit, received: sen(profit - pending), pending, due: due.length, roi: capital > 0 ? (profit * 100) / capital : null, days: days.length ? Math.round(sum(days) / days.length) : null, sold: done.length, open: open.length };
+  const average = (from: "ready" | "signed") => { const d = done.map((p) => daysToSell(p, from)).filter((n) => n !== null); return d.length ? Math.round(sum(d) / d.length) : null; };
+  return { active: sum([...open, ...due].map((p) => money(p).capital)), profit, received: sen(profit - pending), pending, due: due.length, roi: capital > 0 ? (profit * 100) / capital : null, days: average("ready"), signedDays: average("signed"), sold: done.length, open: open.length };
 }
 
 /** "RM 12,500.50" → 12500.5. Anything unclear is refused rather than guessed. */

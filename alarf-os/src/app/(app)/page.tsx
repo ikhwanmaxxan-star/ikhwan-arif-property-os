@@ -34,7 +34,7 @@ export default async function Page() {
       <section className="panel mb-14 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {stat("Modal sedang jalan", <Amount n={t.active} />, `${t.open} projek belum terjual${t.due ? ` dan ${t.due} tunggu duit masuk` : ""}. Tak termasuk harga bersih owner`)}
         {stat("Purata ROI", pct(t.roi), "Semua projek terjual, untung ÷ modal")}
-        {stat("Purata masa terjual", t.days === null ? "–" : `${t.days} hari`, "Dari iklan sampai terjual")}
+        {stat("Purata masa terjual", t.days === null ? "–" : `${t.days} hari`, `Dari rumah siap atau mula iklan sampai booking${t.signedDays === null || t.signedDays === t.days ? "" : `. Dari sign agreement: ${t.signedDays} hari`}`)}
       </section>
       {open.length > 0 && <section className="mb-14"><h2 className="mb-5 text-2xl font-semibold">Sedang jalan</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{open.map((p) => <ProjectCard key={p.id} p={p} />)}</div></section>}
       {sold.length > 0 && (

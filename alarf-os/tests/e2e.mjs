@@ -46,7 +46,7 @@ assert.ok(!second.ok); ok("the first account is created and a second is refused"
 await page.goto("/projek/baru");
 await page.getByLabel("Nama projek").fill("Teres Taman Seri Bangi"); await page.getByLabel("Kawasan").fill("Bangi"); await page.getByLabel("Jenis rumah").selectOption("Teres 2 tingkat");
 await page.getByLabel("Harga bersih owner").fill("dua ratus ribu"); await press("Simpan projek"); await said("Harga bersih owner tak sah");
-await page.getByLabel("Harga bersih owner").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-06-01"); await page.getByLabel("Harga sasaran").fill("430000");
+await page.getByLabel("Harga bersih owner").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-02-20"); await page.getByLabel("Harga sasaran").fill("430000");
 await page.getByLabel("Owner rumah").selectOption("new"); await page.getByLabel("Nama owner").fill("Pn. Contoh Satu"); await page.getByLabel("Telefon owner").fill("012-000 0001");
 await press("Simpan projek"); await page.waitForURL(/\/projek\/[0-9a-f-]{36}$/); await said("Projek 1");
 const one = page.url();
@@ -95,6 +95,9 @@ await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "P
 
 // ------------------------------------------------------------ signing dates
 await page.goto(one); await said("Tarikh sign agreement dan PA belum diisi");
+const journey = page.getByRole("region", { name: "Kemajuan projek" }); assert.equal(await journey.getByRole("listitem").count(), 6); assert.equal(await journey.getByRole("button", { name: "Tandakan SPA" }).count(), 0);
+await press("Tandakan Siap renovation", journey); await page.getByRole("dialog").getByLabel("Tarikh Siap renovation").fill("2026-02-01"); await press("Simpan tarikh", page.getByRole("dialog")); await said("lebih awal daripada tarikh deal");
+await page.getByRole("dialog").getByLabel("Tarikh Siap renovation").fill("2026-06-01"); await press("Simpan tarikh", page.getByRole("dialog")); await journey.getByText("1 Jun 2026").waitFor(); ok("signing and renovation are marked on the timeline before the sale");
 await page.goto(`${one}/edit`); await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(62)); await press("Simpan projek"); await said("Tarikh sign tak boleh lebih lewat");
 await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(-95)); await page.getByLabel("Tarikh sign power of attorney").fill(inDays(-90)); await press("Simpan projek"); await page.waitForURL(one);
 await page.getByRole("region", { name: "Tempoh belum terjual" }).getByText("95 hari").waitFor(); await shot("sign", true); await page.goto("/"); await page.getByText("95 hari").first().waitFor(); await shot("dashboard-sign", true); ok("days since signing show on the project and the dashboard while the house is unsold");
@@ -131,10 +134,10 @@ await setBudget("30,000"); await page.waitForURL(one); await said("Lebih bajet R
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
 assert.doesNotMatch(await page.getByTestId("caption").innerText(), /terjual/i); await said("Projek ini belum terjual");
 await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Harga jual").fill("415000"); await page.getByLabel("Tarikh terjual").fill("2026-01-01"); await press("Simpan projek"); await said("Tarikh terjual tak boleh lebih awal");
-await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); assert.equal(await warn.count(), 0); assert.equal(await page.getByRole("region", { name: "Tempoh belum terjual" }).count(), 0);
+await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await page.getByLabel("Tarikh sign mutual agreement").fill("2026-02-10"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); await said("134 hari"); assert.equal(await warn.count(), 0); assert.equal(await page.getByRole("region", { name: "Tempoh belum terjual" }).count(), 0);
 await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 280,000 − 44,900 = 90,100, on 44,900 paid out");
 
-const steps = page.getByRole("region", { name: "Kemajuan jualan" }); await steps.getByText("Duit belum masuk").waitFor();
+const steps = page.getByRole("region", { name: "Kemajuan projek" }); await steps.getByText("Duit belum masuk").waitFor();
 await page.goto("/"); await page.getByTestId("pending").getByText("RM90,100").waitFor(); await page.getByTestId("profit").getByText("RM0").waitFor(); await said("RM44,900"); await page.goto(one);
 await press("Tandakan SPA", steps); await page.getByRole("dialog").getByLabel("Tarikh SPA").fill("2026-07-10"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("10 Jul 2026").waitFor(); await shot("jualan", true);
 await press("Tandakan Duit masuk", steps); await page.getByRole("dialog").getByLabel("Tarikh Duit masuk").fill("2026-10-02"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("Duit dah masuk").waitFor(); ok("profit is pending until the money is marked as received");
@@ -159,7 +162,7 @@ for (const d of ["Belah", "Jalur", "Penuh"]) for (const [s, w, h] of [["Post 4:5
 await press("Belah"); await press("Post 4:5"); await shot("poster");
 const pixels = () => page.locator("canvas").evaluate((c) => c.toDataURL().length + c.toDataURL().slice(4000, 9000)), was = await pixels(), box = await page.locator("canvas").boundingBox();
 await page.mouse.move(box.x + 60, box.y + 120); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y + 120, { steps: 4 }); await page.mouse.up(); assert.notEqual(await pixels(), was);
-await press("Dari deal"); assert.match(await page.getByTestId("caption").innerText(), /134 hari/); await page.getByLabel("Tunjuk harga jual").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
+await press("Dari sign"); assert.match(await page.getByTestId("caption").innerText(), /134 hari/); await page.getByLabel("Tunjuk harga jual").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
 await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
 
 // ------------------------------------------------------------ the rest, added directly
