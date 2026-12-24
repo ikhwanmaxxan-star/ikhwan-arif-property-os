@@ -4,36 +4,39 @@ import { ExternalLink, FlaskConical } from "lucide-react";
 import { DemoButton } from "@/components/layout/top-bar";
 import { AddMarketPrice, DeleteMarketImport, MarketImport } from "@/components/radar/market-import";
 import { DeleteMarketPrice } from "@/components/radar/delete-price";
+import { OfficialSales } from "@/components/radar/official-sales";
 import { EmptyState, PageHeader, Panel } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { formatDate, formatDateTime, formatRM } from "@/lib/format";
 import { today } from "@/lib/market";
+import { NAPIC_NAME, NAPIC_PAGE } from "@/lib/napic";
 import { SOURCE_LABEL } from "@/lib/radar";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Market data" };
+export const maxDuration = 300; // copying a state's sales from NAPIC
 
 export default async function MarketDataPage() {
   const { supabase } = await requireUser();
-  if ((await getProfile()).demo_mode) return <><PageHeader title="Market data" /><EmptyState icon={FlaskConical} title="Market data is added in Live Mode" description="Your real prices are kept apart from the fictional ones."><DemoButton on={false} label="Switch to Live Mode" /></EmptyState></>;
-  const [jobs, typed, sales, asking] = await Promise.all([
-    supabase.from("import_jobs").select("id, file_name, source_channel, added, repeated, created_at").eq("kind", "Market Data").order("created_at", { ascending: false }).limit(50),
+  const profile = await getProfile();
+  if (profile.demo_mode) return <><PageHeader title="Market data" /><EmptyState icon={FlaskConical} title="Market data is added in Live Mode" description="Your real prices are kept apart from the fictional ones."><DemoButton on={false} label="Switch to Live Mode" /></EmptyState></>;
+  const [jobs, typed, sales, asking, official] = await Promise.all([
+    supabase.from("import_jobs").select("id, file_name, source_channel, added, repeated, created_at").eq("kind", "Market Data").neq("source_channel", NAPIC_NAME).order("created_at", { ascending: false }).limit(50),
     supabase.from("market_records").select("id, source, source_name, scheme, area, category, price, dated").is("import_id", null).order("created_at", { ascending: false }).limit(50),
     supabase.from("market_records").select("id", { count: "exact", head: true }).eq("source", "Transaction"), supabase.from("market_records").select("id", { count: "exact", head: true }).eq("source", "Asking"),
+    supabase.from("market_official").select("records, synced_at").maybeSingle(),
   ]);
-  const error = [jobs, typed, sales, asking].find((r) => r.error)?.error;
+  const error = [jobs, typed, sales, asking, official].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const day = today();
   return (
     <>
       <PageHeader title="Market data" description={`${(sales.count ?? 0).toLocaleString()} completed sales and ${(asking.count ?? 0).toLocaleString()} portal asking prices. The two are always compared separately.`}><Button asChild variant="outline" className="bg-card"><Link href="/radar">BMV Radar</Link></Button></PageHeader>
       <div className="space-y-5">
-        <Panel title="Where to get it">
-          <ol className="list-decimal space-y-1.5 pl-5 text-sm">
-            <li>Open <a href="https://napic2.jpph.gov.my/en/open-sales-data" target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">Open Sales Data on the NAPIC website<ExternalLink className="ml-1 inline size-3" /></a>.</li>
-            <li>Choose the property type and district, then download the file.</li><li>Import it below. Add another file for each type or district you need.</li>
-          </ol>
-          <p className="mt-3 text-sm text-muted-foreground">For portal asking prices, import a list you are allowed to use or add prices one at a time. The app does not collect from PropertyGuru or iProperty by itself, because they forbid it.</p>
+        <Panel title="Completed sales from NAPIC">
+          <p className="text-sm">{official.data ? `${official.data.records.toLocaleString()} home sales from the last three years in Kuala Lumpur, Selangor and Negeri Sembilan, copied ${formatDateTime(official.data.synced_at)}. The app looks for newer sales once a day when you open the radar.` : "Home sales from the last three years in Kuala Lumpur, Selangor and Negeri Sembilan, published for free by the government."} <a href={NAPIC_PAGE} target="_blank" rel="noopener noreferrer" className="font-medium text-brand hover:underline">See the source<ExternalLink className="ml-1 inline size-3" /></a></p>
+          {profile.is_owner && <div className="mt-4"><OfficialSales label={official.data ? "Check for newer sales" : "Get sales from NAPIC"} /></div>}
+          <p className="mt-4 text-sm text-muted-foreground">This covers homes only. For shops, offices, factories and land, import a file or add prices one at a time below. The app does not collect from PropertyGuru or iProperty by itself, because they forbid it.</p>
         </Panel>
         <MarketImport today={day} />
         <AddMarketPrice today={day} />

@@ -3,7 +3,16 @@
 import type { BaseTelegramClient } from "@mtcute/web";
 import type { LiveMessage } from "./telegram-live";
 
-const KEY = "hartaos-telegram-app", STORE = "hartaos-telegram";
+// Each HartaOS account has its own connection, so people who share a computer never search with someone else's Telegram.
+// The owner's names have no suffix.
+let KEY = "hartaos-telegram-app", STORE = "hartaos-telegram", scoped = "";
+export async function forAccount(id: string) {
+  if (id === scoped) return;
+  const old = client;
+  scoped = id; client = null;
+  KEY = `hartaos-telegram-app${id && `-${id}`}`; STORE = `hartaos-telegram${id && `-${id}`}`;
+  await old?.destroy().catch(() => {});
+}
 export type AppKeys = { id: number; hash: string };
 export type Cursor = { rate: number; id: number; peer: unknown } | null;
 export type Page = { messages: LiveMessage[]; next: Cursor };

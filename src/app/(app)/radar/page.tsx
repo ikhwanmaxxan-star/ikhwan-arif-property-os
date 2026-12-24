@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Database, Radar, Users } from "lucide-react";
+import { OfficialSales } from "@/components/radar/official-sales";
 import { RadarRefresher } from "@/components/radar/refresher";
+import { TelegramRadar } from "@/components/radar/telegram-radar";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,6 +18,7 @@ import { getProfile, requireUser } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "BMV Radar" };
+export const maxDuration = 300; // copying a state's sales from NAPIC
 const between = (s: string | undefined, low: number, high: number, or: number) => { const n = Number((s ?? "").replace(/[^\d.]/g, "")); return s?.trim() && Number.isFinite(n) ? Math.min(high, Math.max(low, n)) : or; };
 
 function Estimate({ label, v }: { label: string; v: Valuation | null }) {
@@ -51,12 +54,15 @@ function Card({ l, costs, buyers }: { l: RadarRow; costs: FlipCosts; buyers: str
 }
 
 export default async function RadarPageView({ searchParams }: { searchParams: Promise<Params> }) {
-  const params = await searchParams, tab = ["asking", "none"].find((t) => t === param(params, "tab")) ?? "shortlist";
-  const min = between(param(params, "min"), 0, 90, 15), max = between(param(params, "max"), 10_000, 1e9, 1_450_000);
+  const params = await searchParams, tab = ["asking", "deeper", "none"].find((t) => t === param(params, "tab")) ?? "shortlist";
+  // Someone who asks for more than the usual upper limit wants everything from there up
+  const min = between(param(params, "min"), 0, 90, 20), upper = between(param(params, "most"), 1, 100, 30), most = upper > min ? upper : 100, max = between(param(params, "max"), 10_000, 1e9, 1_450_000);
   const state = RADAR_STATES.find((s) => s === param(params, "state")), group = MARKET_GROUPS.find((g) => g === param(params, "type")) ?? "";
   const { supabase } = await requireUser();
-  const [profile, result] = await Promise.all([getProfile(), supabase.rpc("radar_page", { p_tab: tab, p_discount: min, p_price: max, p_states: state ? [state] : [], p_group: group })]);
+  const [profile, official, result] = await Promise.all([getProfile(), supabase.from("market_official").select("records, checked_at").maybeSingle(), supabase.rpc("radar_page", { p_tab: tab, p_discount: min, p_price: max, p_states: state ? [state] : [], p_group: group, p_most: most })]);
   if (result.error) throw new Error(result.error.message);
+  if (official.error) throw new Error(official.error.message);
+  const live = profile.is_owner && !profile.demo_mode, due = live && (!official.data || new Date(official.data.checked_at) < new Date(new Date().getTime() - 864e5)); // no row: the first copy stopped part way
   const { records, counts, rows } = result.data as unknown as RadarPage, costs = readCosts(profile.flip_costs, profile), empty = !records.transactions && !records.asking;
   const [buyers, full] = rows.length ? await Promise.all([openBuyers(), supabase.from("master_listings").select("*").in("id", rows.map((r) => r.id))]) : [[], { data: [], error: null }];
   if (full.error) throw new Error(full.error.message);
@@ -64,24 +70,29 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const href = (t: string) => { const q = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "tab" ? [[k, v]] : []))); if (t !== "shortlist") q.set("tab", t); return `/radar${q.size ? `?${q}` : ""}`; };
   return (
     <>
-      <PageHeader title="BMV Radar" description={`Listings priced at least ${min}% below what similar properties sold for, up to ${formatRM(max)}. An estimate, not a valuer's report.`}>
+      <PageHeader title="BMV Radar" description="Finds homes priced below what similar ones sold for. An estimate, not a valuer's report.">
         <Button asChild variant="outline" className="bg-card"><Link href="/radar/data"><Database />Market data</Link></Button>
       </PageHeader>
-      {empty ? <EmptyState icon={Radar} title="Add market data to start" description="The radar needs completed sales from NAPIC to compare your listings with. Download them from the NAPIC website and import the file."><Button asChild><Link href="/radar/data">Add market data</Link></Button></EmptyState> : <>
+      {empty ? <EmptyState icon={Radar} title={live ? "Getting the radar ready" : "Add market data to start"} description={live ? "The radar compares your listings with completed sales. The app is getting them from NAPIC now, for all three states. This happens once and takes a few minutes. The radar opens when it is done." : "The radar needs completed sales to compare your listings with. The owner can get them from NAPIC."}>{live ? <OfficialSales first label="Get sales from NAPIC" /> : <Button asChild><Link href="/radar/data">Add market data</Link></Button>}</EmptyState> : <>
+        {due && <OfficialSales auto label="" />}
         <RadarRefresher />
-        <form action="/radar" className="mb-5 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_1fr_1.2fr_1.4fr_auto] [&_label]:text-[13px] [&_label]:font-medium [&_label>div]:mt-1.5 [&_label>div]:w-full">
+        {!profile.demo_mode && records.transactions > 0 && <TelegramRadar key={max} scope={profile.is_owner ? "" : profile.id} band={{ min: 15, most: 70, max }} />}
+        <h2 className="font-semibold">Saved listings</h2>
+        <p className="mt-0.5 mb-3 text-sm text-muted-foreground">Priced {most < 100 ? `${min}% to ${most}%` : `at least ${min}%`} below completed sales, up to {formatRM(max)}.</p>
+        <form action="/radar" className="mb-5 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_1fr_1fr_1.2fr_1.4fr_auto] [&_label]:text-[13px] [&_label]:font-medium [&_label>div]:mt-1.5 [&_label>div]:w-full">
           {tab !== "shortlist" && <input type="hidden" name="tab" value={tab} />}
           <label>At least % below<Input name="min" inputMode="decimal" defaultValue={min} className="mt-1.5 font-normal" /></label>
+          <label>At most % below<Input name="most" inputMode="decimal" defaultValue={most} className="mt-1.5 font-normal" /></label>
           <label>Highest price (RM)<Input name="max" inputMode="numeric" defaultValue={max.toLocaleString("en-MY")} className="mt-1.5 font-normal" /></label>
           <label>State<NativeSelect name="state" defaultValue={state ?? ""} className="font-normal"><option value="">All three states</option>{RADAR_STATES.map((s) => <option key={s}>{s}</option>)}</NativeSelect></label>
           <label>Property type<NativeSelect name="type" defaultValue={group} className="font-normal"><option value="">All types</option>{MARKET_GROUPS.map((g) => <option key={g}>{g}</option>)}</NativeSelect></label>
           <Button type="submit" className="col-span-2 lg:col-span-1">Show</Button>
         </form>
-        <nav aria-label="Radar lists" className="mb-5 flex gap-2 overflow-x-auto pb-1">{([["shortlist", "Shortlist", counts.shortlist], ["asking", "Below portal asking only", counts.asking], ["none", "Cannot compare yet", counts.none]] as const).map(([k, label, n]) => (
+        <nav aria-label="Radar lists" className="mb-5 flex gap-2 overflow-x-auto pb-1">{([["shortlist", "Shortlist", counts.shortlist], ["asking", "Below portal asking only", counts.asking], ["deeper", "Check first", counts.deeper], ["none", "Cannot compare yet", counts.none]] as const).map(([k, label, n]) => (
           <Link key={k} href={href(k)} aria-current={tab === k ? "page" : undefined} className={cn("rounded-full border bg-card px-3.5 py-2 text-sm font-medium whitespace-nowrap hover:bg-accent", tab === k && "border-brand bg-brand-soft text-brand")}>{label} <span className="tabular-nums opacity-70">{n.toLocaleString()}</span></Link>
         ))}</nav>
-        <p className="mb-4 text-sm text-muted-foreground">{tab === "asking" ? "These have no completed sales to compare with. Sellers often ask for more than they get, so treat them as leads to check." : tab === "none" ? `${counts.no_type.toLocaleString()} need an exact property type and ${counts.no_size.toLocaleString()} need a size. The rest need more market data for their project or area.` : `${counts.valued.toLocaleString()} of ${counts.checked.toLocaleString()} listings could be compared with ${records.transactions.toLocaleString()} completed sales.`}</p>
-        {rows.length ? <ul className="space-y-4">{rows.map((l) => <Card key={l.id} l={l} costs={costs} buyers={fits.get(l.id) ?? []} />)}</ul> : <EmptyState icon={Radar} title="Nothing here" description={tab === "shortlist" ? "No listing is far enough below completed sales. Try a smaller percentage, or add market data for more projects." : "No listings in this list."} />}
+        <p className="mb-4 text-sm text-muted-foreground">{tab === "asking" ? "These have no completed sales to compare with. Sellers often ask for more than they get, so treat them as leads to check." : tab === "deeper" ? "Check these with the agent first. Either the price is so low that there is usually a reason, such as an auction or a mistake in the ad, or the sales nearby are too different to be sure." : tab === "none" ? `${counts.no_type.toLocaleString()} need an exact property type and ${counts.no_size.toLocaleString()} need a size. The rest need more market data for their project or area.` : `${counts.valued.toLocaleString()} of ${counts.checked.toLocaleString()} listings could be compared with ${records.transactions.toLocaleString()} completed sales.`}</p>
+        {rows.length ? <ul className="space-y-4">{rows.map((l) => <Card key={l.id} l={l} costs={costs} buyers={fits.get(l.id) ?? []} />)}</ul> : <EmptyState icon={Radar} title="Nothing here" description={tab === "shortlist" ? "No listing is far enough below completed sales. Try a wider percentage, or add market data for more projects." : "No listings in this list."} />}
         {rows.length === 100 && <p className="mt-4 text-sm text-muted-foreground">Showing the first 100. Narrow the filters to see others.</p>}
       </>}
     </>

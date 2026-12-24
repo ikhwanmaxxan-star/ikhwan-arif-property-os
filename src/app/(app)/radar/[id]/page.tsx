@@ -3,13 +3,15 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ExternalLink } from "lucide-react";
 import { BuyersWhoFit } from "@/components/matching/buyers-who-fit";
+import { AddMarketPrice } from "@/components/radar/market-import";
 import { FlipCalculator } from "@/components/radar/flip-calculator";
 import { RadarRefresher } from "@/components/radar/refresher";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { readCosts } from "@/lib/flip";
 import { formatDate, formatNumber, formatRM } from "@/lib/format";
-import { because, gapText, missing, SOURCE_LABEL, type Valuation } from "@/lib/radar";
+import { today } from "@/lib/market";
+import { because, FREE_SITES, gapText, missing, SOURCE_LABEL, type Valuation } from "@/lib/radar";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 import { uuid } from "@/lib/validation";
 import type { Database } from "@/lib/database.types";
@@ -71,6 +73,11 @@ export default async function RadarListing({ params }: { params: Promise<{ id: s
         <BuyersWhoFit listing={{ ...l, bmv: sale?.discount }} />
         <Compared source="Transaction" v={sale} rows={sales.data!} price={l.asking_price} />
         <Compared source="Asking" v={ask} rows={asking.data!} price={l.asking_price} />
+        <Panel title="Check more prices for free">
+          <p className="mb-3 text-sm text-muted-foreground">Each button searches one site for this property. Three or more prices for a similar size give an average here.</p>
+          <div className="flex flex-wrap gap-2">{FREE_SITES.map((s) => <Button key={s.name} asChild size="sm" variant="outline" className="bg-card"><a href={`https://www.google.com/search?q=${encodeURIComponent(`site:${s.host} ${[l.project_name, l.area ?? l.city, l.project_name ? null : l.category].filter(Boolean).join(" ")}`)}`} target="_blank" rel="noopener noreferrer">{s.name}<span className="font-normal text-muted-foreground">{s.kind}</span><ExternalLink /></a></Button>)}</div>
+        </Panel>
+        {!profile.demo_mode && <AddMarketPrice today={today()} title="Add a price you found" from={{ category: l.category ?? undefined, scheme: l.project_name ?? undefined, area: l.area ?? l.city ?? undefined, state: l.state ?? undefined, tenure: l.tenure ?? undefined, built_up_sqft: l.built_up_sqft?.toString(), land_sqft: l.land_sqft?.toString() }} />}
         <Panel title="Flipping costs and profit"><FlipCalculator key={`${sale?.value}|${ask?.value}`} price={l.asking_price} value={sale?.value ?? ask?.value ?? null} basis={sale?.value ? "Transaction" : ask?.value ? "Asking" : null} costs={readCosts(profile.flip_costs, profile)} /></Panel>
         <p className="text-xs text-muted-foreground">The estimate is the middle of the similar prices, adjusted for size. It does not see condition, renovation, facing or tenants. Ask a registered valuer before you buy.</p>
       </div>

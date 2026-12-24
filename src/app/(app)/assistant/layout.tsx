@@ -1,8 +1,8 @@
 import { AssistantTabs, ModeSwitch } from "@/components/assistant/controls";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 
 export default async function AssistantLayout({ children }: { children: React.ReactNode }) {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const { data } = await supabase.from("assistant_settings").select("mode").maybeSingle();
   return (
     <>

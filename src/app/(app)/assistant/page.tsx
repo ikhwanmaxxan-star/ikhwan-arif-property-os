@@ -6,13 +6,13 @@ import { EmptyState, PageHeader, Panel, StatusBadge } from "@/components/shared/
 import { needsYou } from "@/lib/assistant/inbox";
 import type { Facts } from "@/lib/assistant/rules";
 import { formatDateTime } from "@/lib/format";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Owner Assistant" };
 const HANDLER: Record<string, string> = { AI: "Assistant", Human: "You", "Opted Out": "Opted out" };
 
 export default async function AssistantPage() {
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const [chats, ads] = await Promise.all([
     supabase.from("assistant_chats").select("*, assistant_messages(author, body, media, state, at)").order("last_in_at", { ascending: false }).limit(200)
       .order("at", { referencedTable: "assistant_messages", ascending: false }).limit(5, { referencedTable: "assistant_messages" }),

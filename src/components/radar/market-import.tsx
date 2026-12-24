@@ -103,17 +103,17 @@ export function MarketImport({ today }: { today: string }) {
   );
 }
 
-export function AddMarketPrice({ today }: { today: string }) {
+export function AddMarketPrice({ today, title = "Add one price", from = {} }: { today: string; title?: string; from?: Partial<Record<"category" | "scheme" | "area" | "state" | "built_up_sqft" | "land_sqft" | "tenure", string>> }) {
   const { pending, errors, run } = useFormAction(), router = useRouter();
   return (
-    <Panel title="Add one price">
+    <Panel title={title}>
       <FormErrors errors={errors}>
         <form noValidate onSubmit={(e) => { e.preventDefault(); const f = e.currentTarget, v = readForm(f); run(() => addMarketRecord({ ...v, source: v.source === "Completed sale" ? "Transaction" : "Asking" }), () => { toast.success("Price added"); for (const n of ["price", "source_url"]) (f.elements.namedItem(n) as HTMLInputElement).value = ""; router.refresh(); }); }}>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <SelectField name="source" label="What it is" options={["Asking price", "Completed sale"]} /><TextField name="source_name" label="Where it comes from" required placeholder="PropertyGuru" /><SelectField name="category" label="Property type" required placeholder="Choose" options={MASTER_CATEGORIES.filter((c) => !["Agricultural Land", "Other", "Land", "Terrace House", "Commercial Property"].includes(c))} />
-            <TextField name="scheme" label="Project or taman" /><TextField name="area" label="Area" placeholder="Shah Alam" /><SelectField name="state" label="State" required placeholder="Choose" options={RADAR_STATES} />
-            <MoneyField name="price" label="Price" required /><TextField name="built_up_sqft" label="Built-up size" suffix="sqft" inputMode="decimal" /><TextField name="land_sqft" label="Land size" suffix="sqft" inputMode="decimal" />
-            <SelectField name="tenure" label="Tenure" placeholder="Unknown" options={["Freehold", "Leasehold"]} /><TextField name="dated" label="Date" required type="date" defaultValue={today} max={today} /><TextField name="source_url" label="Link" placeholder="https://" />
+            <SelectField name="source" label="What it is" options={["Asking price", "Completed sale"]} /><TextField name="source_name" label="Where it comes from" required placeholder="PropertyGuru" /><SelectField name="category" defaultValue={from.category} label="Property type" required placeholder="Choose" options={MASTER_CATEGORIES.filter((c) => !["Agricultural Land", "Other", "Land", "Terrace House", "Commercial Property"].includes(c))} />
+            <TextField name="scheme" defaultValue={from.scheme} label="Project or taman" /><TextField name="area" defaultValue={from.area} label="Area" placeholder="Shah Alam" /><SelectField name="state" defaultValue={from.state} label="State" required placeholder="Choose" options={RADAR_STATES} />
+            <MoneyField name="price" label="Price" required /><TextField name="built_up_sqft" defaultValue={from.built_up_sqft} label="Built-up size" suffix="sqft" inputMode="decimal" /><TextField name="land_sqft" defaultValue={from.land_sqft} label="Land size" suffix="sqft" inputMode="decimal" />
+            <SelectField name="tenure" defaultValue={from.tenure} label="Tenure" placeholder="Unknown" options={["Freehold", "Leasehold"]} /><TextField name="dated" label="Date" required type="date" defaultValue={today} max={today} /><TextField name="source_url" label="Link" placeholder="https://" />
           </div>
           <SubmitButton pending={pending} className="mt-5"><Plus />Add price</SubmitButton>
         </form>

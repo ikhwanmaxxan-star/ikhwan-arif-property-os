@@ -7,6 +7,7 @@ import { MASTER_CATEGORIES } from "@/lib/constants";
 import { FLIP_FIELDS } from "@/lib/flip";
 import { RADAR_STATES, today, type MarketRow } from "@/lib/market";
 import { requireUser } from "@/lib/supabase/server";
+import type { Estimate } from "@/lib/telegram-radar";
 import type { Result } from "@/lib/types";
 import { uuid } from "@/lib/validation";
 import { dbFail, fail, invalid } from "./helpers";
@@ -16,6 +17,17 @@ export async function valueListings(): Promise<Result<{ left: number; checked: n
   const { supabase } = await requireUser();
   const { data, error } = await supabase.rpc("value_listings");
   return error ? dbFail("valueListings", error) : { ok: true, data: data as { left: number; checked: number } };
+}
+
+const fact = z.string().max(300).nullable(), amount = z.number().min(0).max(1e9).nullable();
+const ads = z.array(z.object({ title: z.string().max(300), project_name: fact, area: fact, city: fact, state: z.enum(RADAR_STATES), category: fact, storeys: z.number().min(0).max(99).nullable(), tenure: fact, built_up_sqft: amount, land_sqft: amount, asking_price: z.number().positive().max(1e9) })).min(1).max(25);
+/** Compares ads that are only being looked at. They are not stored. */
+export async function estimateAds(input: unknown): Promise<Result<Estimate[]>> {
+  const p = ads.safeParse(input);
+  if (!p.success) return fail("These ads could not be compared.");
+  const { supabase } = await requireUser();
+  const { data, error } = await supabase.rpc("estimate_ads", { p_rows: p.data });
+  return error ? dbFail("estimateAds", error) : { ok: true, data: data as unknown as Estimate[] };
 }
 
 const text = (max: number) => z.string().trim().max(max).nullable(), size = z.number().positive().max(1e9).nullable();

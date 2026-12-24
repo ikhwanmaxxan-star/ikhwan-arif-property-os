@@ -22,7 +22,7 @@ export async function proxy(request: NextRequest) {
   const { data } = await supabase.auth.getClaims();
   const signedIn = Boolean(data?.claims);
   const { pathname, search } = request.nextUrl;
-  const isPublic = PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/submit/");
+  const isPublic = PUBLIC_PATHS.includes(pathname) || pathname.startsWith("/submit/") || pathname.startsWith("/join/");
 
   const redirectTo = (path: string) => {
     const r = NextResponse.redirect(new URL(path, request.url));
@@ -32,6 +32,12 @@ export async function proxy(request: NextRequest) {
   if (!signedIn && !isPublic) {
     const next = pathname === "/" ? "" : `?next=${encodeURIComponent(pathname + search)}`;
     return redirectTo(`/login${next}`);
+  }
+  if (pathname === "/login" && request.nextUrl.searchParams.has("ended")) {
+    // The session was ended elsewhere, so the cookie that still looks valid must go
+    const r = redirectTo("/login");
+    request.cookies.getAll().filter((c) => c.name.startsWith("sb-")).forEach((c) => r.cookies.delete(c.name));
+    return r;
   }
   if (signedIn && (pathname === "/login" || pathname === "/")) return redirectTo("/dashboard");
   return response;

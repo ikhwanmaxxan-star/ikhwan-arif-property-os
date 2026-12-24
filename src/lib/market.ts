@@ -11,6 +11,10 @@ export type MarketRow = {
 };
 export type MarketDraft = { row: number; data?: MarketRow; error?: string };
 export const RADAR_STATES = ["Kuala Lumpur", "Selangor", "Negeri Sembilan"] as const;
+/** NAPIC's file for the whole of Selangor is too slow to wait for, so it is asked for by district. */
+export const NAPIC_PARTS: { state: (typeof RADAR_STATES)[number]; district?: string }[] = [
+  { state: "Kuala Lumpur" }, ...["Petaling", "Hulu Langat", "Klang", "Gombak", "Sepang", "Kuala Langat", "Hulu Selangor", "Kuala Selangor", "Sabak Bernam"].map((district) => ({ state: "Selangor" as const, district })), { state: "Negeri Sembilan" },
+];
 export const MARKET_GROUPS = ["Condo / apartment", "Flat", "Single storey terrace", "Double storey terrace", "Triple storey terrace", "Townhouse", "Semi-Detached", "Bungalow", "Residential Land", "Shop", "Office", "Commercial Land", "Factory / warehouse", "Industrial Land"];
 
 export const MARKET_FIELDS: { key: string; label: string; also: string }[] = [

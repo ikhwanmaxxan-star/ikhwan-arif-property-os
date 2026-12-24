@@ -29,8 +29,15 @@ export async function createClient() {
 export const requireUser = cache(async () => {
   const supabase = await createClient();
   const { data } = await supabase.auth.getUser();
-  if (!data.user) redirect("/login");
+  if (!data.user) redirect("/login?ended=1"); // also when the owner paused this account a moment ago
   return { supabase, user: data.user };
+});
+
+/** For what belongs to the owner alone: the team, and the assistant that answers from the owner's WhatsApp. */
+export const requireOwner = cache(async () => {
+  const me = await requireUser();
+  if (!(await getProfile()).is_owner) redirect("/dashboard");
+  return me;
 });
 
 export const getProfile = cache(async (): Promise<Profile> => {

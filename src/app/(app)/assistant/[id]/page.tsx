@@ -7,7 +7,7 @@ import { PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { EMPTY_FACTS, type Facts } from "@/lib/assistant/rules";
 import { formatDateTime, toLocalInput } from "@/lib/format";
-import { requireUser } from "@/lib/supabase/server";
+import { requireOwner } from "@/lib/supabase/server";
 import { uuid } from "@/lib/validation";
 
 export const metadata: Metadata = { title: "Conversation" };
@@ -17,7 +17,7 @@ const STATE: Record<string, string> = { Sending: "sending", Sent: "sent", Delive
 export default async function ChatPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   if (!uuid.safeParse(id).success) notFound();
-  const { supabase } = await requireUser();
+  const { supabase } = await requireOwner();
   const [chat, messages] = await Promise.all([
     supabase.from("assistant_chats").select("*").eq("id", id).maybeSingle(),
     supabase.from("assistant_messages").select("*").eq("chat_id", id).neq("state", "Rejected").order("at", { ascending: false }).limit(300),

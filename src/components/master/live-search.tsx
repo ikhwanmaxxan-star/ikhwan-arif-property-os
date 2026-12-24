@@ -8,7 +8,7 @@ import { ConfirmDelete } from "@/components/shared/confirm-delete";
 import { EmptyState, Panel } from "@/components/shared/display";
 import { TextField } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
-import { askCode, changeKeys, type Cursor, disconnect, enterCode, enterPassword, readKeys, search, whoAmI } from "@/lib/telegram-client";
+import { askCode, changeKeys, type Cursor, disconnect, enterCode, enterPassword, forAccount, readKeys, search, whoAmI } from "@/lib/telegram-client";
 import { type Hit, type LiveMessage, type LiveResults, planSearch, priceText, readHits } from "@/lib/telegram-live";
 
 type Step = "checking" | "keys" | "phone" | "code" | "password" | "ready" | "failed";
@@ -16,7 +16,7 @@ type Lane = { q: string; where: "channels" | "groups"; next: Cursor };
 const say = (e: unknown) => (e instanceof Error ? e.message : "Telegram did not accept this. Try again.");
 const AGES = [["30", "Last 30 days"], ["90", "Last 3 months"], ["365", "Last 12 months"]] as const;
 
-export function LiveSearch({ initial }: { initial: string }) {
+export function LiveSearch({ initial, scope }: { initial: string; scope: string }) {
   const [step, setStep] = useState<Step>("checking");
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
@@ -25,12 +25,13 @@ export function LiveSearch({ initial }: { initial: string }) {
   useEffect(() => {
     let live = true;
     void (async () => {
+      await forAccount(scope);
       if (!readKeys()) { if (live) setStep("keys"); return; }
       try { const who = await whoAmI(); if (live) { setName(who ?? ""); setStep(who ? "ready" : "phone"); } }
       catch (e) { if (live) { setProblem(say(e)); setStep("failed"); } }
     })();
     return () => { live = false; };
-  }, [round]);
+  }, [round, scope]);
   const recheck = () => { setStep("checking"); setRound((n) => n + 1); };
 
   if (step === "checking") return <Panel><p className="flex items-center gap-3 text-sm" role="status"><Loader2 className="size-4 animate-spin" />Connecting to Telegram</p></Panel>;
@@ -200,7 +201,7 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
 
 const day = (s: number) => new Date(s * 1000).toLocaleDateString("en-MY", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kuala_Lumpur" });
 
-function Cards({ hits }: { hits: Hit[] }) {
+export function Cards({ hits, extra }: { hits: Hit[]; extra?: (h: Hit) => React.ReactNode }) {
   if (!hits.length) return null;
   return (
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -209,6 +210,7 @@ function Cards({ hits }: { hits: Hit[] }) {
           <p className="text-lg font-semibold tabular-nums">{priceText(h)}</p>
           <p className="mt-0.5 font-medium break-words">{h.title}</p>
           <p className="mt-1 text-[13px] text-muted-foreground">{[h.area, ...h.facts].filter(Boolean).join(" · ")}</p>
+          {extra?.(h)}
           {h.missing.length > 0 && <p className="mt-2 text-[13px] text-warn">{h.missing.join(". ")}.</p>}
           <p className="mt-3 mb-4 text-[13px] break-words text-muted-foreground">{h.channel} · {day(h.date)}{h.copies > 0 && ` · also posted ${h.copies} more ${h.copies === 1 ? "time" : "times"}`}</p>
           {h.url ? (

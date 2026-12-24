@@ -1,5 +1,5 @@
 // This file plays the part of Telegram, Claude and WhatsApp. Start the app with:
-//   TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
+//   NAPIC_DATA_URL=http://127.0.0.1:3997 TELEGRAM_API_URL=http://127.0.0.1:3999 ANTHROPIC_BASE_URL=http://127.0.0.1:3998 ANTHROPIC_API_KEY=test
 //   WHATSAPP_API_URL=http://127.0.0.1:3998/messages WHATSAPP_API_KEY=test WHATSAPP_KEY_HEADER=D360-API-KEY
 // End-to-end run against a FRESH local Supabase (supabase db reset) and a running app.
 //   APP_URL=http://localhost:3000 MAIL_URL=http://127.0.0.1:54324 node tests/e2e.mjs
@@ -959,8 +959,10 @@ ok("reports and date range");
 async function radarFlow() {
   const p = await newPage(state), up = p.getByLabel("Market data file");
   await p.goto("/radar");
-  await p.getByText("Add market data to start").waitFor();
-  await p.getByRole("link", { name: "Add market data" }).click();
+  await p.getByText("Getting the radar ready").waitFor();
+  await p.getByText("NAPIC could not be reached").waitFor(); // it starts by itself, and can be started again
+  await p.getByRole("button", { name: "Get sales from NAPIC" }).waitFor();
+  await p.getByRole("link", { name: "Market data", exact: true }).first().click();
   await p.waitForLoadState("networkidle");
   const head = "Property Type,District,Mukim,Scheme Name/Area,Road Name,\"Month, Year of Transaction Date\",Tenure,Land/Parcel Area,Main Floor Area,Unit Level,Transaction Price";
   const lines = [0, 1, 2, 3, 4, 5].map((n) => `2 - 2 1/2 Storey Terraced,Gombak,Rawang,TAMAN UJI RADAR,JALAN ${n},${klDay(-40 - n * 30)},Freehold,130,150,,"RM ${598 + n},000"`);
@@ -1025,9 +1027,13 @@ async function radarFlow() {
   ok("radar: buyers who fit are named and shortlisted, and show on the lead");
   await p.goto("/radar?min=40"); await p.getByText("Nothing here").waitFor();
   await p.goto("/radar?max=400000"); await p.getByText("Nothing here").waitFor();
+  await p.goto("/radar?min=10&most=20"); await p.getByText("Nothing here").waitFor(); await p.getByRole("link", { name: /Check first/ }).click(); await card.waitFor();
   await p.goto("/radar"); await card.getByRole("link", { name: "See the comparables and costs" }).click();
   await p.getByRole("heading", { name: "NAPIC completed sales" }).waitFor();
   assert.equal(await p.locator("table").nth(0).locator("tbody tr").count(), 6); assert.equal(await p.locator("table").nth(1).locator("tbody tr").count(), 3);
+  assert.match(await p.getByRole("link", { name: /Brickz/ }).getAttribute("href"), /site%3Abrickz\.my%20Tmn%20Uji%20Radar/);
+  await p.getByLabel("Where it comes from").fill("Mudah"); await p.locator('input[name="price"]').fill("715,000"); await p.getByRole("button", { name: "Add price" }).click(); // the rest is filled in from the listing
+  await p.waitForFunction(() => document.querySelectorAll("table")[1]?.querySelectorAll("tbody tr").length === 4);
   const profit = p.getByTestId("flip-profit"), before = await profit.innerText();
   await p.getByLabel("Renovation").fill("10,000");
   assert.notEqual(await profit.innerText(), before);
@@ -1038,6 +1044,31 @@ async function radarFlow() {
   await shot(p, "radar-detail");
   ok("radar: sales and asking prices compared separately, shortlist limits hold, comparables shown, flip costs saved");
   radarListing = p.url();
+
+  // NAPIC's published sales, from a stand-in for its site
+  let version = 1, broken = false, drops = 0;
+  const sold = (n, state, district) => Array.from({ length: n }, (_, i) => `${district ?? { "Negeri Sembilan": "Seremban" }[state] ?? state},130,150,,"${klDay(-60 - i).slice(0, 7)}",2 - 2 1/2 Storey Terraced,JALAN ${district ?? state} ${i},TAMAN RASMI,Freehold,"RM ${700 + i},000",sq.m,sq.m,`);
+  const napic = createServer((req, res) => {
+    if (broken) { res.statusCode = 503; return res.end(); }
+    if (req.url.startsWith("/profile/")) return res.end(JSON.stringify({ allowDataAccess: true, lastPublishDate: version }));
+    const { State: asked, District: district } = Object.fromEntries(new URL(req.url, "http://x").searchParams);
+    if (district === "Klang" && drops-- > 0) { res.statusCode = 504; return res.end(); }
+    if (asked === "Kuala Lumpur") return res.end("\n"); // as NAPIC does
+    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, asked ?? "Kuala Lumpur", district)].join("\n"));
+  }).listen(3997);
+  await p.goto("/radar/data", { waitUntil: "networkidle" });
+  broken = true; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor();
+  broken = false; drops = 3; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor({ timeout: 30_000 });
+  // A copy that stopped part way is made again when the radar opens, and one dropped request does not stop it
+  drops = 1; await p.goto("/radar"); await p.getByText("55 completed sales from NAPIC are ready").first().waitFor({ timeout: 40_000 });
+  await p.goto("/radar/data", { waitUntil: "networkidle" });
+  await p.getByText(/^55 home sales from the last three years/).waitFor();
+  await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "You already have NAPIC's latest sales");
+  version = 2; await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "44 completed sales from NAPIC are ready");
+  await shot(p, "radar-napic");
+  await p.goto("/radar"); await card.waitFor();
+  await new Promise((r) => napic.close(r) && napic.closeAllConnections());
+  ok("radar: NAPIC sales copied in one tap, replaced by newer ones, and kept when NAPIC is down");
   await p.context().close();
 }
 async function submissionFlow() {
@@ -1284,7 +1315,7 @@ const cutOff = () => [...document.querySelectorAll("main *")].filter(e=>{const r
 const sizes = { small: { width: 320, height: 568 }, phone: { width: 375, height: 812 }, tablet: { width: 820, height: 1180 } };
 await Promise.all(Object.entries(sizes).map(async ([name, viewport]) => {
   const p = await newPage(state, { viewport, hasTouch: true });
-  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/telegram?q=setiawangsa", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/assistant", assistantChat, "/assistant/practice", "/assistant/settings", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/settings"]) {
+  for (const path of ["/dashboard", "/matching", "/deals", "/wanted", "/alerts", "/master", "/master?q=kajang", "/master?view=cards&tenure=Freehold", "/master/new", "/master/import", "/master/telegram", "/telegram?q=setiawangsa", "/master/submissions", "/radar", "/radar/data", radarListing, submitLink, "/advertising", "/advertising/templates", `${listing}/advertise`, "/master/duplicates", "/master/agents", "/master/agents/60198887777", listing, "/properties", "/properties?view=table", property, "/properties/new", "/leads", buyer, "/leads/new", "/tasks?view=upcoming", "/assistant", assistantChat, "/assistant/practice", "/assistant/settings", "/calendar", "/calendar?view=week", "/calendar?view=day", "/reports", "/team", "/settings"]) {
     await p.goto(path);
     await p.locator("main h1").waitFor();
     const over = await p.evaluate(() => document.documentElement.scrollWidth - innerWidth);
@@ -1322,6 +1353,60 @@ await page.getByRole("button", { name: "Delete" }).click();
 await page.getByRole("alertdialog").getByRole("button", { name: "Delete" }).click();
 await page.waitForURL(/\/leads$/);
 ok("property (with photo files) and lead deleted after confirmation");
+
+// ------------------------------------------------------------ team
+{
+  await page.goto("/team", { waitUntil: "networkidle" });
+  await page.getByLabel("Member's email").fill("Ali@example.com");
+  await page.getByRole("button", { name: "Create link" }).click();
+  const invite = await page.getByLabel("Link to send").inputValue();
+  assert.match(invite, /\/join\/[0-9a-f]{64}$/);
+  await page.getByText("Waiting to join").waitFor();
+  await shot(page, "team");
+  const ali = await newPage();
+  await ali.goto(invite, { waitUntil: "networkidle" });
+  await shot(ali, "join");
+  await ali.getByLabel("Full name").fill("Ali Contoh");
+  await ali.getByLabel("Password").fill("ali-password-1");
+  await ali.getByRole("button", { name: "Create account" }).click();
+  await ali.waitForURL(/\/telegram$/);
+  await ali.getByText("Step 1 of 2").waitFor();
+  assert.equal(await ali.getByRole("link", { name: "Team", exact: true }).count(), 0);
+  assert.equal(await ali.getByRole("link", { name: "Owner Assistant" }).count(), 0);
+  for (const path of ["/team", "/assistant", "/assistant/settings", "/assistant/practice"]) { await ali.goto(path); await ali.waitForURL(/\/dashboard$/); }
+  await ali.goto("/master"); await ali.getByRole("heading", { name: "Smart Search" }).waitFor();
+  assert.ok(!(await ali.locator("main").innerText()).includes("Harmoni"), "a member sees none of the owner's listings");
+  await ali.goto(listing); await ali.getByRole("heading", { name: /not found/i }).waitFor();
+  // Two people on one computer: each account keeps its own Telegram connection
+  await ali.goto("/telegram", { waitUntil: "networkidle" });
+  await ali.evaluate(() => localStorage.setItem("hartaos-telegram-app", JSON.stringify({ id: 1, hash: "a".repeat(32) })));
+  await ali.reload({ waitUntil: "networkidle" }); await ali.getByText("Step 1 of 2").waitFor();
+  const twice = await newPage(); await twice.goto(invite); await twice.getByText("This link no longer works").waitFor(); await twice.context().close();
+  ok("team: a member joins by link, sees only their own records and none of the owner's tools");
+
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByText("Ali Contoh").first().waitFor();
+  await shot(page, "team-member");
+  await page.getByRole("button", { name: "New password link" }).click();
+  const reset = await page.getByLabel("Link to send").inputValue();
+  await page.keyboard.press("Escape");
+  const signIn = async (password) => { await ali.goto("/login", { waitUntil: "networkidle" }); await ali.getByLabel("Email").fill("ali@example.com"); await ali.getByLabel("Password").fill(password); await ali.getByRole("button", { name: "Sign in" }).click(); };
+  await ali.goto(reset, { waitUntil: "networkidle" });
+  await ali.getByLabel("Password").fill("ali-password-2");
+  await ali.getByRole("button", { name: "Save and sign in" }).click();
+  await ali.waitForURL(/\/dashboard$/);
+  await page.getByRole("button", { name: "Pause access" }).click();
+  await page.getByRole("alertdialog").getByRole("button", { name: "Pause access" }).click();
+  await page.getByRole("button", { name: "Allow again" }).waitFor();
+  await ali.goto("/leads"); await ali.waitForURL(/\/login/); // signed out at once, without going round in circles
+  await signIn("ali-password-2"); await toast(ali, "Your access is paused");
+  await page.getByRole("button", { name: "Allow again" }).click();
+  await page.getByRole("button", { name: "New password link" }).waitFor();
+  await signIn("ali-password-1"); await toast(ali, "Email or password is incorrect.");
+  await signIn("ali-password-2"); await ali.waitForURL(/\/dashboard$/);
+  await ali.context().close();
+  ok("team: new password link, pause signs a member out, allow lets them back in");
+}
 
 await page.getByLabel("Sign out").click();
 await page.waitForURL(/\/login$/);

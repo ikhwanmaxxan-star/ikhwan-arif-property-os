@@ -581,16 +581,36 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
-                },"market_records": {
+                },"market_official": {
                   Row: {
-                    "area": string | null,"area_key": string | null,"built_up_sqft": number | null,"category": string,"created_at": string,"dated": string,"demo": boolean,"district": string | null,"floor_level": string | null,"grp": string | null,"id": string,"import_id": string | null,"land_sqft": number | null,"price": number,"road": string | null,"scheme": string | null,"scheme_key": string | null,"source": string,"source_key": string,"source_name": string,"source_url": string | null,"state": string,"storeys": number | null,"tenure": string | null,"user_id": string
+                    "checked_at": string,"records": number,"synced_at": string,"user_id": string,"version": number
                   }
                   ComputedFields: never
                   Insert: {
-                    "area"?: string | null,"area_key"?: never,"built_up_sqft"?: number | null,"category": string,"created_at"?: string,"dated": string,"demo"?: boolean,"district"?: string | null,"floor_level"?: string | null,"grp"?: never,"id"?: string,"import_id"?: string | null,"land_sqft"?: number | null,"price": number,"road"?: string | null,"scheme"?: string | null,"scheme_key"?: never,"source": string,"source_key": string,"source_name": string,"source_url"?: string | null,"state": string,"storeys"?: number | null,"tenure"?: string | null,"user_id"?: string
+                    "checked_at"?: string,"records": number,"synced_at"?: string,"user_id": string,"version": number
                   }
                   Update: {
-                    "area"?: string | null,"area_key"?: never,"built_up_sqft"?: number | null,"category"?: string,"created_at"?: string,"dated"?: string,"demo"?: boolean,"district"?: string | null,"floor_level"?: string | null,"grp"?: never,"id"?: string,"import_id"?: string | null,"land_sqft"?: number | null,"price"?: number,"road"?: string | null,"scheme"?: string | null,"scheme_key"?: never,"source"?: string,"source_key"?: string,"source_name"?: string,"source_url"?: string | null,"state"?: string,"storeys"?: number | null,"tenure"?: string | null,"user_id"?: string
+                    "checked_at"?: string,"records"?: number,"synced_at"?: string,"user_id"?: string,"version"?: number
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "market_official_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"market_records": {
+                  Row: {
+                    "area": string | null,"area_key": string | null,"built_up_sqft": number | null,"category": string,"created_at": string,"dated": string,"demo": boolean,"district": string | null,"floor_level": string | null,"grp": string | null,"id": string,"import_id": string | null,"land_sqft": number | null,"names": (string)[] | null,"price": number,"road": string | null,"scheme": string | null,"scheme_key": string | null,"shared": boolean,"source": string,"source_key": string,"source_name": string,"source_url": string | null,"state": string,"storeys": number | null,"tenure": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "area"?: string | null,"area_key"?: never,"built_up_sqft"?: number | null,"category": string,"created_at"?: string,"dated": string,"demo"?: boolean,"district"?: string | null,"floor_level"?: string | null,"grp"?: never,"id"?: string,"import_id"?: string | null,"land_sqft"?: number | null,"names"?: never,"price": number,"road"?: string | null,"scheme"?: string | null,"scheme_key"?: never,"shared"?: boolean,"source": string,"source_key": string,"source_name": string,"source_url"?: string | null,"state": string,"storeys"?: number | null,"tenure"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "area"?: string | null,"area_key"?: never,"built_up_sqft"?: number | null,"category"?: string,"created_at"?: string,"dated"?: string,"demo"?: boolean,"district"?: string | null,"floor_level"?: string | null,"grp"?: never,"id"?: string,"import_id"?: string | null,"land_sqft"?: number | null,"names"?: never,"price"?: number,"road"?: string | null,"scheme"?: string | null,"scheme_key"?: never,"shared"?: boolean,"source"?: string,"source_key"?: string,"source_name"?: string,"source_url"?: string | null,"state"?: string,"storeys"?: number | null,"tenure"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     {
@@ -999,6 +1019,32 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"team_invites": {
+                  Row: {
+                    "created_at": string,"email": string,"expires_at": string,"id": string,"member_id": string | null,"token_hash": string,"used_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"email": string,"expires_at"?: string,"id"?: string,"member_id"?: string | null,"token_hash": string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"email"?: string,"expires_at"?: string,"id"?: string,"member_id"?: string | null,"token_hash"?: string,"used_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "team_invites_member_id_fkey"
+      columns: ["member_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "team_invites_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"telegram_bots": {
                   Row: {
                     "created_at": string,"id": string,"import_id": string | null,"last_received_at": string | null,"link_code": string | null,"owner_chat_id": number | null,"secret_hash": string,"user_id": string,"username": string
@@ -1053,14 +1099,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"id": string,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
+                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"id": string,"is_owner": boolean,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id": string,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id": string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Update: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id"?: string,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id"?: string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Relationships: [
                     
@@ -1273,7 +1319,10 @@ isOneToOne: false
                 }
           }
           Functions: {
-            "ad_key":
+            "accept_invite":
+{ Args: { "p_name": string,"p_password": string,"p_token": string }; Returns: string
+                           },
+"ad_key":
 { Args: { "p_phone": string,"p_text": string }; Returns: string
                            },
 "ad_ready":
@@ -1341,11 +1390,19 @@ isOneToOne: false
 "buyer_test":
 { Args: { "k": string,"rent": boolean,"v": Json }; Returns: string
                            },
+"checked_official":
+{ Args: Record<PropertyKey, never>; Returns: undefined
+                           },
 "clear_demo":
 { Args: Record<PropertyKey, never>; Returns: undefined
                            },
 "comparables":
 { Args: { "p_listing": string,"p_source": string }; Returns: {
+              "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
+            }[]
+                           },
+"comparables_of":
+{ Args: { "l": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']>,"p_source": string }; Returns: {
               "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
             }[]
                            },
@@ -1370,10 +1427,21 @@ isOneToOne: false
 "duplicate_queue":
 { Args: { "p_limit": number,"p_offset": number }; Returns: Json
                            },
+"estimate_ads":
+{ Args: { "p_rows": Json }; Returns: Json
+                           },
+"estimate_of":
+{ Args: { "l": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']>,"p_source": string }; Returns: {
+              "basis": string,"confidence": string,"discount": number,"high": number,"latest": string,"low": number,"n": number,"reason": string,"scope": string,"spread": number,"value": number
+            }[]
+                           },
 "find_duplicate_properties":
 { Args: { "p_address"?: string,"p_area": string,"p_built_up"?: number,"p_category": string,"p_exclude"?: string,"p_floor"?: string,"p_owner_phone"?: string,"p_project"?: string,"p_title": string }; Returns: {
               "area": string,"code": string,"effective_status": string,"id": string,"reason": string,"title": string
             }[]
+                           },
+"finish_official":
+{ Args: { "p_job": string,"p_version": number }; Returns: number
                            },
 "import_market":
 { Args: { "p_failed": number,"p_job": string,"p_rows": Json }; Returns: number
@@ -1381,8 +1449,17 @@ isOneToOne: false
 "import_master":
 { Args: { "p_failed": number,"p_job": string,"p_rows": Json }; Returns: Json
                            },
+"import_official":
+{ Args: { "p_job": string,"p_rows": Json }; Returns: number
+                           },
 "import_telegram":
 { Args: { "p_failed": number,"p_job": string,"p_rows": Json,"p_wanted": Json }; Returns: Json
+                           },
+"invite_info":
+{ Args: { "p_token": string }; Returns: Json
+                           },
+"is_owner":
+{ Args: Record<PropertyKey, never>; Returns: boolean
                            },
 "is_registration_open":
 { Args: Record<PropertyKey, never>; Returns: boolean
@@ -1417,11 +1494,17 @@ isOneToOne: false
 "place_key":
 { Args: { "p": string }; Returns: string
                            },
+"place_names":
+{ Args: { "p": string }; Returns: (string)[]
+                           },
+"place_near":
+{ Args: { "a": string,"b": string }; Returns: boolean
+                           },
 "property_filter_options":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
 "radar_page":
-{ Args: { "p_discount": number,"p_group": string,"p_price": number,"p_states": (string)[],"p_tab": string }; Returns: Json
+{ Args: { "p_discount": number,"p_group": string,"p_most"?: number,"p_price": number,"p_states": (string)[],"p_tab": string }; Returns: Json
                            },
 "remember_search":
 { Args: { "p_query": string }; Returns: undefined
@@ -1453,8 +1536,25 @@ isOneToOne: false
 "task_counts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
+"team_invite":
+{ Args: { "p_email": string,"p_hash": string,"p_member": string }; Returns: undefined
+                           },
+"team_members":
+{ Args: Record<PropertyKey, never>; Returns: {
+              "email": string,"full_name": string,"id": string,"joined": string,"last_sign_in": string,"paused": boolean
+            }[]
+                           },
+"team_owner":
+{ Args: Record<PropertyKey, never>; Returns: string
+                           },
+"team_pause":
+{ Args: { "p_member": string,"p_paused": boolean }; Returns: undefined
+                           },
 "telegram_receive":
 { Args: { "p_bot": string,"p_event": Json,"p_secret": string }; Returns: Json
+                           },
+"title_names":
+{ Args: { "p": string }; Returns: (string)[]
                            },
 "undo_import":
 { Args: { "p_job": string }; Returns: number
