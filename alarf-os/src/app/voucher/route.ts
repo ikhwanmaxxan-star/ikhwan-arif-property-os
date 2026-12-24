@@ -1,6 +1,6 @@
 import type { NextRequest } from "next/server";
 import { getSettings } from "@/lib/data";
-import { OWNER } from "@/lib/company";
+import { SIGNER } from "@/lib/company";
 import { createClient } from "@/lib/supabase/server";
 import type { Voucher } from "@/lib/types";
 import { pv } from "@/lib/voucher";
@@ -22,7 +22,7 @@ export async function GET(request: NextRequest) {
     const bytes = await file(v.slip_path);
     return { ...(v as Voucher), project: [`Projek ${p.no}, ${p.name}`, p.address].filter(Boolean).join(". "), category: e.category as string, slip: bytes && { bytes, pdf: v.slip_path.endsWith(".pdf") } };
   }));
-  const pdf = await voucherPdf(list, s, await file(s.logo_path), OWNER);
+  const pdf = await voucherPdf(list, s, await file(s.logo_path), SIGNER);
   const name = id ? pv(list[0].no) : `voucher-projek-${data[0].projects.no}`;
   return new Response(new Uint8Array(pdf), { headers: { "content-type": "application/pdf", "content-disposition": `inline; filename="${name}.pdf"`, "cache-control": "no-store" } });
 }

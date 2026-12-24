@@ -8,7 +8,7 @@ import { inWords, pv } from "./voucher";
 export type PrintVoucher = Omit<Voucher, "slip"> & { project: string; category: string; slip: { bytes: ArrayBuffer; pdf: boolean } | null };
 
 /** One A4 page for each voucher, followed by its transfer slip when there is one. */
-export async function voucherPdf(list: PrintVoucher[], s: Settings, logo: ArrayBuffer | null, owner: string) {
+export async function voucherPdf(list: PrintVoucher[], s: Settings, logo: ArrayBuffer | null, signer: { name: string; title: string }) {
   const doc = await PDFDocument.create(), regular = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const mark = logo ? await doc.embedPng(logo).catch(() => null) : null;
   doc.setTitle(safe(regular, list.length === 1 ? `Payment voucher ${pv(list[0].no)}` : `Payment voucher, ${s.company}`));
@@ -35,9 +35,9 @@ export async function voucherPdf(list: PrintVoucher[], s: Settings, logo: ArrayB
     for (const l of wrap(regular, inWords(v.amount), 10, W - M * 2 - 20)) { text(l, M + 10, y, 10); y -= 14; }
 
     y = Math.min(y - 70, 250);
-    for (const [k, label, name] of [[0, "Disediakan dan diluluskan oleh", owner], [1, "Diterima oleh", v.payee]] as const) {
+    for (const [k, label, name, role] of [[0, "Disediakan dan diluluskan oleh", signer.name, signer.title], [1, "Diterima oleh", v.payee, null]] as const) {
       const at = M + k * 262; page.drawLine({ start: { x: at, y }, end: { x: at + 220, y }, color: INK, thickness: 0.8 });
-      text(label, at, y - 14, 9, regular, DIM); let ny = y - 28; for (const l of wrap(bold, name, 10, 220).slice(0, 2)) { text(l, at, ny, 10, bold); ny -= 13; } text("Tarikh:", at, ny - 4, 9, regular, DIM);
+      text(label, at, y - 14, 9, regular, DIM); let ny = y - 28; for (const l of wrap(bold, name, 10, 220).slice(0, 2)) { text(l, at, ny, 10, bold); ny -= 13; } if (role) { text(role, at, ny, 9.5); ny -= 13; } text("Tarikh:", at, ny - 4, 9, regular, DIM);
     }
     const made = new Date(Date.parse(v.created_at) + 288e5).toISOString().slice(0, 10);
     text(`Voucher direkod pada ${day(made)}.${v.slip ? " Bukti bayaran dilampirkan." : ""}`, M, M - 8, 8.5, regular, DIM);

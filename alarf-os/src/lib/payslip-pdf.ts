@@ -9,7 +9,7 @@ import { inWords } from "./voucher";
 const rm = (n: number) => n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 /** One A4 page for each payslip. */
-export async function payslipPdf(list: Payslip[], s: Settings, logo: ArrayBuffer | null, owner: string) {
+export async function payslipPdf(list: Payslip[], s: Settings, logo: ArrayBuffer | null, signer: { name: string; title: string }) {
   const doc = await PDFDocument.create(), regular = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
   const mark = logo ? await doc.embedPng(logo).catch(() => null) : null;
   doc.setTitle(safe(regular, list.length === 1 ? `Payslip ${list[0].name}, ${monthName(list[0].month)}` : `Payslip ${list[0].name}`));
@@ -48,8 +48,8 @@ export async function payslipPdf(list: Payslip[], s: Settings, logo: ArrayBuffer
     if (p.notes) { text("Nota", M, y, 9, regular, DIM); for (const l of wrap(regular, p.notes, 10, W - M * 2 - 40)) { text(l, M + 36, y, 10); y -= 13; } }
 
     y = Math.min(y - 50, 150);
-    for (const [x, label, name] of [[M, "Diluluskan oleh", owner], [second, "Diterima oleh", p.name]] as const) {
-      rule(y, INK, 0.8, x, x + 200); text(label, x, y - 14, 9, regular, DIM); let ny = y - 28; for (const l of wrap(bold, name, 10, 200).slice(0, 2)) { text(l, x, ny, 10, bold); ny -= 13; }
+    for (const [x, label, name, role] of [[M, "Diluluskan oleh", signer.name, signer.title], [second, "Diterima oleh", p.name, null]] as const) {
+      rule(y, INK, 0.8, x, x + 200); text(label, x, y - 14, 9, regular, DIM); let ny = y - 28; for (const l of wrap(bold, name, 10, 200).slice(0, 2)) { text(l, x, ny, 10, bold); ny -= 13; } if (role) text(role, x, ny, 9.5);
     }
     text(`Direkod pada ${day(new Date(Date.parse(p.created_at) + 288e5).toISOString().slice(0, 10))}. Sulit, untuk pekerja yang dinamakan sahaja.`, M, M - 8, 8.5, regular, DIM);
     if (p.voided_at) { page.drawText("BATAL", { x: 150, y: 330, size: 110, font: bold, color: BAD, opacity: 0.22, rotate: degrees(35) }); text(`Dibatalkan: ${p.void_reason}`.slice(0, 110), M, M + 6, 9, bold, BAD); }
