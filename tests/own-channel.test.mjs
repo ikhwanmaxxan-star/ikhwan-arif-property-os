@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { narrow, statusOf } from "../src/lib/board.ts";
-import { changed, postIds, readOwnPost, sameText } from "../src/lib/own-channel.ts";
+import { changed, findOrigins, mark, postIds, readOwnPost } from "../src/lib/own-channel.ts";
 
 // Every advertisement here is invented
 const now = Date.UTC(2026, 11, 24) / 1000, ad = "FOR SALE :\n\nPangsapuri Contoh Indah, Cheras\n\nASKING PRICE : RM 210,000 NEGO\n\n750 sqft\n3 bilik 2 bilik air\nFreehold";
@@ -19,11 +19,30 @@ test("own channel: greetings, photos without words and other people's posts are 
   for (const x of [read("Selamat pagi semua"), read(""), read(ad, { forwarded: true }), read("WTB apartment Cheras budget 250k")]) assert.deepEqual(x, []);
 });
 test("own channel: only posts whose wording changed are sent again", () => {
-  const rows = read(ad), known = { [rows[0].fields.source_key]: sameText(rows[0].fields.description) };
+  const rows = read(ad), known = { [rows[0].fields.source_key]: mark(rows[0].fields.description, "Available") };
   assert.deepEqual(changed(rows, known), []);
   assert.equal(changed(read(`BOOKED\n${ad}`), known).length, 1);
   assert.deepEqual(changed(rows, {}), []);
+  assert.equal(changed(readOwnPost({ id: 77, date: now - 86400, text: ad, forwarded: false }, "ContohListing", "Contoh Listing", now, "Sold"), known).length, 1);
   assert.deepEqual(postIds({ "u:https://t.me/a/5": "", "u:https://t.me/a/9#2": "", "u:https://t.me/a/9": "" }), [9, 5]);
+});
+
+test("own channel: the original post decides for its replies", async () => {
+  const post = (id, text, more = {}) => ({ id, date: now - 86400, text, forwarded: false, ...more }), again = "REOPEN\n\nApartment Contoh Kepong\n\nRM 180,000";
+  const all = [post(10, `BOOKED ❌❌❌\n${ad}`), post(20, ad), post(30, "", { album: "g" }), post(31, `SOLD XXX\n${ad}`, { album: "g" }), post(40, again, { reply: 10 }), post(50, "BOOKED\nApartment Contoh", { reply: 20 }), post(60, "SOLD OUT ❌ terima kasih semua")];
+  const news = [post(101, again, { reply: 10 }), post(102, again, { reply: 20 }), post(103, again, { reply: 30 }), post(104, again, { reply: 40 }), post(105, again, { reply: 99 }), post(106, again, { reply: 50 }), post(107, again), post(108, again, { reply: 60 })];
+  const asked = [], fetch = async (ids) => { asked.push(...ids); return all.filter((p) => ids.includes(p.id)); };
+  const o = await findOrigins(news, fetch);
+  assert.deepEqual(news.map((p) => readOwnPost(p, "ContohListing", "Contoh Listing", now, o.get(p.id))[0].fields.availability),
+    ["Reserved", "Available", "Sold", "Reserved", "Recheck Required", "Available", "Available", "Sold"]);
+  assert.equal(new Set(asked).size, asked.length, "each post is asked for once");
+});
+test("own channel: every way the owner writes booked, sold and on hold", () => {
+  for (const [line, want] of [["SOLD XXX", "Sold"], ["SOLD XXXX", "Sold"], ["SOLD Z❌❌❌❌", "Sold"], ["BOOKED XXX ", "Reserved"], ["BOOKED ❌❌❌LOAN APPROVED ✅✅✅", "Reserved"], ["BOOKED BY OTHER AGENT ❌❌❌", "Reserved"], ["BOOKED BY OTHERS", "Reserved"],
+    ["OWNER INFORM BOOKED BY OTHER AGENT ❌❌❌", "Reserved"], ["NOT AVAILABLE XXX", "Withdrawn"], ["HOLD FOR SALE. OWNER BARU AMBIL TENANT ⛔️⛔️⛔️", "Reserved"], ["HOLD FOR SALE Until OCT 2025❌❌❌❌", "Reserved"], ["OWNER HOLD SALE", "Reserved"], ["OWNER HOLD FOR SALE 😀😀😀", "Reserved"],
+    ["OWNER HOLD PENJUALAN ❌❌❌", "Reserved"], ["OWNER HOLD baru ambil tenant ❌❌❌", "Reserved"], ["Tenanted", "Available"], ["2 reserved carparks", "Available"], ["Reserved parking 2", "Available"], ["Freehold Malay Reserved", "Available"], ["Rented by students RM1,500", "Available"], ["HOLDING cost rendah", "Available"]])
+    assert.equal(read(`${line}\n\n${ad}`)[0].fields.availability, want, line);
+  assert.equal(read(`SOLD Z❌❌❌\n\n${ad}`)[0].fields.title, "Pangsapuri Contoh Indah, Cheras");
 });
 
 const row = (code, category, price, more = {}) => ({ code, title: `${category} Contoh ${code}`, category, transaction_type: "For Sale", area: "Cheras", city: null, state: "Kuala Lumpur", asking_price: price, rental_price: null, bedrooms: 3, bathrooms: 2, built_up_sqft: 800, land_sqft: null, tenure: "Freehold", offer: null, availability: "Available", source_url: null, posted_on: "2026-12-01", ...more });

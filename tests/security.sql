@@ -324,6 +324,11 @@ select pg_temp.must_be('own channel: posts are saved, the same words once', $$se
 select pg_temp.must_be('own channel: sending them again changes nothing', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000), pg_temp.post(8, 'beta', 200000), pg_temp.post(7, 'alpha', 100000)), '{}', 9, 0)$$, '0/0/0');
 select pg_temp.must_be('own channel: how far it was read', $$select read_to || '/' || read_from from telegram_channels where id = '60000000-0000-4000-8000-0000000000aa'$$, '9/0');
 select pg_temp.must_be('own channel: a post edited to booked', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(8, 'BOOKED beta', 190000, 'Reserved'))) || ' ' || pg_temp.own()$$, '0/1/0 8Reserved190000 9Available100000');
+select pg_temp.must_be('own channel: the original was sold, the reply''s own words are the same', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000, 'Sold'))) || ' ' || pg_temp.own()$$, '0/1/0 8Reserved190000 9Sold100000');
+select pg_temp.must_be('own channel: and it is open again', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000))) || ' ' || pg_temp.own()$$, '0/1/0 8Reserved190000 9Available100000');
+update master_listings set availability = 'Sold' where source_key = 'u:https://t.me/contoh_own/9';
+select pg_temp.must_be('own channel: a status set by hand stays', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000))) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 9Sold100000');
+update master_listings set availability = 'Available' where source_key = 'u:https://t.me/contoh_own/9';
 select pg_temp.must_be('own channel: posted again, the listing moves to the new post', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(12, 'alpha', 100000)), '{}', 12) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 12Available100000');
 select pg_temp.must_be('own channel: a deleted post', $$select pg_temp.sync('[]', '{8}') || ' ' || pg_temp.own()$$, '0/0/1 8Withdrawn190000 12Available100000');
 select pg_temp.must_fail('own channel: a post from somewhere else', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(1, 'x', 1) || '{"source_key":"u:https://t.me/other/1"}'))$$);
