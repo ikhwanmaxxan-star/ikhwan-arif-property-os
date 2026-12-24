@@ -115,7 +115,7 @@ export const search = (q: string, where: "channels" | "groups", since: number, f
   return { messages, next };
 });
 
-export type Post = { id: number; date: number; text: string; forwarded: boolean };
+export type Post = { id: number; date: number; text: string; forwarded: boolean; reply?: number; album?: string };
 export type OwnChannel = { title: string; peer: { channelId: number; accessHash: unknown } };
 /** Telegram asks for a short pause now and then while a long history is read. */
 async function patient<T>(work: () => Promise<T>): Promise<T> {
@@ -128,8 +128,9 @@ async function patient<T>(work: () => Promise<T>): Promise<T> {
     }
   }
 }
-type Raw = { _: string; id: number; date?: number; message?: string; fwdFrom?: { fromId?: { _: string; channelId?: number }; fromName?: string } };
-const posts = (list: unknown[], channel: number): Post[] => (list as Raw[]).flatMap((m) => (m._ === "message" ? [{ id: m.id, date: m.date ?? 0, text: m.message ?? "", forwarded: Boolean(m.fwdFrom) && m.fwdFrom?.fromId?.channelId !== channel }] : []));
+type Raw = { _: string; id: number; date?: number; message?: string; fwdFrom?: { fromId?: { _: string; channelId?: number }; fromName?: string }; replyTo?: { _: string; replyToMsgId?: number; replyToPeerId?: { channelId?: number } }; groupedId?: { toString(): string } };
+const posts = (list: unknown[], channel: number): Post[] => (list as Raw[]).flatMap((m) => (m._ === "message" ? [{ id: m.id, date: m.date ?? 0, text: m.message ?? "", forwarded: Boolean(m.fwdFrom) && m.fwdFrom?.fromId?.channelId !== channel,
+  reply: m.replyTo?._ === "messageReplyHeader" && (!m.replyTo.replyToPeerId || m.replyTo.replyToPeerId.channelId === channel) ? m.replyTo.replyToMsgId : undefined, album: m.groupedId?.toString() }] : []));
 
 export const findChannel = (username: string): Promise<OwnChannel> => patient(async () => {
   const r = await (await open()).call({ _: "contacts.resolveUsername", username });

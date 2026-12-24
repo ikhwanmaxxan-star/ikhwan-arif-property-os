@@ -11,7 +11,7 @@ import { useFormAction } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
 import { finishSync, newBoardLink, saveSync, setBoardLink, setOwnChannel, startSync } from "@/lib/actions/own-channel";
 import { formatDateTime } from "@/lib/format";
-import { changed, postIds, readOwnPost, type OwnPost, type OwnRow } from "@/lib/own-channel";
+import { changed, findOrigins, postIds, readOwnPost, type OwnPost, type OwnRow } from "@/lib/own-channel";
 import { findChannel, forAccount, history, readKeys, reread, whoAmI } from "@/lib/telegram-client";
 
 type Channel = { id: string; title: string; own: boolean; read_at: string | null; read_to: number; read_from: number | null };
@@ -43,7 +43,11 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
       const s = await startSync(channel.id);
       if (!s.ok) throw new Error(s.error);
       const { username, title, readTo, readFrom, known } = s.data, c = await findChannel(username);
-      const read = (posts: OwnPost[]) => posts.flatMap((p) => readOwnPost(p, username, title));
+      const seen = new Map<number, OwnPost | null>();
+      const read = async (posts: OwnPost[]) => {
+        const origins = await findOrigins(posts, (ids) => reread(c, ids), seen);
+        return posts.flatMap((p) => readOwnPost(p, username, title, undefined, origins.get(p.id)));
+      };
 
       // 1. Saved posts, in case one was edited or deleted
       const ids = postIds(known);
@@ -51,7 +55,7 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
         setStep(`Checking saved posts: ${i.toLocaleString()} of ${ids.length.toLocaleString()}`);
         const part = ids.slice(i, i + 100), now = await reread(c, part), here = new Set(now.map((p) => p.id));
         if (part.length > 5 && !now.length) throw new Error("Telegram did not show any of your saved posts, so nothing was changed. Try again later.");
-        const rows = changed(read(now.filter((p) => p.date)), known), gone = part.filter((id) => !here.has(id));
+        const rows = changed(await read(now.filter((p) => p.date)), known), gone = part.filter((id) => !here.has(id));
         if (rows.length || gone.length) await save(rows, gone, 0, null);
       }
       // 2. Posts since the last time
@@ -65,7 +69,7 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
           if (!page.lowest || page.lowest <= readTo + 1) break;
           before = page.lowest;
         }
-        await save(read(fresh).filter((r) => known[r.fields.source_key] === undefined), [], top, null);
+        await save((await read(fresh)).filter((r) => known[r.fields.source_key] === undefined), [], top, null);
       }
       // 3. The rest of the history, the first time. It goes on from where it stopped.
       if (readFrom !== 0) {
@@ -75,7 +79,7 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
           seen += page.posts.length;
           if (!before) top = Math.max(0, ...page.posts.map((p) => p.id));
           setStep(`Reading your channel: ${seen.toLocaleString()} posts read, ${sum.added.toLocaleString()} listings saved. Keep this page open.`);
-          rows.push(...read(page.posts));
+          rows.push(...await read(page.posts));
           const end = !page.lowest || page.lowest <= 1 || page.lowest === before;
           if (end || n % 3 === 0) { await save(rows, [], top, end ? 0 : page.lowest); rows = []; }
           if (end) break;

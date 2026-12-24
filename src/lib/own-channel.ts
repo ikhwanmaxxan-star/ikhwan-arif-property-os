@@ -1,8 +1,9 @@
 // Reads the owner's own Telegram channel into listings. Fixed rules, in the browser.
 import { readMessage } from "./classify.ts";
 import { hash, type Draft } from "./import.ts";
+import { topStatus } from "./listing-text.ts";
 
-export type OwnPost = { id: number; date: number; text: string; forwarded: boolean };
+export type OwnPost = { id: number; date: number; text: string; forwarded: boolean; /** the post this one replies to */ reply?: number; /** photos posted together */ album?: string };
 export type OwnRow = { row: number; review: string; fields: Record<string, string> };
 
 const klDay = (s: number) => new Date((s + 8 * 3600) * 1000).toISOString().slice(0, 10);
@@ -11,8 +12,42 @@ const YEAR = 365 * 86400;
 export const sameText = (s: string) => hash(s.trim());
 export const keyOf = (username: string, id: number) => `u:https://t.me/${username.toLowerCase()}/${id}`;
 
+/** What the first post of a conversation says now: a closed status, "open", or "deleted". */
+export type Origin = string;
+const CLOSED = ["Sold", "Rented", "Reserved", "Withdrawn"];
+
+/**
+ * The owner's rule: the original post decides. "REOPEN" and "PRICE REDUCE" are replies to it, and the owner writes BOOKED
+ * or SOLD on the original only. `seen` keeps what was read, so that each post is asked for once.
+ */
+export async function findOrigins(posts: OwnPost[], fetch: (ids: number[]) => Promise<OwnPost[]>, seen = new Map<number, OwnPost | null>()) {
+  for (const p of posts) seen.set(p.id, p);
+  const get = async (ids: number[]) => {
+    const want = [...new Set(ids)].filter((id) => id > 0 && !seen.has(id));
+    for (let i = 0; i < want.length; i += 100) {
+      const part = want.slice(i, i + 100), now = new Map((await fetch(part)).map((p) => [p.id, p]));
+      for (const id of part) seen.set(id, now.get(id) ?? null);
+    }
+  };
+  const top = new Map(posts.filter((p) => p.reply && p.text.trim()).map((p) => [p.id, p.reply!]));
+  for (let more = [...top]; more.length;) {
+    await get(more.map(([, id]) => id));
+    more = more.flatMap(([id, at]) => { const up = seen.get(at)?.reply; if (!up || up >= at) return []; top.set(id, up); return [[id, up] as [number, number]]; });
+  }
+  // The words of an album stand on one of its photos, not always the one that was replied to
+  const bare = [...new Set(top.values())].filter((id) => { const p = seen.get(id); return p && !p.text.trim() && p.album; });
+  await get(bare.flatMap((id) => Array.from({ length: 19 }, (_, n) => id - 9 + n)));
+  const out = new Map<number, Origin>();
+  for (const [id, at] of top) {
+    const p = seen.get(at), text = p && !p.text.trim() && p.album ? [...seen.values()].find((x) => x && x.album === p.album && x.text.trim())?.text : p?.text;
+    const s = topStatus(text ?? "");
+    out.set(id, !p ? "deleted" : s && CLOSED.includes(s) ? s : "open");
+  }
+  return out;
+}
+
 /** One post as listings. On the owner's own channel "for sale" means available, until the post says booked or sold. */
-export function readOwnPost(p: OwnPost, username: string, title: string, now = Date.now() / 1000): OwnRow[] {
+export function readOwnPost(p: OwnPost, username: string, title: string, now = Date.now() / 1000, origin?: Origin): OwnRow[] {
   if (p.forwarded || !p.text.trim()) return [];
   let drafts: Draft[];
   try { drafts = readMessage(p.text.slice(0, 8000), { posted_on: klDay(p.date), source_channel: title.slice(0, 160) }).drafts; } catch { return []; }
@@ -21,11 +56,12 @@ export function readOwnPost(p: OwnPost, username: string, title: string, now = D
     if (d.error || !(f.asking_price || f.rental_price) || !(f.category || f.area || f.city || f.project_name)) return [];
     const open = !f.availability || ["Unverified", "Recheck Required", "Available"].includes(f.availability);
     return [{ row: p.id, review: d.review.join("\n").slice(0, 4000), fields: { ...f, source_key: `${keyOf(username, p.id)}${n ? `#${n + 1}` : ""}`, source_url: `https://t.me/${username}/${p.id}`,
-      availability: open ? (now - p.date > YEAR ? "Recheck Required" : "Available") : f.availability, coa_status: f.coa_status ?? "Unknown" } }];
+      availability: origin && CLOSED.includes(origin) ? origin : !open ? f.availability : origin === "deleted" || now - p.date > YEAR ? "Recheck Required" : "Available", coa_status: f.coa_status ?? "Unknown" } }];
   });
 }
 
-/** Known listings by their key, with a fingerprint of the wording that was saved. */
+/** Known listings by their key, with a fingerprint of the wording and the status that were saved. */
 export type Known = Record<string, string>;
 export const postIds = (known: Known) => [...new Set(Object.keys(known).map((k) => Number(/\/(\d+)(?:#\d+)?$/.exec(k)?.[1])).filter((n) => n > 0))].sort((a, b) => b - a);
-export const changed = (rows: OwnRow[], known: Known) => rows.filter((r) => known[r.fields.source_key] !== undefined && known[r.fields.source_key] !== sameText(r.fields.description ?? ""));
+export const mark = (text: string, status: string | null) => `${sameText(text)} ${status ?? ""}`;
+export const changed = (rows: OwnRow[], known: Known) => rows.filter((r) => known[r.fields.source_key] !== undefined && known[r.fields.source_key] !== mark(r.fields.description ?? "", r.fields.availability));

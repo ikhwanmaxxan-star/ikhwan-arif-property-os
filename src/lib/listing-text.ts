@@ -277,13 +277,20 @@ function groupName(c: string[]) {
 // ---------------------------------------------------------------- pasted listing
 // A line that only gives the unit's status, usually on top: "BOOKED", "UNIT NOT AVAILABLE", "HOLD FOR SALE"
 const STATUS_LINE = /^\W*(?:unit\s+|status\s*:\s*)?(?:(?:already |has been |dah |sudah |fully )?(booked|reserved|sold(?: out)?|rented(?: out)?|terjual|disewa|tempahan)|(on hold|hold(?: for (?:sale|rent))?)|(not available|tak available|tidak available|no longer available|off market)|(re-?open(?:ed)?|available again))\W*$/i;
+// The same with a cross after it, or with who took it: "SOLD XXX", "BOOKED ❌❌❌ LOAN APPROVED", "BOOKED BY OTHER AGENT", "OWNER HOLD SALE"
+const CROSSED = /^\W*(?:unit\s+|owner\s+(?:inform(?:ed)?\s+)?)?(?:(booked|reserved|sold(?: out)?|rented(?: out)?|terjual|disewa)|(hold(?:\s+(?:for\s+)?(?:sales?|rent|jualan|penjualan))?)|(not available|tak available|tidak available|no longer available))\b(?:[^\n]{0,45}?(?:[❌⛔✖❎🚫]|\bx{2,}\b)|(?<=booked|sold|reserved)\s+(?:by|dengan)\s+(?:an?)?other)/iu;
+const HELD = /^\W*(?:owner\s+hold(?:\s+(?:for\s+)?(?:sales?|rent|jualan|penjualan))?|hold\s+for\s+(?:sale|rent)\s+until\b.*)\W*$/i;
 function readStatus(l: string) {
-  const m = STATUS_LINE.exec(l);
+  if (HELD.test(l)) return "Reserved";
+  const m = STATUS_LINE.exec(l) ?? CROSSED.exec(l);
   if (!m) return undefined;
   if (m[4]) return "Recheck Required"; // open again, but only the agent can say it still is
   if (m[3]) return "Withdrawn";
   return /^(sold|terjual)/i.test(m[1] ?? "") ? "Sold" : /^(rented|disewa)/i.test(m[1] ?? "") ? "Rented" : "Reserved";
 }
+
+/** What a message says about the unit on top, whether or not the rest of it can be read as a listing. */
+export const topStatus = (text: string) => text.normalize("NFKC").split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l)).slice(0, 8).map(readStatus).find(Boolean);
 
 // Words that praise or describe any unit. A line made only of these is not a property's name.
 const PRAISE = new Set(("paling guys guy gais korang bossku tuan puan semua cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +
@@ -347,19 +354,21 @@ export function parseListing(raw: string): ListingDraft {
   set("agent_name", /(?:^|\n)[^\S\n]*(?:\W*\s*)(?:contact|call|hubungi|agent|ejen|negotiator|pm|whatsapp)\s*(?:person|agent|me)?\s*[:\-–]?\s*([A-Za-z][A-Za-z'@/. ]{1,40}?)\s*(?=[\d+(\n,|–-]|$)/i.exec(text)?.[1]?.trim().replace(/^(me|now|us|for.*|at|di)$/i, ""));
 
   const plain = text.normalize("NFKC").replace(/https?:\S+/g, " ").replace(phoneRe, " ").replace(/\b(?:REN|PEA|E|VE)\s*[:.-]?\s*\d{4,6}\b/gi, " ").replace(/[^\S\n]+/g, " ");
-  const lines = plain.split("\n").map((l) => l.replace(/[^\p{L}\p{N}\s.,:;/&()'+\-–%@×x*]/gu, " ").replace(/\s+/g, " ").trim()).filter(Boolean);
+  // The crosses in "SOLD ❌ …" are cleaned away below, so the status lines are found first
+  const letters = (l: string) => l.replace(/[^\p{L}\p{N}\s.,:;/&()'+\-–%@×x*]/gu, " ").replace(/\s+/g, " ").trim();
+  const lines = plain.split("\n").map(letters).filter(Boolean), statuses = new Set(plain.split("\n").filter(readStatus).map(letters));
   const labelled = (re: string) => lines.map((l) => new RegExp(`^(?:${re})\\s*[:\\-–]\\s*(.{2,120})$`, "i").exec(l)?.[1]?.trim()).find(Boolean);
 
   const { head, own } = sections(lines);
   const usable = lines.filter((l) => /[a-z]{3}/i.test(l) && !/^\W*(for sale|for rent|untuk (dijual|disewa)|wts|wtr|new listing|hot (deal|listing)|sale|rent|sub ?-?sale|((bank|rumah|unit|hartanah|property|properti|public|court|for|untuk) ){0,2}(lelong|auction)( (bank|murah|unit|property|list|sale|awam))?)\W*$/i.test(l));
   // "BOOKED", "CHEAPEST UNIT" or "FLEXIBLE DEPOSIT" on top is the advertisement talking, not the property's name
-  let heading = usable.find((l) => head.includes(l) && !readStatus(l) && !isPraise(l) && !isDetail(l)) ?? usable.find((l) => !readStatus(l)) ?? usable[0] ?? "";
+  let heading = usable.find((l) => head.includes(l) && !statuses.has(l) && !isPraise(l) && !isDetail(l)) ?? usable.find((l) => !statuses.has(l)) ?? usable[0] ?? "";
   const after = lines[lines.indexOf(heading) + 1];
-  const wraps = after && head.includes(after) && !readStatus(after) && !isPraise(after) && !isDetail(after);
+  const wraps = after && head.includes(after) && !statuses.has(after) && !isPraise(after) && !isDetail(after);
   if (wraps && !heading.replace(TYPE_WORDS, " ").match(/[a-z]{2}/i)) heading = `${heading.replace(/[\s,.]+$/, "")}, ${after}`;
   if (wraps && /\bkuala$/i.test(heading) && /^lumpur\b/i.test(after)) heading += ` ${after}`;
   const place1 = wraps && !heading.endsWith(after) ? `${heading}, ${after}` : heading;
-  set("availability", lines.slice(0, 8).map(readStatus).find(Boolean));
+  set("availability", topStatus(plain));
   set("title", (labelled("title|tajuk") ?? heading).replace(/^[\s.,:;()\-–*]+|[\s.,:;(\-–*]+$/g, "").slice(0, 200));
   set("project_name", labelled("project(?: name)?|projek|nama projek|building|property(?: name)?|development"));
   set("full_address", labelled("(?:full )?address|alamat"));
