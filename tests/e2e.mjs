@@ -473,6 +473,23 @@ async function telegramFlow() {
   await p.goto("/master/telegram", { waitUntil: "networkidle" });
   await p.getByText("Allowed by Ali, WhatsApp").waitFor();
   await shot(p, "telegram");
+  await p.goto("/master", { waitUntil: "networkidle" });
+  const mine = p.getByRole("region", { name: "My channel" });
+  await mine.getByRole("button", { name: "Contoh Agen" }).click(); await toast(p, "This is now your channel");
+  await mine.getByRole("link", { name: "Connect Telegram" }).waitFor(); // this browser has no Telegram sign-in
+  await mine.getByRole("button", { name: "Create link" }).click();
+  const board = await mine.getByRole("link", { name: "Open", exact: true }).getAttribute("href"), a = await newPage(undefined);
+  await a.goto(board.replace(/.$/, (c) => (c === "A" ? "B" : "A"))); await a.getByText("This link is no longer open").waitFor();
+  await a.goto(board, { waitUntil: "networkidle" });
+  await a.getByRole("button", { name: /^Booked 1$/ }).click(); await a.getByRole("heading", { name: /Saluran Contoh/ }).waitFor();
+  assert.equal(await a.locator("li h2").count(), 1, "only the channel's own booked post"); assert.equal(await a.getByText(/Ali, WhatsApp|Condo Sentul/).count(), 0);
+  await a.getByRole("button", { name: "300k to 500k" }).click(); await a.getByText("1 listing", { exact: true }).waitFor();
+  await a.getByRole("button", { name: "Below 200k" }).click(); await a.getByText("No listings match").waitFor();
+  await shot(a, "board");
+  await mine.getByRole("button", { name: "Close link" }).click(); await toast(p, "Link closed");
+  await a.goto(board); await a.getByText("This link is no longer open").waitFor(); await a.context().close();
+  ok("agents' link: only the owner's channel, by status, type and price, and closed again");
+  await p.goto("/master/telegram", { waitUntil: "networkidle" });
   await p.getByRole("button", { name: "Pause" }).click();
   await toast(p, "Channel paused");
   await send(post(13, "Saluran Contoh dua Nilai RM300k"));

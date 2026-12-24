@@ -313,7 +313,23 @@ select pg_temp.must_be('a new copy replaces the last one', $$select import_offic
 select pg_temp.must_be('and leaves nothing of the old one', 'select count(*)::text from market_records where shared', '3');
 insert into import_jobs (id, file_name, kind, source_channel) values ('40000000-0000-4000-8000-000000000022', 'n', 'Market Data', 'NAPIC Open Sales Data');
 select pg_temp.must_fail('an empty copy replaces nothing', $$select finish_official('40000000-0000-4000-8000-000000000022', 3)$$);
+-- The owner's own channel, and the page for agents
+insert into telegram_channels (id, chat_id, title, username, status, allowed_by, allowed_on, own) values ('60000000-0000-4000-8000-0000000000aa', -100777, 'Contoh Own', 'Contoh_Own', 'Allowed', 'Me', current_date, true);
+insert into board_links (token) values ('boardboardboardboardboard1');
+create function pg_temp.post(n int, words text, price numeric, status text default 'Available') returns jsonb language sql as $$ select jsonb_build_object('source_key', 'u:https://t.me/contoh_own/' || n, 'source_url', 'https://t.me/Contoh_Own/' || n, 'source_channel', 'Contoh Own',
+  'title', 'Own post ' || words, 'description', words || ' long enough to be an advertisement of its own', 'asking_price', price, 'transaction_type', 'For Sale', 'availability', status, 'posted_on', '2026-12-01', 'agent_phone', '0123456789') $$;
+create function pg_temp.sync(rows jsonb, gone bigint[] default '{}', hi bigint default 0, lo bigint default null) returns text language sql as $$ select r ->> 'added' || '/' || (r ->> 'changed') || '/' || (r ->> 'gone') from sync_channel('60000000-0000-4000-8000-0000000000aa', rows, gone, hi, lo) r $$;
+create function pg_temp.own() returns text language sql as $$ select string_agg(post_no(source_key) || availability || asking_price::int, ' ' order by post_no(source_key)) from master_listings where source_key like 'u:https://t.me/contoh_own/%' $$;
+select pg_temp.must_be('own channel: posts are saved, the same words once', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000), pg_temp.post(8, 'beta', 200000), pg_temp.post(7, 'alpha', 100000)), '{}', 9, 7)$$, '2/0/0');
+select pg_temp.must_be('own channel: sending them again changes nothing', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000), pg_temp.post(8, 'beta', 200000), pg_temp.post(7, 'alpha', 100000)), '{}', 9, 0)$$, '0/0/0');
+select pg_temp.must_be('own channel: how far it was read', $$select read_to || '/' || read_from from telegram_channels where id = '60000000-0000-4000-8000-0000000000aa'$$, '9/0');
+select pg_temp.must_be('own channel: a post edited to booked', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(8, 'BOOKED beta', 190000, 'Reserved'))) || ' ' || pg_temp.own()$$, '0/1/0 8Reserved190000 9Available100000');
+select pg_temp.must_be('own channel: posted again, the listing moves to the new post', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(12, 'alpha', 100000)), '{}', 12) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 12Available100000');
+select pg_temp.must_be('own channel: a deleted post', $$select pg_temp.sync('[]', '{8}') || ' ' || pg_temp.own()$$, '0/0/1 8Withdrawn190000 12Available100000');
+select pg_temp.must_fail('own channel: a post from somewhere else', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(1, 'x', 1) || '{"source_key":"u:https://t.me/other/1"}'))$$);
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
+select pg_temp.must_fail('B writes into A''s channel', $$select sync_channel('60000000-0000-4000-8000-0000000000aa', '[]', '{}', 0, 0)$$);
+select pg_temp.must_be('B does not see A''s agents'' link', 'select count(*)::text from board_links', '0');
 select pg_temp.must_be('B sees only official sales, and no estimates, link or submissions', $$select (select count(*) from market_records where not shared) || ':' || (select count(*) from market_records) || '/' || (select count(*) from valuations) || '/' || (select count(*) from submission_links) || '/' || (select count(*) from comparables('70000000-0000-4000-8000-000000000001', 'Transaction')) || '/' || jsonb_array_length(radar_page('shortlist', 0, 1e9, '{}', '') -> 'rows') || '/' || bmv_count() || '/' || (search_master('{"bmv_min":0}') ->> 'total')$$, '0:3/0/0/0/0/0/0');
 select pg_temp.must_fail('B copies official sales', $$select import_official('40000000-0000-4000-8000-000000000023', '[]')$$);
 select pg_temp.must_fail('B finishes a copy', $$select finish_official('40000000-0000-4000-8000-000000000023', 4)$$);
@@ -371,6 +387,13 @@ update submissions set status = 'Accepted'; set local role anon;
 select pg_temp.must_fail('photos after the owner decided', $$select pg_temp.up(current_setting('test.folder') || '/1.jpg')$$);
 reset role; update submission_links set active = false; set local role anon;
 select pg_temp.must_fail('sending through a closed link', $$select pg_temp.sub('tokentokentokentokentoken1', 'WTS condo KLCC RM900k')$$);
+select pg_temp.must_fail('anon reads agents'' links', 'select * from board_links');
+select pg_temp.must_fail('anon writes into a channel', $$select sync_channel('60000000-0000-4000-8000-0000000000aa', '[]', '{}', 0, 0)$$);
+select pg_temp.must_be('a wrong agents'' link shows nothing', $$select coalesce(board('wrongwrongwrongwrongwrong')::text, 'none')$$, 'none');
+select pg_temp.must_be('agents see only the owner''s own channel, without withdrawn listings', $$select string_agg(r ->> 'title', ',') from jsonb_array_elements(board('boardboardboardboardboard1') -> 'rows') r$$, 'Own post alpha');
+select pg_temp.must_be('and only what the post shows', $$select string_agg(k, ',' order by k) from jsonb_object_keys(board('boardboardboardboardboard1') #> '{rows,0}') k$$, 'area,asking_price,availability,bathrooms,bedrooms,built_up_sqft,category,city,code,land_sqft,offer,posted_on,rental_price,source_url,state,tenure,title,transaction_type');
+reset role; update board_links set active = false; set local role anon;
+select pg_temp.must_be('a closed agents'' link shows nothing', $$select coalesce(board('boardboardboardboardboard1')::text, 'none')$$, 'none');
 select pg_temp.must_fail('anon reads bots', 'select * from telegram_bots');
 select pg_temp.must_fail('anon reads channels', 'select * from telegram_channels');
 create function pg_temp.tg(secret text, event text) returns text language sql as $$ select telegram_receive('50000000-0000-4000-8000-000000000001', secret, event::jsonb) ->> 'result' $$;

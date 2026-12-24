@@ -9,7 +9,7 @@
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
     "test:e2e": "node tests/e2e.mjs",
-    "test:unit": "node --test --experimental-strip-types tests/listing-text.test.mjs tests/import.test.mjs tests/telegram.test.mjs tests/ads.test.mjs tests/buyer.test.mjs tests/telegram-export.test.mjs tests/telegram-live.test.mjs tests/telegram-radar.test.mjs tests/market.test.mjs tests/napic.test.mjs tests/assistant-rules.test.mjs tests/assistant-webhook.test.mjs tests/assistant-run.test.mjs",
+    "test:unit": "node --test --experimental-strip-types tests/listing-text.test.mjs tests/import.test.mjs tests/telegram.test.mjs tests/ads.test.mjs tests/buyer.test.mjs tests/telegram-export.test.mjs tests/telegram-live.test.mjs tests/telegram-radar.test.mjs tests/own-channel.test.mjs tests/market.test.mjs tests/napic.test.mjs tests/assistant-rules.test.mjs tests/assistant-webhook.test.mjs tests/assistant-run.test.mjs",
     "test:speed": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -At -f tests/search-perf.sql",
     "test:security": "psql \"${DB_URL:-postgresql://postgres:postgres@127.0.0.1:54322/postgres}\" -v ON_ERROR_STOP=1 -q -f tests/security.sql"
   },

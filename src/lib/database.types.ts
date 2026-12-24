@@ -213,6 +213,26 @@ isOneToOne: true
       referencedColumns: ["id"]
     }
                   ]
+                },"board_links": {
+                  Row: {
+                    "active": boolean,"created_at": string,"token": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"token": string,"user_id"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "board_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"buyer_searches": {
                   Row: {
                     "alerts": boolean,"criteria": NonNullable<Json>,"lead_id": string,"matched_at": string | null,"message": string | null,"seen_at": string,"updated_at": string,"user_id": string
@@ -1073,14 +1093,14 @@ isOneToOne: true
                   ]
                 },"telegram_channels": {
                   Row: {
-                    "allowed_by": string | null,"allowed_on": string | null,"chat_id": number,"created_at": string,"id": string,"import_id": string | null,"last_post_at": string | null,"status": string,"title": string,"user_id": string,"username": string | null
+                    "allowed_by": string | null,"allowed_on": string | null,"chat_id": number,"created_at": string,"id": string,"import_id": string | null,"last_post_at": string | null,"own": boolean,"read_at": string | null,"read_from": number | null,"read_to": number,"status": string,"title": string,"user_id": string,"username": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "allowed_by"?: string | null,"allowed_on"?: string | null,"chat_id": number,"created_at"?: string,"id"?: string,"import_id"?: string | null,"last_post_at"?: string | null,"status"?: string,"title": string,"user_id"?: string,"username"?: string | null
+                    "allowed_by"?: string | null,"allowed_on"?: string | null,"chat_id": number,"created_at"?: string,"id"?: string,"import_id"?: string | null,"last_post_at"?: string | null,"own"?: boolean,"read_at"?: string | null,"read_from"?: number | null,"read_to"?: number,"status"?: string,"title": string,"user_id"?: string,"username"?: string | null
                   }
                   Update: {
-                    "allowed_by"?: string | null,"allowed_on"?: string | null,"chat_id"?: number,"created_at"?: string,"id"?: string,"import_id"?: string | null,"last_post_at"?: string | null,"status"?: string,"title"?: string,"user_id"?: string,"username"?: string | null
+                    "allowed_by"?: string | null,"allowed_on"?: string | null,"chat_id"?: number,"created_at"?: string,"id"?: string,"import_id"?: string | null,"last_post_at"?: string | null,"own"?: boolean,"read_at"?: string | null,"read_from"?: number | null,"read_to"?: number,"status"?: string,"title"?: string,"user_id"?: string,"username"?: string | null
                   }
                   Relationships: [
                     {
@@ -1384,6 +1404,9 @@ isOneToOne: false
 "bmv_count":
 { Args: Record<PropertyKey, never>; Returns: number
                            },
+"board":
+{ Args: { "p_token": string }; Returns: Json
+                           },
 "buyer_alerts":
 { Args: Record<PropertyKey, never>; Returns: Json
                            },
@@ -1491,6 +1514,9 @@ isOneToOne: false
 "normalize_text":
 { Args: { "p": string }; Returns: string
                            },
+"own_prefix":
+{ Args: { "p_username": string }; Returns: string
+                           },
 "place_key":
 { Args: { "p": string }; Returns: string
                            },
@@ -1499,6 +1525,9 @@ isOneToOne: false
                            },
 "place_near":
 { Args: { "a": string,"b": string }; Returns: boolean
+                           },
+"post_no":
+{ Args: { "p_key": string }; Returns: number
                            },
 "property_filter_options":
 { Args: Record<PropertyKey, never>; Returns: Json
@@ -1532,6 +1561,9 @@ isOneToOne: false
                            },
 "submit_listing":
 { Args: { "p": Json,"p_token": string }; Returns: string
+                           },
+"sync_channel":
+{ Args: { "p_channel": string,"p_from": number,"p_gone": (number)[],"p_rows": Json,"p_to": number }; Returns: Json
                            },
 "task_counts":
 { Args: Record<PropertyKey, never>; Returns: Json

@@ -84,7 +84,17 @@ const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_posit
 
 /** Signs of a unit in a block, for advertisements that never name the type. */
 const BLOCK = /\b(?:condo\w*|kondo\w*|apartments?|apt|pangsapuri|flat|ppr|studio|soho|serviced? (?:residence|apartment)|residensi|kelumpuk|blok|block|lift)\b/i;
-const NEAR = /\b(?:near(?:by|est)?|close to|next to|dekat|berdekatan|berhampiran|hampir|access(?:ible)?|akses|\d+ ?(?:min\w*|km))\b/i;
+const NEAR = /\b(?:near(?:by|est)?|close to|next to|opposite|beside|behind|sebelah|bersebelahan|depan|belakang|seberang|jiran|dekat|berdekatan|berhampiran|hampir|access(?:ible)?|akses|\d+ ?(?:min\w*|km))\b/i;
+
+/** Agents call the same block an apartment, a flat or a condo. Once it is named, any of them is the right one. */
+const HIGH_RISE = /apartment|condo|flat|studio|soho|residence/i;
+const PRAISE = "nice|murah|cheap|cheapest|best|good|unit|hot|rare|limited|corner|renovated|reno|furnished|fully|partly|basic|freehold|leasehold|bumi|non|sale|sell|jual|dijual|untuk|for|the|this|an|a|low|high|floor|level|tingkat|below|under|market|value|super|cosy|cozy|spacious|luas|cantik|affordable|mampu|milik|kos|rendah|sederhana|cost|medium|bank|new|baru|and|dan|at|di|in|with|service|serviced|services|bilik|room|rooms|bedroom|bedrooms|listing|area|strategic|strategik|bawah|harga|rumah|walk|up|kosong|vacant|tenanted|urgent|investment|pelaburan".split("|");
+const KNOWN = new Set([...PRAISE, ...LOOSE, ...PLACE_NAMES.flat().flatMap((w) => w.split(" "))]);
+/** The heading names another development: "Sri Contoh", "Taman Contoh" or "Contoh Apartment". */
+const namesOther = (title: string) => {
+  const w = plain(title).trim().split(" "), own = (x?: string) => !!x && /^\p{L}{3,}$/u.test(x) && !KNOWN.has(x) && !BLOCK.test(x);
+  return w.some((x, i) => (/^(?:sri|seri|taman|tmn|vista|residensi|desa|pangsapuri|ppr|flat|apartments?|condo\w*|kondo\w*)$/.test(x) && own(w[i + 1])) || (/^(?:apartments?|apt|condo\w*|kondo\w*|residences?|residency|flat|heights|court)$/.test(x) && own(w[i - 1])));
+};
 
 export function readHits(messages: LiveMessage[], { intent, places, names }: Plan): LiveResults {
   const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
@@ -100,6 +110,7 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
     if (!drafts.length) { out.other++; continue; }
     const whole = plain(m.text), own = plain(m.text.split("\n").filter((l) => !NEAR.test(l)).join(" \n "));
     const landed = f.category?.includes("Bungalow") && !f.category.some((c) => BLOCK.test(c));
+    const block = names.length > 0 && !!f.category?.some((c) => HIGH_RISE.test(c));
     let used = false;
     for (const [n, d] of drafts.entries()) {
       const v = d.fields, rent = f.txn ? f.txn === "For Rent" : v.transaction_type === "For Rent";
@@ -112,12 +123,15 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
         || outside(num("storeys"), f.storeys_min, f.storeys_max) || outside(num("built_up_sqft"), f.built_up_sqft_min, f.built_up_sqft_max) || outside(num("land_sqft"), f.land_sqft_min, f.land_sqft_max)
         || outside(num("built_up_sqft") ?? num("land_sqft"), f.size_min, f.size_max)
         || (landed && !v.category && (v.floor_level || BLOCK.test(v.title)))
-        || (f.category && v.category && !f.category.includes(v.category)) || CHOICES.some((k) => f[k] && v[k] && !f[k]!.includes(v[k]))
+        || (f.category && v.category && !f.category.includes(v.category) && !(block && HIGH_RISE.test(v.category))) || CHOICES.some((k) => f[k] && v[k] && !f[k]!.includes(v[k]))
         || rest.some((t) => !has(whole, t))) continue;
       // A name has to be this advertisement's own. "5 min to Sri Rakyat" is about somewhere else.
       const lines = names.length ? (drafts.length > 1 ? v.description || v.title : m.text).split("\n").map((l) => l.split(NEAR)[0]).filter((l) => /\p{L}/u.test(l)) : [];
-      const called = plain([v.title, v.project_name, v.full_address, ...lines.slice(0, 6)].filter(Boolean).join(" \n "));
-      if (names.some((x) => !has(called, x) && !has(plain(lines.join(" \n ")), x))) continue;
+      const called = plain([v.title?.split(NEAR)[0], v.project_name, v.full_address, ...lines.slice(0, 6)].filter(Boolean).join(" \n "));
+      if (names.some((x) => !has(called, x))) continue;
+      // The heading says "Sri Contoh", and the name that was asked for only comes up in a later line
+      const heading = plain([v.title, v.project_name].filter(Boolean).join(" ").split(NEAR)[0]);
+      if (names.some((x) => !has(heading, x)) && [v.title, v.project_name].some((x) => x && namesOther(x))) continue;
       // Agents name the better known town next door. A home in another state is never in the place that was asked for.
       const home = v.area ? stateOf(v.area) : null;
       if (home && states.length && !states.includes(home.toLowerCase()) && !names.length && !places.some((p) => has(plain(v.area), p))) continue;
@@ -125,14 +139,12 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       if (GONE.includes(v.availability)) { out.gone++; continue; }
       // The name or area says where it is. A place found only further down is often just nearby.
       const where = plain([v.title, v.project_name, v.area, v.full_address].filter(Boolean).join(" "));
-      const missing: string[] = [];
+      const missing: string[] = [], size = num("built_up_sqft"), land = num("land_sqft");
       const here = !places.length || places.some((p) => (has(where, p) && has(own, p)) || p[0] === v.state?.toLowerCase());
       if (!here) missing.push(v.area && !places.some((p) => p[0] === v.area.toLowerCase()) ? `This one is in ${v.area}. The place you want is only mentioned` : "Place is only mentioned, it may be nearby");
-      if (names.some((x) => !has(called, x))) missing.push("The name is only mentioned further down in the post");
       if (price === null) missing.push(rent ? "Rent not stated" : "Price not stated");
-      if (f.category && !v.category) missing.push("Type not stated");
+      if (f.category && !v.category && !(block && land === null)) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
-      const size = num("built_up_sqft"), land = num("land_sqft");
       const hit: Hit = {
         key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
         ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
