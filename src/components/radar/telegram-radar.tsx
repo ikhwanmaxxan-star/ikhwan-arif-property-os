@@ -74,7 +74,7 @@ export function TelegramRadar({ scope, band }: { scope: string; band: Band }) {
   };
   const market = (h: Hit) => {
     const { sale } = h as Found, other = shown?.others.get(h.key);
-    return <div className="mt-3 rounded-lg bg-brand-soft px-3 py-2.5 text-sm"><p><b className="text-ok">{gapText(sale.discount)}</b> market, about {formatRM(sale.value)}</p><p className="mt-0.5 text-[13px] text-muted-foreground">From {sale.n} NAPIC sales in the same {sale.scope === "Project" ? "project" : "area"}</p>{other && <p className="mt-0.5 text-[13px] text-muted-foreground">{other.n} similar ads in your Telegram ask about {formatRM(other.value)}</p>}<div className="mt-2"><StatusBadge value={`${sale.confidence} confidence`} /></div></div>;
+    return <div className="mt-3 rounded-lg bg-brand-soft px-3 py-2.5 text-sm"><p><b className="text-ok">{gapText(Math.floor(sale.discount!))}</b> market, about {formatRM(sale.value)}</p><p className="mt-0.5 text-[13px] text-muted-foreground">From {sale.n} NAPIC sales in the same {sale.scope === "Project" ? "project" : "area"}</p>{other && <p className="mt-0.5 text-[13px] text-muted-foreground">{other.n} similar ads in your Telegram ask about {formatRM(other.value)}</p>}<div className="mt-2"><StatusBadge value={`${sale.confidence} confidence`} /></div></div>;
   };
 
   const seen = shown?.grades.filter((g) => g.hits.length && (only === null || g.from === only)) ?? [];

@@ -62,8 +62,10 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const [profile, official, result] = await Promise.all([getProfile(), supabase.from("market_official").select("records, checked_at").maybeSingle(), supabase.rpc("radar_page", { p_tab: tab, p_discount: min, p_price: max, p_states: state ? [state] : [], p_group: group, p_most: most })]);
   if (result.error) throw new Error(result.error.message);
   if (official.error) throw new Error(official.error.message);
-  const live = profile.is_owner && !profile.demo_mode, due = live && (!official.data || new Date(official.data.checked_at) < new Date(new Date().getTime() - 864e5)); // no row: the first copy stopped part way
-  const { records, counts, rows } = result.data as unknown as RadarPage, costs = readCosts(profile.flip_costs, profile), empty = !records.transactions && !records.asking;
+  const live = profile.is_owner && !profile.demo_mode, { records, counts, rows } = result.data as unknown as RadarPage;
+  // No row: the first copy stopped part way. Fewer sales than were copied: some went missing.
+  const due = live && (!official.data || records.transactions < official.data.records || new Date(official.data.checked_at) < new Date(new Date().getTime() - 864e5));
+  const costs = readCosts(profile.flip_costs, profile), empty = !records.transactions && !records.asking;
   const [buyers, full] = rows.length ? await Promise.all([openBuyers(), supabase.from("master_listings").select("*").in("id", rows.map((r) => r.id))]) : [[], { data: [], error: null }];
   if (full.error) throw new Error(full.error.message);
   const fits = new Map(full.data.map((l) => [l.id, buyersFor({ ...l, bmv: rows.find((r) => r.id === l.id)!.sale?.discount }, buyers).map((b) => b.name)]));

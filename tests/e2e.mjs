@@ -1046,9 +1046,10 @@ async function radarFlow() {
   radarListing = p.url();
 
   // NAPIC's published sales, from a stand-in for its site
-  let version = 1, broken = false, drops = 0;
+  let version = 1, broken = false, drops = 0, slow = 0;
   const sold = (n, state, district) => Array.from({ length: n }, (_, i) => `${district ?? { "Negeri Sembilan": "Seremban" }[state] ?? state},130,150,,"${klDay(-60 - i).slice(0, 7)}",2 - 2 1/2 Storey Terraced,JALAN ${district ?? state} ${i},TAMAN RASMI,Freehold,"RM ${700 + i},000",sq.m,sq.m,`);
-  const napic = createServer((req, res) => {
+  const napic = createServer(async (req, res) => {
+    await new Promise((r) => setTimeout(r, slow));
     if (broken) { res.statusCode = 503; return res.end(); }
     if (req.url.startsWith("/profile/")) return res.end(JSON.stringify({ allowDataAccess: true, lastPublishDate: version }));
     const { State: asked, District: district } = Object.fromEntries(new URL(req.url, "http://x").searchParams);
@@ -1065,6 +1066,13 @@ async function radarFlow() {
   await p.getByText(/^55 home sales from the last three years/).waitFor();
   await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "You already have NAPIC's latest sales");
   version = 2; await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "44 completed sales from NAPIC are ready");
+  // Two windows at once: the one started last finishes, the other stops, and nothing is lost
+  version = 1; slow = 300;
+  const twin = await p.context().newPage(); await twin.goto("/radar/data", { waitUntil: "networkidle" });
+  await p.getByRole("button", { name: "Check for newer sales" }).click(); await p.getByText("Getting sold prices for Petaling").waitFor();
+  await twin.getByRole("button", { name: "Check for newer sales" }).click();
+  await p.getByText("copied in another window").waitFor({ timeout: 30_000 }); await twin.getByText("55 completed sales from NAPIC are ready").first().waitFor({ timeout: 40_000 });
+  slow = 0; await twin.close(); await p.reload(); await p.getByText(/^55 home sales from the last three years/).waitFor();
   await shot(p, "radar-napic");
   await p.goto("/radar"); await card.waitFor();
   await new Promise((r) => napic.close(r) && napic.closeAllConnections());
