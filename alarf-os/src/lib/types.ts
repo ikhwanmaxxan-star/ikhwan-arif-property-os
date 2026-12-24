@@ -1,4 +1,5 @@
 import type { Status } from "./calc";
+import type { Line } from "./payslip";
 export type Project = {
   id: string; no: number; name: string; area: string | null; address: string | null; property_type: string | null; status: Status;
   deal_price: number; target_price: number | null; sale_price: number | null; deal_date: string | null; listed_date: string | null; ready_date: string | null; sold_date: string | null; agreement_end: string | null; poa_end: string | null; agreement_signed: string | null; poa_signed: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null;
@@ -12,4 +13,12 @@ export type Voucher = {
   method: string; reference: string | null; description: string; slip_path: string | null; voided_at: string | null; void_reason: string | null; created_at: string; slip?: string;
 };
 export type Owner = { id: string; name: string; phone: string | null; email: string | null; notes: string | null };
+export type Staff = {
+  id: string; name: string; ic: string | null; position: string | null; phone: string | null; joined_on: string | null; basic: number;
+  epf_no: string | null; socso_no: string | null; tax_no: string | null; bank: string | null; account: string | null; active: boolean;
+};
+export type Payslip = {
+  id: string; staff_id: string; no: number; month: string; paid_on: string; method: string; reference: string | null; name: string; ic: string | null; position: string | null; epf_no: string | null; socso_no: string | null; tax_no: string | null; bank: string | null; account: string | null;
+  basic: number; earnings: Line[]; deductions: Line[]; employer: Line[]; gross: number; deducted: number; net: number; notes: string | null; voided_at: string | null; void_reason: string | null; created_at: string;
+};
 export type Settings = { company: string; phone: string | null; handle: string | null; ssm: string | null; address: string | null; bank_name: string | null; bank_account: string | null; logo_path: string | null; logo?: string };

@@ -1,7 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
-import type { Doc, Expense, Media, Owner, Project, Settings, Voucher } from "./types";
+import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
 
 const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 
@@ -48,8 +48,14 @@ export async function getProject(id: string) {
 export async function getRecords() {
   const { supabase } = await requireUser();
   const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
-  const [settings, projects, expenses, owners, media, docs, vouchers] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers")]);
-  return { settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers };
+  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips")]);
+  return { settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
+}
+
+export async function getStaff() {
+  const { supabase } = await requireUser();
+  const [staff, payslips] = await Promise.all([all<Staff>((a, b) => supabase.from("staff").select("*").order("active", { ascending: false }).order("name").order("id").range(a, b)), all<Payslip>((a, b) => supabase.from("payslips").select("*").order("month", { ascending: false }).order("no", { ascending: false }).range(a, b))]);
+  return staff.map((s) => ({ ...s, slips: payslips.filter((p) => p.staff_id === s.id) }));
 }
 
 export async function getOwners() {

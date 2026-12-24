@@ -58,10 +58,20 @@ function tag(c: Ctx, text: string, x: number, y: number, lit: boolean, right = f
   c.fillStyle = lit ? LAMP : INK; c.beginPath(); c.roundRect(left, y, w, 56, 12); c.fill();
   c.fillStyle = lit ? DARK : PAPER; c.fillText(text, left + 20, y + 39);
 }
+const lightened = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
+/** The logo for a dark background: its dark parts turn white and its colours stay. A logo with its own solid background is left alone. */
+function forDark(logo: HTMLImageElement) {
+  let out = lightened.get(logo); if (out) return out;
+  out = document.createElement("canvas"); out.width = logo.naturalWidth; out.height = logo.naturalHeight;
+  const c = out.getContext("2d")!; c.drawImage(logo, 0, 0);
+  const d = c.getImageData(0, 0, out.width, out.height), p = d.data;
+  if (p[3] < 20) { for (let i = 0; i < p.length; i += 4) if (Math.max(p[i], p[i + 1], p[i + 2]) < 150) p[i] = p[i + 1] = p[i + 2] = 255; c.putImageData(d, 0, 0); }
+  lightened.set(logo, out); return out;
+}
 /** Company on the left, how to reach it on the right. */
 function footer(c: Ctx, logo: Img, t: Copy, y: number, color: string) {
   let x = PAD, room = W - PAD * 2;
-  if (logo) { const h = 64, w = Math.min(180, (logo.naturalWidth / logo.naturalHeight) * h); c.drawImage(logo, x, y - 44, w, h); x += w + 20; room -= w + 20; }
+  if (logo) { const k = Math.min(200 / logo.naturalWidth, 88 / logo.naturalHeight), w = logo.naturalWidth * k, h = logo.naturalHeight * k; c.drawImage(color === PAPER ? forDark(logo) : logo, x, y - 12 - h / 2, w, h); x += w + 20; room -= w + 20; }
   c.fillStyle = color;
   c.font = font(600, 30); const cw = t.contact ? Math.min(c.measureText(t.contact).width, room * 0.52) : 0;
   c.font = font(700, 34); c.fillText(t.company, x, y, room - cw - 30);

@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { Home, ImageIcon, LayoutDashboard, Settings, Users } from "lucide-react";
+import { Home, ImageIcon, LayoutDashboard, IdCard, Settings, Users } from "lucide-react";
 import { Mark } from "./display";
 import { wordmark } from "./masthead";
 import { OWNER } from "@/lib/company";
 
 const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard }, { href: "/projek", label: "Projek", icon: Home }, { href: "/owner", label: "Owner", icon: Users },
+  { href: "/", label: "Dashboard", icon: LayoutDashboard }, { href: "/projek", label: "Projek", icon: Home }, { href: "/owner", label: "Owner", icon: Users }, { href: "/staf", label: "Staf", icon: IdCard },
   { href: "/poster", label: "Poster", icon: ImageIcon }, { href: "/tetapan", label: "Tetapan", icon: Settings },
 ];
 
@@ -36,8 +36,8 @@ export function Shell({ children, company }: { children: React.ReactNode; compan
         {path !== "/" && <p className="mb-6 flex flex-wrap items-baseline gap-x-3 border-b border-line pb-4 text-sm text-dim"><span className="wordmark text-base text-ink">{wordmark(company)}</span>Dimiliki sepenuhnya oleh {OWNER}</p>}
         {children}
       </main>
-      <nav aria-label="Menu" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-20 grid grid-cols-5 rounded-[26px] bg-raised/90 p-1.5 shadow-[inset_0_0_0_1px_#3a413f,0_16px_40px_-8px_#000] backdrop-blur-xl lg:hidden">
-        {items.map(({ href, label, icon: Icon, on }) => <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 rounded-[20px] text-xs font-medium ${on ? "bg-bg text-ink [&>svg]:text-lamp" : "text-dim"}`}><Icon className="size-5" strokeWidth={1.75} />{label}</Link>)}
+      <nav aria-label="Menu" className="fixed inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-20 grid grid-cols-6 rounded-[26px] bg-raised/90 p-1.5 shadow-[inset_0_0_0_1px_#3a413f,0_16px_40px_-8px_#000] backdrop-blur-xl lg:hidden">
+        {items.map(({ href, label, icon: Icon, on }) => <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 rounded-[20px] text-[11px] font-medium tracking-tight ${on ? "bg-bg text-ink [&>svg]:text-lamp" : "text-dim"}`}><Icon className="size-5" strokeWidth={1.75} />{label}</Link>)}
       </nav>
     </div>
   );

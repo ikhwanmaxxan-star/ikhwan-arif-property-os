@@ -21,7 +21,7 @@ export function SettingsForm({ s }: { s: Settings }) {
           if (logo) await removeFiles([s.logo_path]);
         }, "Tetapan disimpan");
       }}>
-        <p className="text-dim">Nama, telefon, medsos dan logo keluar pada poster. SSM, alamat dan akaun bank hanya di Dashboard kau.</p>
+        <p className="text-dim">Nama, telefon, medsos dan logo keluar pada poster. SSM dan alamat hanya di Dashboard, voucher dan payslip. Akaun bank hanya di Dashboard dan voucher.</p>
         <Field label="Nama syarikat"><input name="company" required maxLength={80} defaultValue={s.company} className="field" /></Field>
         <Field label="Telefon"><input name="phone" type="tel" maxLength={30} defaultValue={s.phone ?? ""} className="field" /></Field>
         <Field label="Akaun medsos" hint="Contoh: @alarfproperty"><input name="handle" maxLength={60} defaultValue={s.handle ?? ""} className="field" /></Field>
@@ -31,9 +31,9 @@ export function SettingsForm({ s }: { s: Settings }) {
           <Field label="Bank"><input name="bank_name" maxLength={60} defaultValue={s.bank_name ?? ""} className="field" /></Field>
           <Field label="No. akaun bank"><input name="bank_account" inputMode="numeric" maxLength={40} defaultValue={s.bank_account ?? ""} className="field" /></Field>
         </div>
-        <Field label="Logo" hint="PNG tanpa latar belakang paling sesuai"><input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="field text-sm!" /></Field>
+        <Field label="Logo" hint="Keluar pada poster, voucher dan payslip. PNG tanpa latar belakang paling sesuai"><input name="logo" type="file" accept="image/png,image/jpeg,image/webp" className="field text-sm!" /></Field>
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        {s.logo && <img src={s.logo} alt="Logo sekarang" className="h-16 w-fit rounded-[10px] bg-raised object-contain p-2" />}
+        {s.logo && <img src={s.logo} alt="Logo sekarang" className="h-16 w-fit rounded-[10px] bg-white object-contain p-2" />}
         <button className="btn btn-main justify-self-start" disabled={busy}>Simpan tetapan</button>
       </form>
       <button type="button" className="btn justify-self-start" onClick={async () => { await createClient().auth.signOut(); router.replace("/login"); router.refresh(); }}><LogOut className="size-4" />Log keluar</button>

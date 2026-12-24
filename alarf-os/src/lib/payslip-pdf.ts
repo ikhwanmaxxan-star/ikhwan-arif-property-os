@@ -1,0 +1,58 @@
+import "server-only";
+import { PDFDocument, StandardFonts, degrees } from "pdf-lib";
+import { day } from "./calc";
+import { monthName, ps, type Line } from "./payslip";
+import { BAD, DIM, INK, LINE, M, SHADE, W, letterhead, safe, wrap } from "./pdf";
+import type { Payslip, Settings } from "./types";
+import { inWords } from "./voucher";
+
+const rm = (n: number) => n.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** One A4 page for each payslip. */
+export async function payslipPdf(list: Payslip[], s: Settings, logo: ArrayBuffer | null, owner: string) {
+  const doc = await PDFDocument.create(), regular = await doc.embedFont(StandardFonts.Helvetica), bold = await doc.embedFont(StandardFonts.HelveticaBold);
+  const mark = logo ? await doc.embedPng(logo).catch(() => null) : null;
+  doc.setTitle(safe(regular, list.length === 1 ? `Payslip ${list[0].name}, ${monthName(list[0].month)}` : `Payslip ${list[0].name}`));
+  for (const p of list) {
+    const sheet = letterhead(doc, regular, bold, mark, s, { title: "PAYSLIP", no: monthName(p.month), note: `No. ${ps(p.no)}` }), { page, text, right, rule } = sheet;
+    const half = (W - M * 2 - 20) / 2, second = M + half + 20; let y = sheet.y;
+
+    const facts = (x: number, rows: [string, string | null][]) => {
+      let at = y;
+      for (const [k, v] of rows) { if (!v) continue; text(k, x, at, 9, regular, DIM); for (const l of wrap(regular, v, 10, half - 88)) { text(l, x + 88, at, 10); at -= 13; } at -= 4; }
+      return at;
+    };
+    y = Math.min(
+      facts(M, [["Nama", p.name], ["No. IC", p.ic], ["Jawatan", p.position], ["Tarikh bayaran", day(p.paid_on)]]),
+      facts(second, [["No. KWSP", p.epf_no], ["No. PERKESO", p.socso_no], ["No. cukai", p.tax_no], ["Cara bayaran", p.method], ["Dibayar ke", [p.bank, p.account].filter(Boolean).join(", ") || null], ["No. rujukan", p.reference]]),
+    ) - 12;
+
+    const table = (x: number, from: number, title: string, rows: Line[], none?: string) => {
+      page.drawRectangle({ x, y: from - 8, width: half, height: 24, color: SHADE }); text(title, x + 8, from, 9.5, bold); right("RM", from, 9.5, bold, INK, x + half - 8);
+      let at = from - 26;
+      if (!rows.length && none) { text(none, x + 8, at, 10, regular, DIM); at -= 18; }
+      for (const r of rows) { const top = at; for (const l of wrap(regular, r.label, 10, half - 100)) { text(l, x + 8, at, 10); at -= 13; } right(rm(r.amount), top, 10, regular, INK, x + half - 8); at -= 5; }
+      return at;
+    };
+    y = Math.min(table(M, y, "Pendapatan", [...(p.basic ? [{ label: "Gaji pokok", amount: p.basic }] : []), ...p.earnings]), table(second, y, "Potongan", p.deductions, "Tiada potongan")) - 2;
+    for (const [x, label, n] of [[M, "Gaji kasar", p.gross], [second, "Jumlah potongan", p.deducted]] as const) { rule(y + 8, LINE, 0.8, x, x + half); text(label, x + 8, y - 8, 10, bold); right(rm(n), y - 8, 10, bold, INK, x + half - 8); }
+    y -= 48;
+    page.drawRectangle({ x: M, y: y - 14, width: W - M * 2, height: 40, color: INK }); page.drawText("Gaji bersih", { x: M + 14, y: y + 1, size: 13, font: bold, color: SHADE }); right(`RM${rm(p.net)}`, y, 16, bold, SHADE, W - M - 14); y -= 32;
+    for (const l of wrap(regular, inWords(p.net), 9.5, W - M * 2)) { text(l, M, y, 9.5, regular, DIM); y -= 13; }
+    y -= 20;
+    if (p.employer.length) {
+      text("Caruman majikan", M, y, 10, bold); text("Dibayar oleh syarikat, tidak ditolak daripada gaji", M + 92, y, 9, regular, DIM); y -= 18;
+      for (const r of p.employer) { const top = y; for (const l of wrap(regular, r.label, 10, half - 100)) { text(l, M, y, 10); y -= 13; } right(rm(r.amount), top, 10, regular, INK, M + half); y -= 4; }
+      y -= 10;
+    }
+    if (p.notes) { text("Nota", M, y, 9, regular, DIM); for (const l of wrap(regular, p.notes, 10, W - M * 2 - 40)) { text(l, M + 36, y, 10); y -= 13; } }
+
+    y = Math.min(y - 50, 150);
+    for (const [x, label, name] of [[M, "Diluluskan oleh", owner], [second, "Diterima oleh", p.name]] as const) {
+      rule(y, INK, 0.8, x, x + 200); text(label, x, y - 14, 9, regular, DIM); let ny = y - 28; for (const l of wrap(bold, name, 10, 200).slice(0, 2)) { text(l, x, ny, 10, bold); ny -= 13; }
+    }
+    text(`Direkod pada ${day(new Date(Date.parse(p.created_at) + 288e5).toISOString().slice(0, 10))}. Sulit, untuk pekerja yang dinamakan sahaja.`, M, M - 8, 8.5, regular, DIM);
+    if (p.voided_at) { page.drawText("BATAL", { x: 150, y: 330, size: 110, font: bold, color: BAD, opacity: 0.22, rotate: degrees(35) }); text(`Dibatalkan: ${p.void_reason}`.slice(0, 110), M, M + 6, 9, bold, BAD); }
+  }
+  return doc.save();
+}

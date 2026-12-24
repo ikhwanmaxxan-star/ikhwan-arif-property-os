@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { inWords, pv } from "../src/lib/voucher.ts";
 import writeExcelFile from "write-excel-file/universal-single-thread";
 import { workbook } from "../src/lib/excel.ts";
+import { monthName, monthsBack, pay, startLines, DEDUCTIONS, EARNINGS } from "../src/lib/payslip.ts";
 import { backupFiles, clean } from "../src/lib/backup.ts";
 import { budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
@@ -53,7 +54,7 @@ test("renovation budget: near from 80%, over only when passed", () => {
 });
 test("the Excel file keeps text as text and leaves estimates out of real profit", async () => {
   const row = (o) => ({ ...sold(o), id: "a", reno_budget: null, reno_spent: 0, owner_id: "o" });
-  const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], on: "2026-12-23" }), [, projects, , , owners] = book;
+  const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], staff: [], payslips: [], on: "2026-12-23" }), [, projects, , , owners] = book;
   assert.ok((await writeExcelFile(book).toArrayBuffer()).byteLength > 5000);
   const col = (t) => projects.data[0].findIndex((c) => c.value === t);
   assert.equal(projects.data[1][col("Untung sebenar (RM)")].value, 70000); assert.equal(projects.data[2][col("Untung sebenar (RM)")], null); assert.equal(projects.data[2][col("Anggaran untung (RM)")].value, 50000);
@@ -119,4 +120,10 @@ test("the caption never claims a sale that has not happened, and never shows cos
   assert.match(caption(sold(), s, 23, true), /RM320,000/);
   assert.match(caption(sold(), s, 0, false), /hari yang sama/);
   assert.doesNotMatch(caption(p(), s, null, true), /terjual/i);
+});
+test("payslip sums, months and last month's lines", () => {
+  assert.deepEqual(pay(2000, [{ label: "Elaun", amount: 200.1 }, { label: "Komisen", amount: 0.2 }], [{ label: "KWSP", amount: 242 }]), { gross: 2200.3, deducted: 242, net: 1958.3 });
+  assert.equal(monthName("2026-12-01"), "Disember 2026"); assert.deepEqual(monthsBack("2027-02-24", 3), ["2027-02-01", "2027-01-01", "2026-12-01"]);
+  assert.deepEqual(startLines(EARNINGS, [{ label: "Elaun", amount: 200 }, { label: "Komisen", amount: 900 }, { label: "Bonus", amount: 500 }]).map((l) => l.label + l.amount), ["Elaun200", "Komisen", "Kerja lebih masa", "Bonus"]);
+  assert.equal(startLines(DEDUCTIONS, [{ label: "KWSP (EPF)", amount: 242 }])[0].amount, "242");
 });

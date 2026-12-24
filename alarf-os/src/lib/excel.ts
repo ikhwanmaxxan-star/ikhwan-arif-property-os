@@ -1,6 +1,7 @@
 import type { SheetData } from "write-excel-file/universal-single-thread";
 import { budget, daysToSell, money, totals } from "./calc.ts";
-import type { Doc, Expense, Media, Owner, Project, Settings, Voucher } from "./types";
+import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
+import { monthName, ps, type Line } from "./payslip.ts";
 import { pv } from "./voucher.ts";
 
 type Kind = "text" | "rm" | "date" | "count" | "pct";
@@ -23,10 +24,11 @@ function table<T>(sheet: string, cols: Col<T>[], rows: T[]) {
   };
 }
 
-export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; on: string };
+export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; on: string };
+const lines = (list: Line[]) => list.map((l) => `${l.label}: ${l.amount.toFixed(2)}`).join("; ");
 
 /** Every record in the app, one sheet for each kind. Photos and files themselves are not in it. */
-export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, on }: Records) {
+export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, on }: Records) {
   const t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
   const no = (x: { project_id: string }) => of.get(x.project_id)?.no, name = (x: { project_id: string }) => of.get(x.project_id)?.name;
   const facts: [string, string | number | null, Kind][] = [
@@ -52,5 +54,10 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
     ], [...vouchers].sort((a, b) => a.no - b.no)),
     table<Owner>("Owner", [["Nama", 30, "text", (o) => o.name], ["Telefon", 18, "text", (o) => o.phone], ["Email", 28, "text", (o) => o.email], ["Projek", 40, "text", (o) => list.filter((p) => p.owner_id === o.id).map((p) => `Projek ${p.no}, ${p.name}`).join("; ")], ["Nota", 40, "text", (o) => o.notes]], owners),
     table<(typeof files)[number]>("Video dan dokumen", [["No. projek", 9, "count", no], ["Projek", 34, "text", name], ["Jenis", 20, "text", (f) => f.kind], ["Nama fail atau link", 60, "text", (f) => f.name]], files),
+    table<Staff>("Staf", [["Nama", 30, "text", (x) => x.name], ["No. IC", 18, "text", (x) => x.ic], ["Jawatan", 22, "text", (x) => x.position], ["Telefon", 16, "text", (x) => x.phone], ["Mula kerja", 12, "date", (x) => x.joined_on], ["Gaji pokok (RM)", 14, "rm", (x) => x.basic], ["No. KWSP", 16, "text", (x) => x.epf_no], ["No. PERKESO", 16, "text", (x) => x.socso_no], ["No. cukai", 16, "text", (x) => x.tax_no], ["Bank", 16, "text", (x) => x.bank], ["No. akaun", 20, "text", (x) => x.account], ["Status", 12, "text", (x) => (x.active ? "Aktif" : "Berhenti")]], [...staff].sort((a, b) => a.name.localeCompare(b.name))),
+    table<Payslip>("Payslip", [
+      ["No. payslip", 12, "text", (x) => ps(x.no)], ["Bulan gaji", 16, "text", (x) => monthName(x.month)], ["Tarikh bayaran", 13, "date", (x) => x.paid_on], ["Nama", 30, "text", (x) => x.name], ["Status", 10, "text", (x) => (x.voided_at ? "Batal" : "Sah")], ["Gaji pokok (RM)", 14, "rm", (x) => (x.voided_at ? null : x.basic)], ["Gaji kasar (RM)", 14, "rm", (x) => (x.voided_at ? null : x.gross)], ["Potongan (RM)", 14, "rm", (x) => (x.voided_at ? null : x.deducted)], ["Gaji bersih (RM)", 14, "rm", (x) => (x.voided_at ? null : x.net)],
+      ["Pendapatan lain", 36, "text", (x) => lines(x.earnings)], ["Butiran potongan", 44, "text", (x) => lines(x.deductions)], ["Caruman majikan", 44, "text", (x) => lines(x.employer)], ["Cara bayaran", 15, "text", (x) => x.method], ["No. rujukan", 20, "text", (x) => x.reference], ["Sebab batal", 28, "text", (x) => x.void_reason],
+    ], [...payslips].sort((a, b) => a.no - b.no)),
   ];
 }

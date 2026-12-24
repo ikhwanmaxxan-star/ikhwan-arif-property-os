@@ -15,6 +15,11 @@ const KNOWN: [RegExp, string][] = [
   [/expense_below_vouchers/, "Jumlah belanja tak boleh kurang daripada voucher yang dah dibuat. Batalkan voucher dulu."],
   [/vouchers_expense_id_fkey/, "Belanja ini ada voucher, jadi ia kekal untuk rekod audit dan tak boleh dipadam."],
   [/voucher_already_voided/, "Voucher ini dah dibatalkan dan tak boleh diubah."],
+  [/payslip_once_a_month/, "Staf ini dah ada payslip untuk bulan itu. Batalkan yang lama dulu kalau nak buat semula."],
+  [/payslip_negative/, "Potongan melebihi gaji kasar. Semak semula jumlahnya."],
+  [/payslip_empty/, "Isi gaji pokok atau sekurang-kurangnya satu pendapatan."],
+  [/payslip_already_voided/, "Payslip ini dah dibatalkan dan tak boleh diubah."],
+  [/payslips_staff_id_fkey/, "Staf ini ada payslip, jadi rekodnya kekal. Tekan Edit dan tukar kepada dah berhenti."],
   [/JWT|session|row-level security/i, "Sesi dah tamat. Log masuk semula."],
   [/fetch|network/i, "Tak dapat sambung. Semak internet dan cuba lagi."],
 ];
