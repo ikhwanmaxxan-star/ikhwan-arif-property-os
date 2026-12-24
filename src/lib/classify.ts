@@ -12,7 +12,20 @@ const BUY = /\b(wtb|w\.t\.b|want(?:ed|ing)? to buy|nak beli|mahu beli|cari beli)
 /** Someone is searching for a property, rather than for a buyer or tenant. */
 const SEEK = /\b((?:my |our |have |ada |got )?(?:serious |ready |cash |genuine )*(?:buyer|client|customer|pembeli|tenant|penyewa)s?(?: \w+){0,3} (?:looking|cari|mencari|nak|want|need|searching)|(?:looking|searching) for (?:a |an )?(?!(?:\w+ )?(?:buyer|tenant|agent|investor|pembeli|penyewa|ejen))|(?:urgent(?:ly)? )?(?:cari|mencari) (?!(?:pembeli|penyewa|buyer|tenant|agent|ejen|investor))|wanted\s*[:!])/;
 const SELL = /\b(wts|w\.t\.s|want to sell|for sale|untuk dijual|utk dijual|dijual|subsale|jual)\b/, LET = /\b(wtl|w\.t\.l|want to let|for rent|to let|untuk disewa|utk disewa|disewakan|untuk sewa|rumah sewa|bilik sewa|room for rent)\b/;
-const AUCTION = /\b(auction|lelong(?:an)?|bank lelong|reserve(?:d)? price|harga rizab)\b/, PROJECT = /\b(new (?:project|launch|development|property launch)|projek baru|pelancaran|developer (?:unit|price|package)|direct developer|dari(?:pada)? pemaju|early bird|under construction|vvip preview)\b/;
+/** Only an auction has a reserve price, a bidder or an auction date. */
+const BID = /\b(reserved? price|harga (?:rizab|rezab|simpanan)|r\.?p\.? ?[:=-]? ?rm ?\d|auction (?:date|price|day)|(?:tarikh|harga|hari) lelong(?:an)?|date of auction|proclamation of sale|bidders?|pembida|e-?lelong|(?:non[ -]?)?laca\b)/, LELONG = /\b(auctions?|lelong(?:an)?)\b/;
+/** "Bukan lelong" and an agent's list of services are not an auction. */
+const NOT_BID = /\b(?:bukan|not|non|no|tiada|tak) ?-?(?:an |unit |rumah )?(?:auctions?|lelong(?:an)?)\b|\bsub ?-?sales?\b[^\n]{0,30}\b(?:auctions?|lelong)|\b(?:auctions?|lelong)\b[^\n]{0,30}\bsub ?-?sales?\b/g;
+const isAuction = (t: string) => { const rest = t.replace(NOT_BID, " "); return BID.test(rest) || LELONG.test(rest); };
+/** How a home is sold. Auction lists do not always say so: their channel does, or they give the unit's full postal address as its name. */
+export function saleKind(text: string, title: string, channel: string, offer?: string): "Subsale" | "Auction" | "New Project" {
+  const t = clean(text);
+  if (offer === "Auction" || isAuction(t)) return "Auction";
+  const subsale = /\bsub ?-?sale\b/.test(t) || t.search(NOT_BID) >= 0;
+  if (!subsale && (LELONG.test(clean(channel).replace(NOT_BID, " ")) || /^\W*(?:unit|parcel|petak|lot|no)\b.*\d.*\b\d{5}\b/i.test(title))) return "Auction";
+  return offer === "New Project" ? "New Project" : "Subsale";
+}
+const PROJECT = /\b(new (?:project|launch|development|property launch)|projek baru|pelancaran|developer (?:unit|price|package)|direct developer|dari(?:pada)? pemaju|early bird|under construction|vvip preview)\b/;
 
 const first = (t: string, ...res: RegExp[]) => Math.min(...res.map((r) => { const m = r.exec(t); return m ? m.index : Infinity; }));
 
@@ -34,13 +47,13 @@ export function readMessage(text: string, d: Defaults = {}): Reading {
     return wanted.length ? { kind: wanted[0].criteria.txn === "For Rent" ? "Want To Rent" : "WTB", drafts: [], wanted } : none;
   }
   const drafts = draftsFromMessage(text, { ...d, transaction_type: d.transaction_type ?? (LET.test(t) && !SELL.test(t) ? "For Rent" : offer < Infinity ? "For Sale" : undefined) });
-  const said = offer < Infinity || AUCTION.test(t) || PROJECT.test(t);
+  const said = offer < Infinity || isAuction(t) || PROJECT.test(t);
   const good = drafts.filter(({ fields: f }) => {
     const price = f.asking_price || f.rental_price, place = f.area || f.city || f.project_name || f.full_address, facts = [f.category, f.bedrooms, f.built_up_sqft, f.land_sqft, f.tenure].filter(Boolean).length;
     return price ? Boolean(place && (facts || said)) || facts >= 2 : said && Boolean(place && facts);
   });
   if (!good.length) return none;
-  const special = AUCTION.test(t) ? "Auction" : PROJECT.test(t) ? "New Project" : null;
+  const special = isAuction(t) ? "Auction" : PROJECT.test(t) ? "New Project" : null;
   if (special) for (const x of good) x.fields.offer = special;
   return { kind: special ?? (good[0].fields.transaction_type === "For Rent" ? "For Rent" : "WTS"), drafts: good, wanted: [] };
 }

@@ -54,11 +54,14 @@ const SAME: string[][] = [
   ["bmv", "below market", "bawah market", "bawah harga pasaran", "bawah nilai"],
 ];
 
+/** Lenggeng is in Negeri Sembilan, but its homes are often advertised as Semenyih. NAPIC records these projects there. */
+const IN_LENGGENG = /\blenggeng\b|\btasik senangin\b|\btaman arowana\b(?=.*\bsemenyih\b)|\bsemenyih (?:south|selatan)\b/;
+
 /** Well-known areas and their state. `null` where the name spans two states. */
 export const AREAS: Record<string, string | null> = {
   ...of("Kuala Lumpur", "Wangsa Maju|Setapak|Setiawangsa|Keramat|Sentul|Segambut|Kepong|Jinjang|Bukit Jalil|Sri Petaling|Sungai Besi|Salak Selatan|Bandar Tasik Selatan|Desa Petaling|Bangsar South|Bangsar|Brickfields|KL Sentral|Mont Kiara|Seri Hartamas|Damansara Heights|Taman Tun Dr Ismail|Bukit Bintang|KLCC|Kampung Baru|Titiwangsa|Pudu|Taman Desa|Old Klang Road|Taman Melawati|Desa Pandan|Maluri|Jalan Ipoh|Dutamas|Solaris Dutamas|Kerinchi|Pantai Dalam|Seputeh|Bandar Sri Permaisuri|Desa ParkCity|Batu Caves Selatan"),
   ...of("Selangor", "Petaling Jaya|Subang Jaya|Shah Alam|Klang|Port Klang|Kajang|Semenyih|Bangi|Bandar Baru Bangi|Puchong|Seri Kembangan|Cyberjaya|Rawang|Selayang|Gombak|Batu Caves|Sungai Buloh|Kota Damansara|Ara Damansara|Mutiara Damansara|Bandar Utama|Bandar Sunway|USJ|Setia Alam|Puncak Alam|Kuala Selangor|Banting|Sepang|Dengkil|Salak Tinggi|Hulu Langat|Sungai Long|Balakong|Bandar Mahkota Cheras|Ulu Klang|Pandan Indah|Kapar|Meru|Bukit Raja|Glenmarie|Bandar Kinrara|Serdang|Beranang|Kota Kemuning|Telok Panglima Garang|Kelana Jaya|Bukit Beruntung|Bandar Saujana Putra|Bandar Tun Hussein Onn|Ukay Perdana|Serendah|Batang Kali|Kuala Kubu Bharu|Sabak Bernam|Jenjarom"),
-  ...of("Negeri Sembilan", "Seremban|Seremban 2|Nilai|Port Dickson|Senawang|Mantin|Lukut|Rembau|Tampin|Bahau|Kuala Pilah|Jelebu|Labu|Pajam|Rasah|Sendayan|Bandar Sri Sendayan"),
+  ...of("Negeri Sembilan", "Seremban|Seremban 2|Nilai|Port Dickson|Senawang|Mantin|Lukut|Rembau|Tampin|Bahau|Kuala Pilah|Jelebu|Labu|Pajam|Lenggeng|Rasah|Sendayan|Bandar Sri Sendayan"),
   Putrajaya: "Putrajaya", Cheras: null, Ampang: null, Damansara: null, "Bukit Indah Ampang": "Selangor",
 };
 function of(state: string, names: string) {
@@ -348,7 +351,7 @@ export function parseListing(raw: string): ListingDraft {
   const labelled = (re: string) => lines.map((l) => new RegExp(`^(?:${re})\\s*[:\\-–]\\s*(.{2,120})$`, "i").exec(l)?.[1]?.trim()).find(Boolean);
 
   const { head, own } = sections(lines);
-  const usable = lines.filter((l) => /[a-z]{3}/i.test(l) && !/^\W*(for sale|for rent|untuk (dijual|disewa)|wts|wtr|new listing|hot (deal|listing)|sale|rent)\W*$/i.test(l));
+  const usable = lines.filter((l) => /[a-z]{3}/i.test(l) && !/^\W*(for sale|for rent|untuk (dijual|disewa)|wts|wtr|new listing|hot (deal|listing)|sale|rent|sub ?-?sale|((bank|rumah|unit|hartanah|property|properti|public|court|for|untuk) ){0,2}(lelong|auction)( (bank|murah|unit|property|list|sale|awam))?)\W*$/i.test(l));
   // "BOOKED", "CHEAPEST UNIT" or "FLEXIBLE DEPOSIT" on top is the advertisement talking, not the property's name
   let heading = usable.find((l) => head.includes(l) && !readStatus(l) && !isPraise(l) && !isDetail(l)) ?? usable.find((l) => !readStatus(l)) ?? usable[0] ?? "";
   const after = lines[lines.indexOf(heading) + 1];
@@ -440,7 +443,8 @@ export function parseListing(raw: string): ListingDraft {
   const inName = [place1.slice(place1.indexOf(",") + 1), place1].map(areasIn).find((a) => a.length) ?? [];
   const areas = inName.length ? inName : areasIn(own.join(" ; "));
   const place = labelled("location|lokasi|area|kawasan");
-  const inPlace = place && areas.find((a) => clean(place).includes(a.toLowerCase()));
+  const where = clean([place1, ...head, place ?? "", fields.full_address ?? ""].join(" ; ")), lenggeng = IN_LENGGENG.test(where) || (/\bmahkota hills\b/.test(where) && !/\bcheras\b/.test(where));
+  const inPlace = lenggeng ? "Lenggeng" : place && areas.find((a) => clean(place).includes(a.toLowerCase()));
   set("area", inPlace ?? (place ? place.split(",")[0].slice(0, 120) : areas[0]));
   if (!place && !inName.length && areas.length > 1) review.push(`More than one area named: ${areas.slice(0, 5).join(", ")}. The first one was used.`);
   const statesIn = (raw: string) => { const low = ` ${clean(raw).replace(/[^a-z0-9']+/g, " ")} `; return STATE_WORDS.map(([re, st]) => ({ st, at: low.search(new RegExp(`${re.source}(?!.*${re.source})`)) })).filter((x) => x.at >= 0).sort((a, b) => b.at - a.at).map((x) => x.st); };

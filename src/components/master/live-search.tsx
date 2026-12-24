@@ -7,6 +7,7 @@ import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
 import { EmptyState, Panel } from "@/components/shared/display";
 import { TextField } from "@/components/shared/form";
+import { StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
 import { askCode, changeKeys, type Cursor, disconnect, enterCode, enterPassword, forAccount, readKeys, search, whoAmI } from "@/lib/telegram-client";
 import { type Hit, type LiveMessage, type LiveResults, planSearch, priceText, readHits } from "@/lib/telegram-live";
@@ -207,7 +208,7 @@ export function Cards({ hits, extra }: { hits: Hit[]; extra?: (h: Hit) => React.
     <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {hits.map((h) => (
         <li key={h.key} className="flex flex-col rounded-xl border bg-card p-4">
-          <p className="text-lg font-semibold tabular-nums">{priceText(h)}</p>
+          <p className="flex flex-wrap items-center justify-between gap-2 text-lg font-semibold tabular-nums">{priceText(h)}{h.kind !== "Subsale" && <StatusBadge value={h.kind} />}</p>
           <p className="mt-0.5 font-medium break-words">{h.title}</p>
           <p className="mt-1 text-[13px] text-muted-foreground">{[h.area, ...h.facts].filter(Boolean).join(" · ")}</p>
           {extra?.(h)}

@@ -22,17 +22,24 @@ const DAYS = 60;
 /** Pages of 100 messages read for each search word on one press. */
 const ROUNDS = 3;
 
+type Kind = Hit["kind"];
+const SHOW: [Kind | "All", string][] = [["All", "All"], ["Subsale", "Subsale"], ["Auction", "Auction (lelong)"], ["New Project", "New project"]];
+const CHOICE = "hartaos-radar-kind";
+
 /** Searches the person's own channels and groups when they press the button, and keeps the ads priced below completed sales. */
 export function TelegramRadar({ scope, band }: { scope: string; band: Band }) {
   const [state, setState] = useState<"checking" | "off" | "ready">("checking");
-  const [text, setText] = useState(""), [step, setStep] = useState(""), [error, setError] = useState(""), [shown, setShown] = useState<Shown | null>(null), [only, setOnly] = useState<number | null>(null);
+  const [text, setText] = useState(""), [step, setStep] = useState(""), [error, setError] = useState(""), [shown, setShown] = useState<Shown | null>(null), [only, setOnly] = useState<number | null>(null), [kind, setKind] = useState<Kind | "All">("All");
   const kept = useRef<{ messages: LiveMessage[]; lanes: Lane[]; plan: Plan; since: number; sales: Map<string, Estimate> } | null>(null);
 
   useEffect(() => {
     let live = true;
     void (async () => {
       await forAccount(scope);
-      if (live) setState(readKeys() ? "ready" : "off");
+      if (!live) return;
+      setState(readKeys() ? "ready" : "off");
+      const last = SHOW.find(([k]) => k === localStorage.getItem(CHOICE));
+      if (last) setKind(last[0]);
     })();
     return () => { live = false; };
   }, [scope]);
@@ -77,7 +84,10 @@ export function TelegramRadar({ scope, band }: { scope: string; band: Band }) {
     return <div className="mt-3 rounded-lg bg-brand-soft px-3 py-2.5 text-sm"><p><b className="text-ok">{gapText(Math.floor(sale.discount!))}</b> market, about {formatRM(sale.value)}</p><p className="mt-0.5 text-[13px] text-muted-foreground">From {sale.n} NAPIC sales in the same {sale.scope === "Project" ? "project" : "area"}</p>{other && <p className="mt-0.5 text-[13px] text-muted-foreground">{other.n} similar ads in your Telegram ask about {formatRM(other.value)}</p>}<div className="mt-2"><StatusBadge value={`${sale.confidence} confidence`} /></div></div>;
   };
 
-  const seen = shown?.grades.filter((g) => g.hits.length && (only === null || g.from === only)) ?? [];
+  const pick = (k: Kind | "All") => { setKind(k); setOnly(null); try { localStorage.setItem(CHOICE, k); } catch {} };
+  const every = shown?.grades.flatMap((g) => g.hits) ?? [], count = (k: Kind | "All") => (k === "All" ? every.length : every.filter((h) => h.kind === k).length);
+  const grades = shown?.grades.map((g) => ({ ...g, hits: kind === "All" ? g.hits : g.hits.filter((h) => h.kind === kind) })) ?? [], total = count(kind);
+  const seen = grades.filter((g) => g.hits.length && (only === null || g.from === only));
   return (
     <section className="mb-8 rounded-xl border bg-card p-5" aria-label="Radar in Telegram">
       <h2 className="font-semibold">Find in all my Telegram channels and groups</h2>
@@ -96,7 +106,11 @@ export function TelegramRadar({ scope, band }: { scope: string; band: Band }) {
           <p className="mt-0.5 text-[13px] text-muted-foreground">{shown.read.toLocaleString()} messages read, {shown.ads.toLocaleString()} sale ads found, {shown.compared.toLocaleString()} could be compared{shown.beyond > 0 && `. ${shown.beyond.toLocaleString()} more than ${band.most}% below left out, most likely a mistake in the price`}.</p>
           {shown.ads > shown.compared && <p className="mt-0.5 text-[13px] text-muted-foreground">Not compared: {[[shown.not.size, "without a size"], [shown.not.type, "without a property type"], [shown.not.sales, "with too few sold homes like it"]].filter(([n]) => n).map(([n, why]) => `${n.toLocaleString()} ${why}`).join(", ")}.</p>}
         </div>
-        {shown.total > 0 && <div role="group" aria-label="Grade" className="flex flex-wrap gap-2">{[{ from: null, label: "All", n: shown.total }, ...shown.grades.map((g) => ({ from: g.from, label: g.label, n: g.hits.length }))].map((g) => (
+        {shown.total > 0 && <div role="group" aria-label="Type of sale" className="flex flex-wrap gap-1 rounded-xl bg-muted p-1 sm:w-fit">{SHOW.filter(([k]) => k !== "New Project" || count(k) > 0 || kind === k).map(([k, label]) => (
+          <button key={k} type="button" aria-pressed={kind === k} onClick={() => pick(k)} className={cn("flex-1 rounded-lg px-3.5 py-2 text-sm font-medium whitespace-nowrap text-muted-foreground hover:text-foreground", kind === k && "bg-primary text-primary-foreground hover:text-primary-foreground")}>{label} <span className="tabular-nums opacity-70">{count(k)}</span></button>
+        ))}</div>}
+        {shown.total > 0 && total === 0 && <p className="text-sm text-muted-foreground">None of this type. Choose another type, or search older posts.</p>}
+        {total > 0 && <div role="group" aria-label="Grade" className="flex flex-wrap gap-2">{[{ from: null, label: "All", n: total }, ...grades.map((g) => ({ from: g.from, label: g.label, n: g.hits.length }))].map((g) => (
           <button key={g.label} type="button" aria-pressed={only === g.from} disabled={!g.n} onClick={() => setOnly(g.from)} className={cn("rounded-full border bg-card px-3.5 py-2 text-sm font-medium whitespace-nowrap hover:bg-accent disabled:opacity-50", only === g.from && "border-brand bg-brand-soft text-brand")}>{g.label} <span className="tabular-nums opacity-70">{g.n}</span></button>
         ))}</div>}
         {seen.map((g) => <section key={g.from} aria-label={`${g.label} below market`} className="space-y-3">

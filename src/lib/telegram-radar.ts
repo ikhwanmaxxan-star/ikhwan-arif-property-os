@@ -57,10 +57,10 @@ function project(a: NonNullable<Hit["ask"]>) {
 /** What other ads in the same scan ask for a similar home: same area and type for landed homes, same project for the rest. Needs three others. */
 export function othersAsk(hits: Hit[]) {
   const out = new Map<string, { value: number; n: number }>();
-  const rows = hits.flatMap(({ key: id, ask: a }) => {
+  const rows = hits.flatMap(({ key: id, ask: a, kind }) => {
     if (!a?.category) return [];
     const landed = LANDED.test(a.category), size = landed ? a.land_sqft : a.built_up_sqft, place = landed ? key(a.area) : project(a);
-    return size && size >= 200 && place ? [{ id, size, price: a.asking_price, group: `${a.state}|${place}|${landed ? `${a.category}|${a.tenure ?? ""}` : key(a.area)}` }] : [];
+    return size && size >= 200 && place ? [{ id, size, price: a.asking_price, group: `${kind}|${a.state}|${place}|${landed ? `${a.category}|${a.tenure ?? ""}` : key(a.area)}` }] : [];
   });
   for (const r of rows) {
     const per = rows.filter((x) => x.id !== r.id && x.group === r.group && x.size >= r.size * 0.8 && x.size <= r.size * 1.2).map((x) => x.price / x.size).sort((a, b) => a - b);

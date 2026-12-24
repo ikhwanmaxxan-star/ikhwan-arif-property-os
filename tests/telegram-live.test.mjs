@@ -106,3 +106,36 @@ test("live search: names keep their optional Taman, stand next to a place, and l
   assert.equal(planSearch("sri contoh atau sri lain").names.length, 1);
   assert.deepEqual(planSearch("setiawangsa mrt").queries, ["setiawangsa", "setia wangsa"]);
 });
+
+test("live search: auctions are told apart from subsale", () => {
+  const kinds = (text, chat) => { const r = find("semenyih", post(text, chat)); return [...r.good, ...r.check].map((h) => h.kind); };
+  const ad = (more) => `FOR SALE\nApartment Contoh, Semenyih\nRM 119,000\n753 sqft\n3 bilik\nFreehold\n${more}`, lelong = { id: 444, title: "Rumah Lelong KL Selangor", username: "contoh_lelong", group: false, linkable: true };
+  for (const x of ["Reserve price", "Harga rizab boleh nego", "Tarikh lelongan 12 Jan 2027", "LELONG BANK", "RP: RM119,000", "Bidder kena bawa bank draft"]) assert.deepEqual(kinds(ad(x)), ["Auction"], x);
+  for (const x of ["", "Bukan lelong", "Subsale unit, not auction", "Servis kami: subsale, lelong, loan", "Non-auction"]) assert.deepEqual(kinds(ad(x)), ["Subsale"], x);
+  assert.deepEqual(kinds(ad(""), lelong), ["Auction"]);
+  assert.deepEqual(kinds(ad("Subsale"), lelong), ["Subsale"]);
+  assert.deepEqual(kinds("Unit No. S01-1A-1, Pangsapuri Contoh, Jalan Contoh 1/1, 43500 Semenyih, Selangor\nRM119,000\n753 sqft 3 bilik\nFreehold"), ["Auction"]);
+});
+
+test("a home in Lenggeng is not in Semenyih", () => {
+  for (const t of ["Banglo setingkat Bandar Contoh Fasa 7, Lenggeng\nRM385,000\nLand 4,000 sqft\n10 minit ke Semenyih", "Single Storey Bungalow Semenyih South Contoh Hills Lenggeng\nRM440,000\nLand 4,004 sqft"]) {
+    const r = readHits([post(`FOR SALE\n${t}`)], planSearch("")), h = [...r.good, ...r.check][0];
+    assert.deepEqual([h.ask.area, h.ask.state], ["Lenggeng", "Negeri Sembilan"]);
+  }
+});
+
+test("live search: a search for Semenyih leaves out homes across the state line", () => {
+  const ad = (name, price) => post(`FOR SALE\n${name}\nRM ${price},000\nLand 4,000 sqft\n3 bilik\nFreehold`);
+  const ads = [ad("Bungalow Taman Contoh, Semenyih", 500), ad("Banglo Setingkat Bandar Tasik Senangin, Semenyih", 385), ad("Bungalow Semenyih South Mahkota Hills Lenggeng", 440), ad("Bungalow Mahkota Hills, Semenyih", 441),
+    ad("Double Storey Terrace Taman Contoh, Kajang\nBerdekatan Semenyih", 600)];
+  const r = find("semenyih", ...ads);
+  assert.deepEqual(r.good.map((h) => h.price), [500000]);
+  assert.deepEqual(r.check.map((h) => h.price), [600000]); // same state, and says it is only nearby
+  assert.deepEqual(find("lenggeng", ...ads).good.map((h) => h.price).sort(), [440000]);
+  assert.ok(find("mahkota hills", ...ads).good.length === 2);
+  assert.ok(find("selangor", ...ads).good.every((h) => h.ask.state === "Selangor"));
+});
+
+test("live search: an auction heading is not the home's name", () => {
+  for (const top of ["LELONG BANK", "RUMAH LELONG", "Bank Auction", "SUBSALE", "🔨 LELONG 🔨"]) assert.equal(find("puchong", post(`${top}\nContoh Heights Condo, Puchong\nRM 250,000\n850 sqft\n3 bilik`)).good[0].title, "Contoh Heights Condo, Puchong", top);
+});

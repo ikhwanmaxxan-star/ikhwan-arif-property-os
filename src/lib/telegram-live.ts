@@ -1,13 +1,13 @@
 // Turns a buyer's words into Telegram searches, and Telegram's answers into listings that fit.
 // Everything happens in the browser with fixed rules. Results are shown once and never stored.
-import { readMessage } from "./classify.ts";
+import { readMessage, saleKind } from "./classify.ts";
 import { formatRM } from "./format.ts";
 import { hash, type Draft } from "./import.ts";
-import { PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
+import { AREAS, PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
 
 export type LiveMessage = { id: number; date: number; text: string; chat: { id: number; title: string; username?: string; group: boolean; linkable: boolean } };
 export type Hit = {
-  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; ask: AdFacts | null;
+  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; kind: ReturnType<typeof saleKind>; ask: AdFacts | null;
 };
 /** What a price is compared on. */
 export type AdFacts = { title: string; project_name: string | null; area: string | null; city: string | null; state: string; category: string | null; storeys: number | null; tenure: string | null; built_up_sqft: number | null; land_sqft: number | null; asking_price: number };
@@ -77,6 +77,8 @@ export function planSearch(q: string): Plan {
 
 export const linkTo = ({ chat, id }: LiveMessage) => (chat.username ? `https://t.me/${chat.username}/${id}` : chat.linkable ? `https://t.me/c/${chat.id}/${id}` : null);
 
+const STATE_OF = new Map(Object.entries(AREAS).map(([a, s]) => [a.toLowerCase(), s])), STATES = new Set(Object.values(AREAS).flatMap((s) => (s ? [s.toLowerCase()] : [])));
+const stateOf = (area: string) => STATE_OF.get(area.toLowerCase()) ?? null;
 const GONE = ["Reserved", "Sold", "Rented", "Withdrawn"];
 const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_position"] as const;
 
@@ -88,6 +90,7 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
   const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
   const seen = new Map<string, Hit>(), rest = intent.terms;
   const met = new Set<string>();
+  const wanted = places.map((p) => stateOf(p[0]) ?? p[0]), states = rest.some((t) => t.some((w) => w === "south" || w === "selatan")) || wanted.some((s) => !STATES.has(s.toLowerCase())) ? [] : wanted.map((s) => s.toLowerCase());
   for (const m of [...messages].sort((a, b) => b.date - a.date)) {
     const id = `${m.chat.id}/${m.id}`;
     if (met.has(id)) continue; // the same post, found by two spellings
@@ -115,6 +118,9 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       const lines = names.length ? (drafts.length > 1 ? v.description || v.title : m.text).split("\n").map((l) => l.split(NEAR)[0]).filter((l) => /\p{L}/u.test(l)) : [];
       const called = plain([v.title, v.project_name, v.full_address, ...lines.slice(0, 6)].filter(Boolean).join(" \n "));
       if (names.some((x) => !has(called, x) && !has(plain(lines.join(" \n ")), x))) continue;
+      // Agents name the better known town next door. A home in another state is never in the place that was asked for.
+      const home = v.area ? stateOf(v.area) : null;
+      if (home && states.length && !states.includes(home.toLowerCase()) && !names.length && !places.some((p) => has(plain(v.area), p))) continue;
       used = true;
       if (GONE.includes(v.availability)) { out.gone++; continue; }
       // The name or area says where it is. A place found only further down is often just nearby.
@@ -128,7 +134,7 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
       const size = num("built_up_sqft"), land = num("land_sqft");
       const hit: Hit = {
-        key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing,
+        key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
         ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
         facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],
       };
