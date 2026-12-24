@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { Contact, CopyCheck, ListPlus, SearchX, Send, Upload } from "lucide-react";
+import { BoardLink, OwnChannel } from "@/components/master/own-channel";
 import { MasterFilters, type MasterOptions } from "@/components/master/master-filters";
 import { MasterCards, MasterCompact, MasterTable } from "@/components/master/master-results";
 import { MasterSearchBar, SaveSearchButton, SearchShortcuts } from "@/components/master/search-bar";
@@ -9,7 +11,7 @@ import { FilterProvider, FilterResults } from "@/components/shared/filters";
 import { Button } from "@/components/ui/button";
 import { getSearches, MASTER_TABS, searchMaster } from "@/lib/master";
 import { PAGE_SIZE, param, type Params } from "@/lib/queries";
-import { requireUser } from "@/lib/supabase/server";
+import { getProfile, requireUser } from "@/lib/supabase/server";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Smart Search" };
@@ -17,8 +19,11 @@ export const metadata: Metadata = { title: "Smart Search" };
 export default async function MasterPage({ searchParams }: { searchParams: Promise<Params> }) {
   const params = await searchParams;
   const { supabase } = await requireUser();
-  const [result, options, stats, searches] = await Promise.all([searchMaster(params), supabase.rpc("master_filter_options"), supabase.rpc("master_stats"), getSearches()]);
-  if (options.error || stats.error) throw new Error((options.error ?? stats.error)!.message);
+  const [result, options, stats, searches, channels, board, me, h] = await Promise.all([searchMaster(params), supabase.rpc("master_filter_options"), supabase.rpc("master_stats"), getSearches(),
+    supabase.from("telegram_channels").select("id, title, own, read_at, read_to, read_from").eq("status", "Allowed").not("username", "is", null).order("created_at"), supabase.from("board_links").select("token, active").maybeSingle(), getProfile(), headers()]);
+  const failed = options.error ?? stats.error ?? channels.error ?? board.error;
+  if (failed) throw new Error(failed.message);
+  const mine = channels.data!.find((c) => c.own) ?? null, address = board.data && `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}/listings/${board.data.token}`;
   const { rows, count, fuzzy, page, understood } = result;
   const s = stats.data as unknown as Record<string, number>;
   const q = param(params, "q"), tab = param(params, "tab"), view = param(params, "view");
@@ -46,6 +51,10 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
       {used.length === 0 && (
         <>
           <SearchShortcuts {...searches} examples={s.total > 0} />
+          {!me.demo_mode && <section aria-label="My channel" className="mt-5 grid gap-6 rounded-xl border bg-card p-5 lg:grid-cols-2">
+            <OwnChannel channel={mine} choices={channels.data!} scope={me.is_owner ? "" : me.id} />
+            {mine && <BoardLink url={address} active={board.data?.active ?? false} />}
+          </section>}
           <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4 xl:grid-cols-8">
             {cards.map(([label, value, to]) => (
               <Link key={label} href={`/master?${to}`} className="flex flex-col justify-between gap-1 bg-card px-4 py-3 hover:bg-accent">

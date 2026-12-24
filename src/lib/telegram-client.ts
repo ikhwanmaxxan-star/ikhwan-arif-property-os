@@ -43,15 +43,17 @@ const TEXT: [RegExp, string][] = [
   [/PHONE_CODE/, "The code is wrong. Check it in your Telegram app."],
   [/PASSWORD_HASH_INVALID/, "The password is wrong."],
   [/AUTH_KEY|SESSION_(REVOKED|EXPIRED)|USER_DEACTIVATED/, "You are signed out of Telegram. Sign in again."],
+  [/CHANNEL_|USERNAME_/, "Your channel was not found in Telegram. Check that it is public and still has the same link."],
   [/TIMEOUT|network|connect/i, "Telegram could not be reached. Check your internet and try again."],
 ];
 export class TelegramProblem extends Error {
   code: string;
+  wait: number;
   constructor(e: unknown) {
     const x = e as { text?: string; message?: string; seconds?: number }, code = x?.text ?? x?.message ?? "";
     const wait = /FLOOD/.test(code) ? x.seconds ?? Number(/\d+/.exec(code)?.[0] ?? 60) : 0;
     super(wait ? `Telegram asks you to wait ${wait > 90 ? `${Math.ceil(wait / 60)} minutes` : `${wait} seconds`} before trying again.` : TEXT.find(([re]) => re.test(code))?.[1] ?? "Telegram did not accept this. Try again.");
-    this.code = code;
+    this.code = code; this.wait = wait;
   }
 }
 /** The library keeps trying for ever when it is offline, so every request has a limit. */
@@ -111,4 +113,38 @@ export const search = (q: string, where: "channels" | "groups", since: number, f
     if (peer) next = { rate: r.nextRate ?? ("date" in last ? last.date : 0), id: last.id, peer };
   }
   return { messages, next };
+});
+
+export type Post = { id: number; date: number; text: string; forwarded: boolean };
+export type OwnChannel = { title: string; peer: { channelId: number; accessHash: unknown } };
+/** Telegram asks for a short pause now and then while a long history is read. */
+async function patient<T>(work: () => Promise<T>): Promise<T> {
+  for (let tries = 0; ; tries++) {
+    try { return await run(work); }
+    catch (e) {
+      const p = e as TelegramProblem, wait = /FLOOD/.test(p.code) ? p.wait : /TIMEOUT|network|connect/i.test(p.code) ? 2 : 0;
+      if (!wait || wait > 60 || tries >= 4) throw e;
+      await new Promise((r) => setTimeout(r, wait * 1000 + 500));
+    }
+  }
+}
+type Raw = { _: string; id: number; date?: number; message?: string; fwdFrom?: { fromId?: { _: string; channelId?: number }; fromName?: string } };
+const posts = (list: unknown[], channel: number): Post[] => (list as Raw[]).flatMap((m) => (m._ === "message" ? [{ id: m.id, date: m.date ?? 0, text: m.message ?? "", forwarded: Boolean(m.fwdFrom) && m.fwdFrom?.fromId?.channelId !== channel }] : []));
+
+export const findChannel = (username: string): Promise<OwnChannel> => patient(async () => {
+  const r = await (await open()).call({ _: "contacts.resolveUsername", username });
+  const chat = r.chats.find((x) => x._ === "channel" && r.peer._ === "peerChannel" && x.id === r.peer.channelId);
+  if (chat?._ !== "channel" || !chat.accessHash) throw new Error("CHANNEL_INVALID");
+  return { title: chat.title, peer: { channelId: chat.id, accessHash: chat.accessHash } };
+});
+/** One page of the channel's own posts, newest first: older than `before` (0 for the newest) and newer than `after`. */
+export const history = (c: OwnChannel, before: number, after: number): Promise<{ posts: Post[]; lowest: number; total: number }> => patient(async () => {
+  const r = await (await open()).call({ _: "messages.getHistory", peer: { _: "inputPeerChannel", ...c.peer } as never, offsetId: before, offsetDate: 0, addOffset: 0, limit: 100, maxId: 0, minId: after, hash: (await import("@mtcute/web")).Long.ZERO });
+  if (r._ === "messages.messagesNotModified") return { posts: [], lowest: 0, total: 0 };
+  return { posts: posts(r.messages, c.peer.channelId), lowest: r.messages.length ? Math.min(...r.messages.map((m) => m.id)) : 0, total: "count" in r ? r.count : r.messages.length };
+});
+/** The same posts as they read now. Those that are missing from the answer were deleted. */
+export const reread = (c: OwnChannel, ids: number[]): Promise<Post[]> => patient(async () => {
+  const r = await (await open()).call({ _: "channels.getMessages", channel: { _: "inputChannel", ...c.peer } as never, id: ids.map((id) => ({ _: "inputMessageID" as const, id })) });
+  return r._ === "messages.messagesNotModified" ? ids.map((id) => ({ id, date: 0, text: "", forwarded: false })) : posts(r.messages, c.peer.channelId);
 });
