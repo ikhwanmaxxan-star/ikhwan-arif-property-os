@@ -35,8 +35,8 @@ export function napicRows(csv: string, state: string, now = Date.now()): MarketR
 }
 
 /** NAPIC's page opens on Kuala Lumpur and answers with an empty file when that name is asked for. Rows of another state are left out by their district. */
-const ask = (state: string) => (state === "Kuala Lumpur" ? "" : `&State=${encodeURIComponent(state)}`);
+const ask = (state: string, district?: string) => (state === "Kuala Lumpur" ? "" : `&State=${encodeURIComponent(state)}`) + (district ? `&District=${encodeURIComponent(district)}` : "");
 
-export async function napicSales(state: (typeof RADAR_STATES)[number]) {
-  return napicRows(await (await get(`/views/NewPublishOpenDataMei2024/Dashboard1.csv?:showVizHome=no${ask(state)}`, 90_000)).text(), state);
+export async function napicSales(state: (typeof RADAR_STATES)[number], district?: string) {
+  return napicRows(await (await get(`/views/NewPublishOpenDataMei2024/Dashboard1.csv?:showVizHome=no${ask(state, district)}`, 60_000)).text(), state);
 }

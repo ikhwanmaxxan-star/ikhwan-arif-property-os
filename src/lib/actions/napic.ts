@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { RADAR_STATES } from "@/lib/market";
+import { NAPIC_PARTS } from "@/lib/market";
 import { NAPIC_NAME, napicSales, napicVersion } from "@/lib/napic";
 import { requireOwner } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
@@ -25,13 +25,13 @@ export async function startOfficial(): Promise<Result<{ job: string; version: nu
   return job.error ? dbFail("startOfficial", job.error) : { ok: true, data: { job: job.data.id, version } };
 }
 
-export async function copyOfficial(job: string, state: string): Promise<Result<{ added: number }>> {
-  const s = RADAR_STATES.find((x) => x === state);
+export async function copyOfficial(job: string, part: number): Promise<Result<{ added: number }>> {
+  const s = NAPIC_PARTS.at(Number.isInteger(part) && part >= 0 ? part : NAPIC_PARTS.length);
   if (!s || !uuid.safeParse(job).success) return fail("Import not found.");
   const { supabase } = await requireOwner();
   let rows;
-  try { rows = await napicSales(s); } catch (e) { return unreachable("napicSales", e); }
-  if (!rows.length) return fail(`NAPIC sent no sales for ${s}. The sales you already have are kept.`);
+  try { rows = await napicSales(s.state, s.district); } catch (e) { return unreachable("napicSales", e); }
+  if (!rows.length) return fail(`NAPIC sent no sales for ${s.district ?? s.state}. The sales you already have are kept.`);
   for (let i = 0; i < rows.length; i += 1000) {
     const { error } = await supabase.rpc("import_official", { p_job: job, p_rows: rows.slice(i, i + 1000) });
     if (error) return dbFail("importOfficial", error);

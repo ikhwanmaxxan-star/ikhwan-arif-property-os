@@ -31,6 +31,7 @@ test("radar: everything from 15% to 70% is graded, deepest first; the rest is co
   const r = gradeFound([...Object.keys(at), "none"].map(h), new Map([...Object.entries(at).map(([k, d]) => [k, e(d, k === "d" ? "Low" : "High")]), ["none", { ...e(null), value: null }]]), band);
   assert.deepEqual(r.grades.map((g) => [g.label, g.hits.map((x) => x.key).join("")]), [["50% to 70%", "hg"], ["40% to 50%", "f"], ["30% to 40%", "e"], ["20% to 30%", "dc"], ["15% to 20%", "ba"]]);
   assert.deepEqual([r.total, r.compared, r.beyond], [8, 10, 1]);
+  assert.deepEqual(gradeFound(["p", "q", "r"].map(h), new Map([["p", { value: null, reason: "Size" }], ["q", { value: null, reason: "Type" }], ["r", { value: null, reason: "Records" }]]), band).not, { type: 1, size: 1, sales: 1 });
 });
 test("radar: other ads are averaged only within the same area, type and size", () => {
   const h = (key, price, o = {}) => ({ key, ask: { title: key, project_name: null, area: "Shah Alam", city: null, state: "Selangor", category: "Double Storey Terrace", storeys: 2, tenure: "Freehold", built_up_sqft: 1600, land_sqft: 1400, asking_price: price, ...o } });

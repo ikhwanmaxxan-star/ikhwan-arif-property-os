@@ -27,9 +27,10 @@ export type Grade = { from: number; label: string; hits: Found[] };
 export function gradeFound(hits: Hit[], sales: Map<string, Estimate>, band: Band) {
   const all: Found[] = [];
   let compared = 0, beyond = 0;
+  const not = { type: 0, size: 0, sales: 0 }; // why the others could not be compared
   for (const h of hits) {
     const sale = sales.get(h.key), d = sale?.discount;
-    if (!sale || sale.value === null || d == null) continue;
+    if (!sale || sale.value === null || d == null) { if (sale) not[sale.reason === "Type" ? "type" : sale.reason === "Size" ? "size" : "sales"]++; continue; }
     compared++;
     if (d > band.most) beyond++; else if (d >= band.min) all.push({ ...h, sale });
   }
@@ -38,7 +39,7 @@ export function gradeFound(hits: Hit[], sales: Map<string, Estimate>, band: Band
     const from = Math.max(g, band.min), to = i ? GRADES[i - 1] : band.most;
     return { from, label: `${from}% to ${to}%`, hits: all.filter((h) => h.sale.discount! >= g && (i === 0 || h.sale.discount! < to)) };
   });
-  return { grades, total: all.length, compared, beyond };
+  return { grades, total: all.length, compared, beyond, not };
 }
 
 const key = (s: string | null) => (s ?? "").toLowerCase().replace(/[^a-z0-9]/g, "");

@@ -1046,21 +1046,25 @@ async function radarFlow() {
   radarListing = p.url();
 
   // NAPIC's published sales, from a stand-in for its site
-  let version = 1, broken = false;
-  const sold = (n, state) => Array.from({ length: n }, (_, i) => `${{ Selangor: "Gombak", "Negeri Sembilan": "Seremban" }[state] ?? state},130,150,,"${klDay(-60 - i).slice(0, 7)}",2 - 2 1/2 Storey Terraced,JALAN ${state} ${i},TAMAN RASMI,Freehold,"RM ${700 + i},000",sq.m,sq.m,`);
+  let version = 1, broken = false, drops = 0;
+  const sold = (n, state, district) => Array.from({ length: n }, (_, i) => `${district ?? { "Negeri Sembilan": "Seremban" }[state] ?? state},130,150,,"${klDay(-60 - i).slice(0, 7)}",2 - 2 1/2 Storey Terraced,JALAN ${district ?? state} ${i},TAMAN RASMI,Freehold,"RM ${700 + i},000",sq.m,sq.m,`);
   const napic = createServer((req, res) => {
     if (broken) { res.statusCode = 503; return res.end(); }
     if (req.url.startsWith("/profile/")) return res.end(JSON.stringify({ allowDataAccess: true, lastPublishDate: version }));
-    const asked = new URL(req.url, "http://x").searchParams.get("State");
+    const { State: asked, District: district } = Object.fromEntries(new URL(req.url, "http://x").searchParams);
+    if (district === "Klang" && drops-- > 0) { res.statusCode = 504; return res.end(); }
     if (asked === "Kuala Lumpur") return res.end("\n"); // as NAPIC does
-    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, asked ?? "Kuala Lumpur")].join("\n"));
+    res.end(['District,Land/Parcel Area,Main Floor Area,Mukim,"Month, Year of Transaction Date",Property Type,Road Name,Scheme Name/Area,Tenure,Transaction Price,Unit,Unit,Unit Level', ...sold(version === 1 ? 5 : 4, asked ?? "Kuala Lumpur", district)].join("\n"));
   }).listen(3997);
   await p.goto("/radar/data", { waitUntil: "networkidle" });
   broken = true; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor();
-  broken = false; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await toast(p, "15 completed sales from NAPIC are ready");
-  await p.getByText(/^15 home sales from the last three years/).waitFor();
+  broken = false; drops = 3; await p.getByRole("button", { name: "Get sales from NAPIC" }).click(); await p.getByText("NAPIC could not be reached").waitFor({ timeout: 30_000 });
+  // A copy that stopped part way is made again when the radar opens, and one dropped request does not stop it
+  drops = 1; await p.goto("/radar"); await p.getByText("55 completed sales from NAPIC are ready").first().waitFor({ timeout: 40_000 });
+  await p.goto("/radar/data", { waitUntil: "networkidle" });
+  await p.getByText(/^55 home sales from the last three years/).waitFor();
   await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "You already have NAPIC's latest sales");
-  version = 2; await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "12 completed sales from NAPIC are ready");
+  version = 2; await p.getByRole("button", { name: "Check for newer sales" }).click(); await toast(p, "44 completed sales from NAPIC are ready");
   await shot(p, "radar-napic");
   await p.goto("/radar"); await card.waitFor();
   await new Promise((r) => napic.close(r) && napic.closeAllConnections());

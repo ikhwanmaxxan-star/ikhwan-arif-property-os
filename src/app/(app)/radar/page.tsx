@@ -62,7 +62,7 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const [profile, official, result] = await Promise.all([getProfile(), supabase.from("market_official").select("records, checked_at").maybeSingle(), supabase.rpc("radar_page", { p_tab: tab, p_discount: min, p_price: max, p_states: state ? [state] : [], p_group: group, p_most: most })]);
   if (result.error) throw new Error(result.error.message);
   if (official.error) throw new Error(official.error.message);
-  const live = profile.is_owner && !profile.demo_mode, due = live && official.data && new Date(official.data.checked_at) < new Date(new Date().getTime() - 864e5);
+  const live = profile.is_owner && !profile.demo_mode, due = live && (!official.data || new Date(official.data.checked_at) < new Date(new Date().getTime() - 864e5)); // no row: the first copy stopped part way
   const { records, counts, rows } = result.data as unknown as RadarPage, costs = readCosts(profile.flip_costs, profile), empty = !records.transactions && !records.asking;
   const [buyers, full] = rows.length ? await Promise.all([openBuyers(), supabase.from("master_listings").select("*").in("id", rows.map((r) => r.id))]) : [[], { data: [], error: null }];
   if (full.error) throw new Error(full.error.message);
