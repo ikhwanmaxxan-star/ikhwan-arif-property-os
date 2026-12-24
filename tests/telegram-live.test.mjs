@@ -139,3 +139,13 @@ test("live search: a search for Semenyih leaves out homes across the state line"
 test("live search: an auction heading is not the home's name", () => {
   for (const top of ["LELONG BANK", "RUMAH LELONG", "Bank Auction", "SUBSALE", "🔨 LELONG 🔨"]) assert.equal(find("puchong", post(`${top}\nContoh Heights Condo, Puchong\nRM 250,000\n850 sqft\n3 bilik`)).good[0].title, "Contoh Heights Condo, Puchong", top);
 });
+
+test("live search: a named block brings only that block, whatever type the agent calls it", () => {
+  const ad = (t) => post(`FOR SALE\n${t}\nRM 250,000\n850 sqft\n3 bilik`);
+  const mine = ["Sri Contoh Apartment, Puchong", "Flat Seri Contoh Puchong", "Condo Sri Contoh Puchong", "SRI CONTOH, Puchong", "APARTMENT MURAH PUCHONG\nSri Contoh"];
+  const others = ["Sri Lain Apartment, Puchong", "Sri Lain Apartment\nDekat Sri Contoh", "Sri Lain Apartment sebelah Sri Contoh", "Sri Lain Apartment\nSpecialist Sri Contoh", "Lain Apartment\nSri Contoh area", "Sri Lain Apartment\nPuchong\nfurnished\nluas\nMRT\nSaya juga ada unit Sri Contoh", "Teres Taman Lain\nSri Contoh"];
+  for (const q of ["Sri Contoh Apartment", "apartment sri contoh", "Sri Contoh"]) {
+    for (const t of mine) assert.deepEqual([find(q, ad(t)).good.length, find(q, ad(t)).check.length], [1, 0], `${q}: ${t}`);
+    for (const t of others) assert.deepEqual([find(q, ad(t)).good.length, find(q, ad(t)).check.length], [0, 0], `${q}: ${t}`);
+  }
+});
