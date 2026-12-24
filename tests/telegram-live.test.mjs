@@ -76,3 +76,33 @@ test("live search: near a place is not in it, even when no other area is given",
   assert.equal(r.good.length, 0);
   assert.match(r.check[0].missing[0], /only mentioned/);
 });
+
+test("live search: a name of two words is found as one name, never as loose words", () => {
+  const p = planSearch("Sri contoh");
+  assert.deepEqual(p.queries, ["sri contoh", "seri contoh", "sricontoh"]);
+  assert.deepEqual([p.intent.terms, p.intent.understood], [[], ["Sri Contoh"]]);
+  const ad = (name, price, more = "") => post(`FOR SALE\n${name}\nRM ${price},000\n775 sqft\n3 bilik 2 bilik air\nFreehold${more}`);
+  const ads = [ad("Apartment Sri Contoh, Bukit Jalil", 300), ad("Apartment Seri Contoh, Bukit Jalil", 301), ad("Pangsapuri #SriContoh Bukit Jalil", 302),
+    ad("Apartment Sri Lain Seksyen 27 Shah Alam", 320, "\nLoan Bank Contoh boleh"), ad("Apartment Sri Rembia, Kajang", 321, "\n5 min to Sri Contoh"), ad("Condo Lain, Bukit Jalil", 322, "\nNear Sri Contoh")];
+  const r = find("Sri contoh", ...ads);
+  assert.deepEqual(r.good.map((h) => h.price).sort(), [300000, 301000, 302000]);
+  assert.equal(r.check.length, 0);
+  assert.deepEqual(find("sri contoh bukit jalil bawah 301k", ...ads).good.map((h) => h.price).sort(), [300000, 301000]);
+  assert.deepEqual(find("Apartment sri contoh", ...ads).good.length, 3);
+});
+
+test("live search: in a post with several homes, only the one with the name", () => {
+  const r = find("sri contoh", post("FOR SALE\n\n1. Apartment Sri Contoh, Cheras\nRM 300,000\n3 bilik 800 sqft\n\n2. Apartment Sri Lain, Cheras\nRM 310,000\n3 bilik 820 sqft"));
+  assert.deepEqual([...r.good, ...r.check].map((h) => h.price), [300000]);
+});
+
+test("live search: names keep their optional Taman, stand next to a place, and leave describing words loose", () => {
+  assert.deepEqual(planSearch("taman sri contoh").queries.slice(0, 2), ["taman sri contoh", "taman seri contoh"]);
+  assert.ok(planSearch("taman sri contoh").names[0].includes("sri contoh"));
+  assert.deepEqual(planSearch("sri contoh mrt").intent.terms.map((t) => t[0]), ["lrt"]);
+  const near = planSearch("contoh heights puchong");
+  assert.deepEqual([near.queries, near.places], [["contoh heights", "contohheights"], [["puchong"]]]);
+  assert.deepEqual(planSearch("shah alam seksyen 27").queries, ["seksyen 27", "section 27", "seksen 27", "sek 27", "seksyen27"]);
+  assert.equal(planSearch("sri contoh atau sri lain").names.length, 1);
+  assert.deepEqual(planSearch("setiawangsa mrt").queries, ["setiawangsa", "setia wangsa"]);
+});

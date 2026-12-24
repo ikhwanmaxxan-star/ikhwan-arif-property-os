@@ -12,7 +12,9 @@ export type Hit = {
 /** What a price is compared on. */
 export type AdFacts = { title: string; project_name: string | null; area: string | null; city: string | null; state: string; category: string | null; storeys: number | null; tenure: string | null; built_up_sqft: number | null; land_sqft: number | null; asking_price: number };
 export type LiveResults = { good: Hit[]; check: Hit[]; gone: number; other: number };
-export type Plan = { intent: SearchIntent; queries: string[]; places: string[][] };
+export type Plan = { intent: SearchIntent; queries: string[]; places: string[][];
+  /** Names of two words or more, such as "Sri Rakyat". Each is a list of spellings, and the words must stand together. */
+  names: string[][] };
 
 const plain = (s: string) => ` ${s.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}']+/gu, " ").trim()} `;
 const has = (low: string, words: string[]) => words.some((w) => low.includes(plain(w)));
@@ -22,6 +24,29 @@ const FILLER = /\b(?:lead|buyer|client|customer|pembeli|penyewa|tenant|ada|saya|
 
 const BY_LENGTH = PLACE_NAMES.flatMap((g) => g.map((w): [string, string[]] => [w, g])).sort((a, b) => b[0].length - a[0].length);
 const at = (q: string, g: string[]) => Math.min(...g.map((w) => plain(q).indexOf(plain(w))).filter((i) => i >= 0));
+
+/** Words that describe a home. They may stand anywhere in the advertisement and are never part of a name. */
+const LOOSE = new Set(("lrt mrt ktm urgent segera desperate cepat firesale bmv lelong auction cantik nego negotiable view lake pool sekolah school masjid surau hospital mall gated guarded new baru cash deposit zero loan " +
+  "tenanted vacant kosong end balcony balkoni lift parking kitchen dapur extended big besar kecil facing").split(" "));
+const OPTIONAL = ["taman", "tmn", "residensi", "residence", "residency"];
+
+/** Takes words that were typed next to each other out of the loose terms, and makes one name of them. `low` has a bar where a known place stood. */
+function takeNames(low: string, terms: string[][]) {
+  const runs: string[][][] = [[]], used = new Set<string[]>();
+  for (const w of low.trim().split(/\s+/)) {
+    const t = LOOSE.has(w) ? undefined : terms.find((x) => x.includes(w));
+    if (t) { runs.at(-1)!.push(t.filter((x) => !x.includes(" "))); used.add(t); } else if (runs.at(-1)!.length) runs.push([]);
+  }
+  const found = runs.filter((r) => r.length > 1);
+  const names = found.map((run) => {
+    const spelled = run.map((x) => (x.includes("sri") || x.includes("seri") ? [x[0], x[0] === "sri" ? "seri" : "sri"] : x));
+    const short = run.length > 2 && OPTIONAL.includes(run[0][0]) ? [spelled, spelled.slice(1)] : [spelled];
+    const all = short.flatMap((s) => s.reduce<string[]>((a, x) => (a.length ? a.flatMap((p) => x.map((w) => `${p} ${w}`)) : x), []));
+    return [...new Set([...all, ...all.map((n) => n.replaceAll(" ", "")).filter((n) => n.length >= 7)])];
+  });
+  const inName = new Set(found.flat().map((x) => x[0]));
+  return { names, terms: terms.filter((t) => !(used.has(t) && inName.has(t[0]))) };
+}
 
 /** Telegram finds words, not prices. It is asked for the place, in each spelling agents use; the rest is checked here. */
 export function planSearch(q: string): Plan {
@@ -34,14 +59,20 @@ export function planSearch(q: string): Plan {
   const named = known.flat().join(" ").split(" ");
   intent.terms = intent.terms.filter((t) => !t.every((w) => w.split(" ").every((x) => named.includes(x))));
   const title = (w: string) => (w.length < 4 ? w.toUpperCase() : w.replace(/\b\w/g, (c) => c.toUpperCase()));
-  const left = intent.terms.map((t) => title(t[0]));
-  intent.understood = [...known.map((g) => title(g[0])), ...left, ...intent.understood.filter((u) => !u.startsWith("“") && !known.some((g) => g.includes(u.toLowerCase())) && !left.some((l) => l.toLowerCase() === u.toLowerCase()))];
-  const places = known.length ? known : intent.terms.length ? [] : intent.places;
+  const taken = takeNames(low, intent.terms);
+  intent.terms = taken.terms;
+  // "Sri Rakyat atau Sri Contoh" means either of them
+  const names = taken.names.length > 1 && / (atau|or) /.test(low) ? [taken.names.flat()] : taken.names;
+  const left = [...taken.names.map((n) => n[0].replace(/\b\w/g, (c) => c.toUpperCase())), ...intent.terms.map((t) => title(t[0]))];
+  intent.understood = [...known.map((g) => title(g[0])), ...left, ...intent.understood.filter((u) => !u.startsWith("“") && !known.some((g) => g.includes(u.toLowerCase())) && !left.some((l) => l.toLowerCase() === u.toLowerCase() || taken.names.some((n) => n[0].split(" ").includes(u.toLowerCase()))))];
+  const places = known.length ? known : intent.terms.length || names.length ? [] : intent.places;
   const spelled = (g: string[]) => g.filter((w) => w.length > 3 || w === "pj").slice(0, 3);
-  const queries = places.length ? places.flatMap(spelled)
+  // A name is the most exact thing to ask for: as typed, in its other spelling, and as one word. Agents write "Seksyen 27" in four ways.
+  const queries = names.length ? taken.names.flatMap((n) => [...n.filter((x) => x.includes(" ")).slice(0, /^se[ck]/.test(n[0]) ? 4 : 2), ...n.filter((x) => !x.includes(" ")).slice(0, 1)])
+    : places.length ? places.flatMap(spelled)
     : intent.terms.length ? [intent.terms.map((t) => t[0]).join(" ")]
     : intent.filters.category?.length ? [intent.filters.category[0]] : [];
-  return { intent, places, queries: [...new Set(queries)].slice(0, 6) };
+  return { intent, places, names, queries: [...new Set(queries)].slice(0, 6) };
 }
 
 export const linkTo = ({ chat, id }: LiveMessage) => (chat.username ? `https://t.me/${chat.username}/${id}` : chat.linkable ? `https://t.me/c/${chat.id}/${id}` : null);
@@ -53,7 +84,7 @@ const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_posit
 const BLOCK = /\b(?:condo\w*|kondo\w*|apartments?|apt|pangsapuri|flat|ppr|studio|soho|serviced? (?:residence|apartment)|residensi|kelumpuk|blok|block|lift)\b/i;
 const NEAR = /\b(?:near(?:by|est)?|close to|next to|dekat|berdekatan|berhampiran|hampir|access(?:ible)?|akses|\d+ ?(?:min\w*|km))\b/i;
 
-export function readHits(messages: LiveMessage[], { intent, places }: Plan): LiveResults {
+export function readHits(messages: LiveMessage[], { intent, places, names }: Plan): LiveResults {
   const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
   const seen = new Map<string, Hit>(), rest = intent.terms;
   const met = new Set<string>();
@@ -80,6 +111,10 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
         || (landed && !v.category && (v.floor_level || BLOCK.test(v.title)))
         || (f.category && v.category && !f.category.includes(v.category)) || CHOICES.some((k) => f[k] && v[k] && !f[k]!.includes(v[k]))
         || rest.some((t) => !has(whole, t))) continue;
+      // A name has to be this advertisement's own. "5 min to Sri Rakyat" is about somewhere else.
+      const lines = names.length ? (drafts.length > 1 ? v.description || v.title : m.text).split("\n").map((l) => l.split(NEAR)[0]).filter((l) => /\p{L}/u.test(l)) : [];
+      const called = plain([v.title, v.project_name, v.full_address, ...lines.slice(0, 6)].filter(Boolean).join(" \n "));
+      if (names.some((x) => !has(called, x) && !has(plain(lines.join(" \n ")), x))) continue;
       used = true;
       if (GONE.includes(v.availability)) { out.gone++; continue; }
       // The name or area says where it is. A place found only further down is often just nearby.
@@ -87,6 +122,7 @@ export function readHits(messages: LiveMessage[], { intent, places }: Plan): Liv
       const missing: string[] = [];
       const here = !places.length || places.some((p) => (has(where, p) && has(own, p)) || p[0] === v.state?.toLowerCase());
       if (!here) missing.push(v.area && !places.some((p) => p[0] === v.area.toLowerCase()) ? `This one is in ${v.area}. The place you want is only mentioned` : "Place is only mentioned, it may be nearby");
+      if (names.some((x) => !has(called, x))) missing.push("The name is only mentioned further down in the post");
       if (price === null) missing.push(rent ? "Rent not stated" : "Price not stated");
       if (f.category && !v.category) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
