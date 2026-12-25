@@ -511,6 +511,26 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"lead_links": {
+                  Row: {
+                    "active": boolean,"created_at": string,"token": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "active"?: boolean,"created_at"?: string,"token": string,"user_id"?: string
+                  }
+                  Update: {
+                    "active"?: boolean,"created_at"?: string,"token"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "lead_links_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: true
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"lead_notes": {
                   Row: {
                     "body": string,"created_at": string,"id": string,"lead_id": string,"updated_at": string,"user_id": string
@@ -1344,6 +1364,12 @@ isOneToOne: false
                            },
 "ad_key":
 { Args: { "p_phone": string,"p_text": string }; Returns: string
+                           },
+"ad_lead":
+{ Args: { "p_about": string,"p_name": string,"p_phone": string,"p_token": string }; Returns: undefined
+                           },
+"ad_page":
+{ Args: { "p_token": string }; Returns: Json
                            },
 "ad_ready":
 { Args: { "m": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']> }; Returns: boolean

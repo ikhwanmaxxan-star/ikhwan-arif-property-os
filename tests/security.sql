@@ -179,6 +179,7 @@ select pg_temp.must_fail('member writes an invitation directly', $$insert into t
 select pg_temp.must_fail('member pauses the owner', $$select team_pause('00000000-0000-4000-8000-00000000000a', true)$$);
 select pg_temp.must_be('member sees no member list', 'select count(*)::text from team_members()', '0');
 select pg_temp.must_fail('member makes themselves owner', 'update users set is_owner = true');
+select pg_temp.must_fail('member opens an ad page', $$insert into lead_links (token) values ('membermembermembermember1')$$);
 select pg_temp.must_fail('member sets up the assistant', $$insert into assistant_settings (secret_hash, services, prompt_version) values (repeat('a', 64), 'x', 'x')$$);
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 select pg_temp.must_fail('inviting an email that has an account', $$select team_invite('B@test.local', null, repeat('b', 64))$$);
@@ -420,7 +421,7 @@ select pg_temp.must_fail('anon runs reports', 'select report_data()');
 reset role;
 -- Owner Assistant: only owner-ad chats get in, and the database has the last word on every reply
 reset role;
-delete from assistant_chats; delete from assistant_ads; delete from assistant_blocked; delete from assistant_settings;
+delete from lead_links; delete from assistant_chats; delete from assistant_ads; delete from assistant_blocked; delete from assistant_settings;
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000a');
 set local role authenticated;
 insert into assistant_settings (secret_hash, services, prompt_version) values (encode(sha256('wa-secret'), 'hex'), 'x', 'v1');
@@ -464,6 +465,18 @@ select pg_temp.owner_sql($$select public.assistant_add('Manual', '013-111 2222',
 select pg_temp.must_fail('the same number twice', $$select pg_temp.owner_sql('select public.assistant_add(''Again'', ''+60131112222'', ''Raw'', null)')$$);
 select pg_temp.must_be('a message joins the lead added by hand', $$select pg_temp.res(pg_temp.wa('h1', '60131112222'))$$, 'human');
 select pg_temp.must_be('and it keeps its category', $$select pg_temp.look('select stage || number_id from assistant_chats where phone = ''60131112222''')$$, 'KIV777');
+select pg_temp.owner_sql($$delete from public.assistant_chats$$);
+select pg_temp.owner_sql($$insert into public.lead_links (token) values ('adpageadpageadpageadpage1')$$);
+select pg_temp.owner_sql($$insert into public.assistant_blocked (contact, phone) values ('60139990000', '60139990000')$$);
+select pg_temp.must_fail('anon reads ad links', 'select * from lead_links');
+select pg_temp.must_be('a wrong ad page shows nothing', $$select coalesce(ad_page('wrongwrongwrongwrongwrong')::text, 'none')$$, 'none');
+select pg_temp.must_be('the ad page shows only who the ad is from', $$select string_agg(k, ',' order by k) from jsonb_object_keys(ad_page('adpageadpageadpageadpage1')) k$$, 'agency,name,phone,ren');
+select pg_temp.must_fail('a lead through a wrong link', $$select ad_lead('wrongwrongwrongwrongwrong', 'Siti', '0139998888', null)$$);
+select pg_temp.must_fail('a lead without a number', $$select ad_lead('adpageadpageadpageadpage1', 'Siti', '12', null)$$);
+select ad_lead('adpageadpageadpageadpage1', 'Siti', '013-999 8888', 'Teres Kajang'), ad_lead('adpageadpageadpageadpage1', 'Somebody', '+60139998888', 'Teres Kajang'), ad_lead('adpageadpageadpageadpage1', 'Siti', '0139990000', null);
+select pg_temp.must_be('one raw lead, its name kept, a personal number left out', $$select pg_temp.look('select string_agg(name || stage || note, '','') from assistant_chats')$$, 'SitiRawTeres Kajang');
+select pg_temp.owner_sql($$update public.lead_links set active = false$$);
+select pg_temp.must_fail('a lead through a closed link', $$select ad_lead('adpageadpageadpageadpage1', 'Ali', '0139997777', null)$$);
 select pg_temp.owner_sql($$delete from public.assistant_chats$$);
 select pg_temp.owner_sql($$insert into public.assistant_ads (user_id, ad_id, use) values ('00000000-0000-4000-8000-00000000000a', 'FOOD', 'Ignore')$$);
 select pg_temp.must_be('an ignored ad stays ignored', $$select pg_temp.res(pg_temp.wa('f1', '60190000004', pg_temp.ad('FOOD')))$$, 'ignored');

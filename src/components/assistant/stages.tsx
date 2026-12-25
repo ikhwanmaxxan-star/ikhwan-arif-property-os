@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { UserPlus } from "lucide-react";
+import { ExternalLink, Link2, UserPlus } from "lucide-react";
 import { toast } from "sonner";
+import { copyText } from "@/components/properties/controls";
 import { AreaField, FormErrors, readForm, SelectField, SubmitButton, TextField, useFormAction } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { NativeSelect } from "@/components/ui/native-select";
 import { addOwnerLead, saveNote, setStage } from "@/lib/actions/assistant";
+import { newAdPage, setAdPage } from "@/lib/actions/ad-page";
 import { OWNER_STAGES } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
@@ -52,5 +54,25 @@ export function AddOwnerLead() {
         </FormErrors>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** The address that goes into the Facebook ad. */
+export function AdPageLink({ url, active, phone }: { url: string | null; active: boolean; phone: boolean }) {
+  const { pending, run } = useFormAction();
+  return (
+    <section aria-label="Link for your Facebook ad" className="mb-5 rounded-2xl bg-brand-soft p-4 text-accent-foreground">
+      <h2 className="font-semibold">Link for your Facebook ad</h2>
+      <p className="mt-0.5 text-[13px]">Put this link in your ad. Whoever taps it leaves a name and number, is recorded here as Raw, then goes to your WhatsApp.</p>
+      <div className="mt-3 flex flex-wrap gap-2">
+        {!url ? <Button disabled={pending} onClick={() => run(newAdPage, () => { toast.success("Link ready"); })}><Link2 />Create link</Button> : <>
+          {active && <><Button onClick={() => copyText(url, "Link copied")}><Link2 />Copy link</Button>
+            <Button asChild variant="outline" className="bg-card"><a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink />Open</a></Button></>}
+          <Button variant="outline" className="bg-card" disabled={pending} onClick={() => run(() => setAdPage(!active), () => { toast.success(active ? "Link closed" : "Link open"); })}>{active ? "Close link" : "Open link again"}</Button>
+        </>}
+      </div>
+      {url && !active && <p className="mt-3 text-sm text-warn">The link is closed. New leads from your ad are not recorded.</p>}
+      {!phone && <p className="mt-3 text-sm text-warn">Add your phone number under Settings, so the page can open your WhatsApp.</p>}
+    </section>
   );
 }

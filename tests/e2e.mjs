@@ -1300,6 +1300,35 @@ async function assistantFlow() {
   await says("60133334444", "Hai", "AD-1");
   await open("/assistant");
   assert.equal(await p.getByRole("link", { name: /Klien Contoh/ }).count(), 0);
+  // The page behind the ad records the lead before WhatsApp opens
+  await p.getByRole("button", { name: "Create link" }).click();
+  await toast(p, "Link ready");
+  const adUrl = await p.getByRole("region", { name: "Link for your Facebook ad" }).getByRole("link", { name: "Open" }).getAttribute("href");
+  const visitor = await newPage(undefined, { viewport: { width: 375, height: 812 } });
+  let opened = "";
+  await visitor.route("https://wa.me/**", (r) => { opened = r.request().url(); return r.fulfill({ body: "WhatsApp" }); });
+  await visitor.goto(adUrl, { waitUntil: "networkidle" });
+  await shot(visitor, "ad-page");
+  await visitor.getByRole("button", { name: "Terus ke WhatsApp" }).click();
+  await visitor.getByText("Sila isi nama anda").waitFor();
+  await visitor.getByLabel("Nama").fill("Puan Contoh Iklan");
+  await visitor.getByLabel("Nombor telefon").fill("013-222 3333");
+  await visitor.getByLabel(/Hartanah/).fill("Teres di Semenyih");
+  await visitor.getByRole("button", { name: "Terus ke WhatsApp" }).click();
+  await visitor.waitForURL(/wa\.me/);
+  assert.match(decodeURIComponent(opened), /saya Puan Contoh Iklan dari iklan Facebook\. Teres di Semenyih/);
+  await open("/assistant?stage=Raw");
+  const row = p.getByRole("listitem").filter({ hasText: "Puan Contoh Iklan" });
+  await row.getByText("From your ad").waitFor();
+  assert.equal(await row.getByRole("link", { name: "Open WhatsApp" }).getAttribute("href"), "https://wa.me/60132223333");
+  await shot(p, "assistant-ad-lead");
+  await p.getByRole("button", { name: "Close link" }).click();
+  await toast(p, "Link closed");
+  await visitor.goto(adUrl);
+  await visitor.getByText("Halaman ini sudah ditutup").waitFor();
+  await visitor.context().close();
+  await open("/assistant");
+  ok("assistant: the page behind the ad records a lead, then opens WhatsApp; a closed page takes none");
   // Categories, and a lead typed in by hand
   await p.getByRole("button", { name: "Add lead" }).click();
   const form = p.getByRole("dialog");

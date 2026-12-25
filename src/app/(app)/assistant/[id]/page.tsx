@@ -50,7 +50,7 @@ export default async function ChatPage({ params }: { params: Promise<{ id: strin
               ))}
             </ul>
           </Panel>}
-          {manual ? <p className="text-sm text-muted-foreground">You added this lead yourself. If this number writes to your business WhatsApp, the messages appear here.</p>
+          {manual ? <p className="text-sm text-muted-foreground">{c.ad_id === "page" ? "This lead came from the page behind your ad." : "You added this lead yourself."} If this number writes to your business WhatsApp, the messages appear here.</p>
             : out ? <p className="text-sm text-muted-foreground">This client asked not to be messaged. If they write again, the chat comes back to you.</p>
             : !open ? <p className="text-sm text-muted-foreground">WhatsApp only allows replies from here within 24 hours of the client&apos;s last message. You can still write from your phone.</p>
             : <Panel>{draft ? <DraftForm key={draft.id} id={draft.id} body={draft.body ?? ""} /> : <ReplyForm chatId={c.id} ai={c.handler === "AI"} />}</Panel>}
