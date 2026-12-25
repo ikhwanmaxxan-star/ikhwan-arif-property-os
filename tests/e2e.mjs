@@ -1309,6 +1309,7 @@ async function assistantFlow() {
   await visitor.route("https://wa.me/**", (r) => { opened = r.request().url(); return r.fulfill({ body: "WhatsApp" }); });
   await visitor.goto(adUrl, { waitUntil: "networkidle" });
   await visitor.getByText("Lebih 8 tahun pengalaman").waitFor();
+  assert.ok(await visitor.locator('img[src="/ikhwan-arif.jpg"]').evaluate((i) => i.naturalWidth > 0), "the photo loads for someone who is signed out");
   await shot(visitor, "ad-page");
   for (const width of [320, 375, 820, 1280]) { await visitor.setViewportSize({ width, height: 900 }); assert.equal(await visitor.evaluate(() => document.documentElement.scrollWidth > innerWidth || [...document.querySelectorAll("main *")].some((e) => e.getBoundingClientRect().right > innerWidth + 1)), false, `ad page at ${width}`); }
   await shot(visitor, "ad-page-wide");
