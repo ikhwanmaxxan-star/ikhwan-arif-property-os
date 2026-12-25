@@ -40,18 +40,18 @@ export function Masthead({ s }: { s: Settings }) {
     const r = e.currentTarget.getBoundingClientRect();
     e.currentTarget.style.setProperty("--scan", `${Math.min(97, Math.max(3, ((e.clientX - r.left) * 100) / r.width))}%`);
   };
-  const facts = [["Syarikat", s.company], ["No. SSM", s.ssm], ["Telefon", s.phone], ["Medsos", s.handle]].filter(([, v]) => v);
-  const copy = async () => { try { await navigator.clipboard.writeText(s.bank_account!); toast.success("No. akaun disalin"); } catch { toast.error("Tak dapat salin. Tekan lama pada nombor untuk salin."); } };
+  const facts = [["Company", s.company], ["SSM no.", s.ssm], ["Phone", s.phone], ["Social media", s.handle]].filter(([, v]) => v);
+  const copy = async () => { try { await navigator.clipboard.writeText(s.bank_account!); toast.success("Account number copied"); } catch { toast.error("Could not copy. Press and hold the number to copy it."); } };
   return (
-    <section aria-label="Tentang syarikat" onPointerMove={move} className="masthead panel mb-10 overflow-hidden">
+    <section lang="en" aria-label="About the company" onPointerMove={move} className="masthead panel mb-10 overflow-hidden">
       <div className="px-6 pt-7 pb-6 sm:px-9 sm:pt-9">
         <p className="wordmark text-[clamp(3.25rem,15vw,7.5rem)]">{wordmark(s.company)}</p>
-        <p className="mt-4 text-lg sm:text-xl">Dimiliki sepenuhnya oleh <span className="font-semibold text-lamp">{OWNER}</span></p>
-        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="maklumat-syarikat" className="btn mt-5 lg:hidden">Maklumat syarikat<ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /></button>
+        <p className="mt-4 text-lg sm:text-xl">Fully owned by <span className="font-semibold text-lamp">{OWNER}</span></p>
+        <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-controls="maklumat-syarikat" className="btn mt-5 lg:hidden">Company details<ChevronDown className={`size-4 transition-transform ${open ? "rotate-180" : ""}`} /></button>
         <dl id="maklumat-syarikat" className={`${open ? "grid" : "hidden"} mt-6 grid-cols-2 gap-x-8 gap-y-4 text-sm lg:flex lg:flex-wrap lg:gap-x-12`}>
           {facts.map(([k, v]) => <div key={k} className="min-w-0"><dt className="text-dim">{k}</dt><dd className="mt-0.5 font-medium break-words">{v}</dd></div>)}
-          {s.bank_account && <div className="col-span-2"><dt className="text-dim">{s.bank_name ?? "Akaun bank"}</dt><dd className="num mt-0.5 flex items-center gap-1 font-medium">{s.bank_account}<button type="button" onClick={copy} aria-label="Salin no. akaun" className="btn btn-icon -my-2.5"><Copy className="size-4" /></button></dd></div>}
-          {s.address && <div className="col-span-2 lg:max-w-sm"><dt className="text-dim">Alamat</dt><dd className="mt-0.5 font-medium break-words whitespace-pre-line">{s.address}</dd></div>}
+          {s.bank_account && <div className="col-span-2"><dt className="text-dim">{s.bank_name ?? "Bank account"}</dt><dd className="num mt-0.5 flex items-center gap-1 font-medium">{s.bank_account}<button type="button" onClick={copy} aria-label="Copy account number" className="btn btn-icon -my-2.5"><Copy className="size-4" /></button></dd></div>}
+          {s.address && <div className="col-span-2 lg:max-w-sm"><dt className="text-dim">Address</dt><dd className="mt-0.5 font-medium break-words whitespace-pre-line">{s.address}</dd></div>}
         </dl>
       </div>
       <div className="relative h-36 sm:h-52" aria-hidden>
