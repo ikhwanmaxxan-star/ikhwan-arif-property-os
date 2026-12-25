@@ -1,7 +1,7 @@
 // Whole flow in a real browser, against an EMPTY local database (npx supabase db reset) and a running app.
 //   APP_URL=http://localhost:3100 SHOTS_DIR=/tmp/shots node tests/e2e.mjs
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -192,6 +192,35 @@ for (const [st, sz, h] of [["Light", "Square", 1080], ["Panels", "Post 4:5", 135
   console.log(`     ${dl.suggestedFilename()} ${codec} ${length}s made in ${Math.round((Date.now() - t0) / 1000)}s`); assert.match(path, /\.mp4$/); assert.equal(codec, "h264"); assert.equal(+w, 1080); assert.equal(+height, h); assert.ok(Math.abs(length - (st === "Blueprint" ? 10 : 8.9)) < 0.1);
 }
 await press("Save to project"); await said("Video saved to the project"); await page.goto(`${one}?tab=video`); await said("project-1-blueprint-story.mp4"); ok("videos are made in three styles as real MP4 files, can be stopped, and save to the project");
+
+// ------------------------------------------------------------ videos with clips and music
+{
+  const make = (...a) => execFileSync("ffmpeg", ["-v", "error", "-y", ...a]), size = (f) => `${tmp}/${f}`;
+  // A tall red clip with a high tone, a wide blue one that turns green after 2 seconds, and a low song.
+  // The tall one is stored on its side with a turn, as phones do: red on top, yellow below.
+  make("-f", "lavfi", "-i", "color=c=yellow:s=640x720:r=30:d=5", "-f", "lavfi", "-i", "color=c=red:s=640x720:r=30:d=5", "-f", "lavfi", "-i", "sine=f=2000:d=5", "-filter_complex", "[0][1]hstack[v]", "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-c:a", "aac", size("side.mp4"));
+  make("-display_rotation", "90", "-i", size("side.mp4"), "-c", "copy", size("tall.mp4"));
+  make("-f", "lavfi", "-i", "color=c=blue:s=1280x720:r=24:d=2", "-f", "lavfi", "-i", "color=c=green:s=1280x720:r=24:d=4", "-filter_complex", "[0][1]concat", "-c:v", "libx264", "-pix_fmt", "yuv420p", size("wide.mov"));
+  make("-f", "lavfi", "-i", "sine=f=200:d=12", "-c:a", "libmp3lame", size("song.mp3")); writeFileSync(size("bad.mp4"), "not a video");
+  await page.goto(`/poster?projek=${one.split("/").pop()}&jenis=video`); await page.locator("canvas[data-ready=true]").waitFor();
+  await page.getByLabel("Attach clips").setInputFiles(size("bad.mp4")); await said("bad.mp4 could not be read");
+  await page.getByLabel("Attach clips").setInputFiles([size("tall.mp4"), size("wide.mov")]); await page.getByLabel("Remove clip 3").waitFor();
+  await page.getByLabel("Move 2 up").click(); await page.getByLabel("Words on 1").fill("Rumah ni kosong 3 tahun"); await page.getByLabel("Words on 3").fill("Dapur baru siap");
+  await page.getByLabel("Start of 3").fill("2.5"); await page.getByLabel("Length of 3").fill("2"); await page.getByRole("checkbox", { name: "Show all of it" }).nth(1).check();
+  await page.getByLabel("Attach a song").setInputFiles(size("song.mp3")); await page.getByLabel("Music volume").waitFor();
+  await page.getByLabel("Turn sound on").click(); await page.waitForTimeout(900); await page.getByLabel("Position in the video").fill("1.5"); await page.waitForTimeout(500); await shot("video-clips");
+  await press("Make video"); await page.getByRole("button", { name: "Download video" }).waitFor({ timeout: 90_000 });
+  const [dl] = await Promise.all([page.waitForEvent("download"), press("Download video")]), path = `${SHOTS ?? tmp}/clips.mp4`; await dl.saveAs(path);
+  const info = JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-of", "json", path])).streams, long = 4 + 5.8 + 2 + 3.6;
+  assert.deepEqual(info.map((x) => x.codec_name).sort(), ["aac", "h264"]); for (const x of info) assert.ok(Math.abs(x.duration - long) < 0.2, `${x.codec_name} ${x.duration}`);
+  const dot = (t, y) => [...execFileSync("ffmpeg", ["-v", "error", "-ss", String(t), "-i", path, "-frames:v", "1", "-vf", `crop=8:8:536:${y},scale=1:1`, "-f", "rawvideo", "-pix_fmt", "rgb24", "-"])];
+  let [r, g, b] = dot(2, 300); assert.ok(r > 180 && g < 60 && b < 60, `first clip ${[r, g, b]}`);
+  [r, g, b] = dot(2, 1010); assert.ok(r > 150 && g > 150 && b < 60, `a turned clip stands upright ${[r, g, b]}`);
+  [r, g, b] = dot(11, 960); assert.ok(g > 90 && r < 60 && b < 60, `second clip starts where it was cut ${[r, g, b]}`);
+  const level = (t, f) => { const e = spawnSync("ffmpeg", ["-hide_banner", "-ss", String(t), "-t", "1", "-i", path, "-vn", "-af", `bandpass=f=${f}:w=60,volumedetect`, "-f", "null", "-"]).stderr.toString(); return Number(/mean_volume: (\S+)/.exec(e)[1]); };
+  assert.ok(level(2, 2000) > level(6, 2000) + 20, "the clip is heard only while it is on"); assert.ok(level(6, 200) > level(2, 200) + 8, "the song drops under the clip"); assert.ok(level(6, 200) > -40, "the song is heard");
+  ok("clips are cut, ordered and captioned, with their own sound over a song that drops under it");
+}
 
 // ------------------------------------------------------------ the rest, added directly
 const uid = sql("select id from auth.users");

@@ -5,7 +5,7 @@ import writeExcelFile from "write-excel-file/universal-single-thread";
 import { workbook } from "../src/lib/excel.ts";
 import { monthName, monthsBack, pay, startLines, DEDUCTIONS, EARNINGS } from "../src/lib/payslip.ts";
 import { backupFiles, clean } from "../src/lib/backup.ts";
-import { MOST, plan } from "../src/lib/reel-plan.ts";
+import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
@@ -135,10 +135,15 @@ test("stored names are shown in English, and typed text is left alone", () => {
   for (const v of [...STATUSES, ...CATEGORIES, ...DOCS, ...TYPES]) assert.equal(en(v) === v, same.has(v), v);
   assert.equal(en("Untuk Dijual"), "For Sale"); assert.equal(en("Pasang jubin"), "Pasang jubin"); assert.equal(en("constructor"), "constructor");
 });
-test("a video pairs photos in order, shows spare after photos, ends on the closing card and fits a Reel", () => {
-  const kinds = (b, a) => plan(b, a, 2.6).scenes.map((s) => s.kind).join(" ");
-  assert.equal(kinds(1, 1), "pair end"); assert.equal(kinds(1, 3), "pair after after end"); assert.equal(kinds(3, 1), "pair end"); assert.equal(kinds(0, 1), "after end"); assert.deepEqual(plan(2, 0, 2.6), { scenes: [], length: 0 });
-  const { scenes, length } = plan(MOST, MOST, 2.6); let at = 0;
-  for (const s of scenes) { assert.ok(Math.abs(s.start - at) < 0.02); at = s.start + s.length; }
-  assert.ok(length <= 30, `${length} seconds`);
+test("a video pairs photos in order, shows spare after photos and ends on the closing card", () => {
+  const kinds = (b, a) => plan(photoShots(b, a), 2.6).scenes.map((s) => s.kind).join(" ");
+  assert.equal(kinds(1, 1), "pair end"); assert.equal(kinds(1, 3), "pair after after end"); assert.equal(kinds(3, 1), "pair end"); assert.equal(kinds(0, 1), "after end"); assert.deepEqual(plan([], 2.6), { scenes: [], length: 0 });
+  assert.ok(plan(photoShots(MOST, MOST), 2.6).length <= 30);
 });
+test("clips take their place in the running order with no gap, and the closing card follows the last step", () => {
+  const { scenes, length } = plan([{ kind: "clip", clip: 1, length: 3.3 }, ...photoShots(1, 2), { kind: "clip", clip: 0, length: CLIP_LENGTH }], 1.5); let at = 0;
+  assert.deepEqual(scenes.map((s) => s.kind), ["clip", "pair", "after", "clip", "end"]); assert.equal(scenes.at(-1).last.clip, 0);
+  for (const s of scenes) { assert.ok(Math.abs(s.start - at) < 0.02); at = s.start + s.length; }
+  assert.ok(Math.abs(length - at) < 0.02);
+});
+test("the order the user set is kept when steps are added or removed", () => { assert.deepEqual(arrange(["c", "a", "b"], ["a", "c", "d"]), ["c", "a", "d"]); assert.deepEqual(arrange([], ["a", "b"]), ["a", "b"]); });
