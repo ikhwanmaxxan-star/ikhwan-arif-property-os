@@ -151,6 +151,8 @@ the addresses listed at the top of `tests/e2e.mjs`.
 
 Answers owners who tap a Click-to-WhatsApp ad, qualifies them into Leads and hands them over. Off until switched on.
 
+**Ad page.** `/w/<token>` is the address for a Facebook ad that leads to a website. It records a name and number as a Raw lead, then opens WhatsApp. It needs none of the settings below.
+
 **Settings (Vercel, never the repository or `.env.production`):** `ANTHROPIC_API_KEY`, `WHATSAPP_API_URL`, `WHATSAPP_API_KEY`, optional `WHATSAPP_KEY_HEADER`,
 `WHATSAPP_VERIFY_TOKEN` and `WHATSAPP_APP_SECRET`, and `TELEGRAM_BOT_TOKEN` for alerts. See `.env.example`. The app shows a checklist under Owner Assistant, Settings.
 

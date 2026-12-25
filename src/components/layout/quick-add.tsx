@@ -14,7 +14,7 @@ export function QuickAdd() {
   return (
     <>
       <DropdownMenu>
-        <DropdownMenuTrigger asChild><Button size="sm"><Plus />New</Button></DropdownMenuTrigger>
+        <DropdownMenuTrigger asChild><Button size="sm" className="bg-gold text-gold-foreground hover:bg-gold/90"><Plus />New</Button></DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-48">
           <DropdownMenuItem asChild><Link href="/properties/new"><Building2 />My property</Link></DropdownMenuItem>
           <DropdownMenuItem asChild><Link href="/master/new"><ListPlus />Master List entry</Link></DropdownMenuItem>

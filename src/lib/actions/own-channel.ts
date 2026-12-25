@@ -29,9 +29,9 @@ export async function startSync(id: string): Promise<Result<SyncStart>> {
   if (!c.username) return fail("Your channel needs a public link.");
   const known: Known = {}, prefix = `u:https://t.me/${c.username.toLowerCase().replace(/[%_\\]/g, "\\$&")}/%`;
   for (let from = 0; ; from += 1000) {
-    const { data, error: e } = await supabase.from("master_listings").select("source_key, description, post_status").like("source_key", prefix).order("id").range(from, from + 999);
+    const { data, error: e } = await supabase.from("master_listings").select("source_key, description, post_status, post_price").like("source_key", prefix).order("id").range(from, from + 999);
     if (e) return dbFail("startSync", e);
-    for (const r of data) known[r.source_key!] = mark(r.description ?? "", r.post_status);
+    for (const r of data) known[r.source_key!] = mark(r.description ?? "", r.post_status, r.post_price);
     if (data.length < 1000) break;
   }
   return { ok: true, data: { title: c.title, username: c.username, readTo: c.read_to, readFrom: c.read_from, known } };

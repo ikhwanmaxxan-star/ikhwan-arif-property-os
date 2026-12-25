@@ -29,6 +29,8 @@ export const LEAD_SOURCES = [
   "Website", "Walk-in", "WhatsApp", "Other",
 ] as const;
 export const CLASSIFICATIONS = ["Hot", "Warm", "Cold"] as const;
+/** Where a lead from an owner ad stands. */
+export const OWNER_STAGES = ["Raw", "KIV", "Genuine", "Pending Inspection", "Available", "Closed / Booked"] as const;
 export const LEAD_STATUSES = [
   "New", "Contacted", "Qualified", "Viewing Arranged", "Negotiation", "Converted", "Lost", "Follow-Up Required",
 ] as const;

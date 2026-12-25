@@ -289,6 +289,18 @@ function readStatus(l: string) {
   return /^(sold|terjual)/i.test(m[1] ?? "") ? "Sold" : /^(rented|disewa)/i.test(m[1] ?? "") ? "Rented" : "Reserved";
 }
 
+/** "RM 1,650,000 ➡️ RM 1,450,000" is one price that was revised. Only the lowest stays, so it is what everything after this reads. */
+export function lowestOfRevised(l: string) {
+  if (!/➡|→|⏩|⇒|->|=>/.test(l) || !/\brm\s*\d/i.test(l) || /sq\.?\s*f|\bsf\b/i.test(l)) return l;
+  const found = [...l.matchAll(/(?:\brm\s*)?(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(k|ribu|million|mil|juta|m)?(?![\w])/gi)].map((m) => ({ m, value: Number(m[1].replace(/,(\d{3})0\b/g, ",$1").replace(/,/g, "")) * (!m[2] ? 1 : /^(k|ribu)$/i.test(m[2]) ? 1000 : 1e6), unit: m[2] }));
+  if (found.length < 2) return l;
+  // "RM 530 ➡️ RM 525K" leaves the K out once; "1,850,0000" above has a zero too many
+  const most = Math.max(...found.map((f) => f.value)), all = found.map((f) => ({ ...f, value: !f.unit && f.value < 1000 && most >= 20_000 ? f.value * 1000 : f.value }));
+  const real = all.filter((f) => f.value >= Math.max(...all.map((x) => x.value)) * 0.4), low = real.reduce((a, b) => (b.value < a.value ? b : a));
+  const first = all[0].m, last = all[all.length - 1].m;
+  return `${l.slice(0, first.index)}RM ${low.value}${l.slice(last.index + last[0].length)}`;
+}
+
 /** What a message says about the unit on top, whether or not the rest of it can be read as a listing. */
 export const topStatus = (text: string) => text.normalize("NFKC").split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l)).slice(0, 8).map(readStatus).find(Boolean);
 
@@ -353,7 +365,7 @@ export function parseListing(raw: string): ListingDraft {
   set("agent_ren", /\b(?:REN|PEA)\s*[:.-]?\s*(\d{4,6})\b/i.exec(text)?.[0].replace(/\s*[:.-]\s*/, " ").toUpperCase());
   set("agent_name", /(?:^|\n)[^\S\n]*(?:\W*\s*)(?:contact|call|hubungi|agent|ejen|negotiator|pm|whatsapp)\s*(?:person|agent|me)?\s*[:\-–]?\s*([A-Za-z][A-Za-z'@/. ]{1,40}?)\s*(?=[\d+(\n,|–-]|$)/i.exec(text)?.[1]?.trim().replace(/^(me|now|us|for.*|at|di)$/i, ""));
 
-  const plain = text.normalize("NFKC").replace(/https?:\S+/g, " ").replace(phoneRe, " ").replace(/\b(?:REN|PEA|E|VE)\s*[:.-]?\s*\d{4,6}\b/gi, " ").replace(/[^\S\n]+/g, " ");
+  const plain = text.normalize("NFKC").replace(/https?:\S+/g, " ").replace(phoneRe, " ").replace(/\b(?:REN|PEA|E|VE)\s*[:.-]?\s*\d{4,6}\b/gi, " ").replace(/[^\S\n]+/g, " ").split("\n").map(lowestOfRevised).join("\n");
   // The crosses in "SOLD ❌ …" are cleaned away below, so the status lines are found first
   const letters = (l: string) => l.replace(/[^\p{L}\p{N}\s.,:;/&()'+\-–%@×x*]/gu, " ").replace(/\s+/g, " ").trim();
   const lines = plain.split("\n").map(letters).filter(Boolean), statuses = new Set(plain.split("\n").filter(readStatus).map(letters));

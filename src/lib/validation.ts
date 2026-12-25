@@ -35,7 +35,7 @@ const url = z.preprocess(
 const email = z.preprocess(blank, z.email("Enter a valid email address").max(200).nullable());
 const validPhone = (v: string) => /^[0-9+()\s-]+$/.test(v) && /^\d{8,15}$/.test(normalizePhone(v));
 const phone = z.preprocess(blank, z.string().trim().max(30).refine(validPhone, "Enter a valid phone number").nullable());
-const requiredPhone = z.preprocess(
+export const requiredPhone = z.preprocess(
   (v) => (typeof v === "string" ? v.trim() : ""),
   z.string().min(1, "Phone number is required").max(30).refine((v) => !v || validPhone(v), "Enter a valid phone number, e.g. 012-345 6789"),
 );
