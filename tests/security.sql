@@ -455,9 +455,16 @@ select pg_temp.must_fail('anon writes a manual reply', $$select assistant_write(
 select pg_temp.must_be('a personal chat is ignored', $$select pg_temp.res(pg_temp.wa('p1', '60190000001'))$$, 'ignored');
 select pg_temp.must_be('and leaves no trace', $$select pg_temp.look('select (select count(*) from assistant_chats) || ''/'' || (select count(*) from assistant_messages) || ''/'' || (select count(*) from assistant_ads)')$$, '0/0/0');
 select pg_temp.must_be('an unmarked ad waits', $$select r ->> 'result' || (r ->> 'first') from pg_temp.wa('n1', '60190000002', pg_temp.ad('A1')) r$$, 'new_adtrue');
-select pg_temp.must_be('its next chat is only counted', $$select r ->> 'result' || (r ->> 'first') from pg_temp.wa('n2', '60190000003', pg_temp.ad('A1')) r$$, 'new_adfalse');
-select pg_temp.must_be('no message of an unmarked ad is kept', $$select pg_temp.look('select chats || ''/'' || (select count(*) from assistant_messages) from assistant_ads')$$, '2/0');
+select pg_temp.must_be('its next chat too', $$select r ->> 'result' || (r ->> 'first') from pg_temp.wa('n2', '60190000003', pg_temp.ad('A1')) r$$, 'new_adfalse');
+select pg_temp.must_be('leads of an unmarked ad are kept, unanswered', $$select pg_temp.look('select chats || ''/'' || (select count(*) from assistant_messages) || (select min(handler || stage) from assistant_chats) from assistant_ads')$$, '2/2HumanRaw');
 select pg_temp.owner_sql($$update public.assistant_ads set use = 'Owner'$$);
+select pg_temp.must_be('marking the ad lets the assistant answer them', $$select pg_temp.look('select string_agg(distinct handler || coalesce(handler_reason, ''-''), '','') from assistant_chats')$$, 'AI-');
+select pg_temp.must_fail('anon adds an owner lead', $$select assistant_add('x', '0131112222', 'Raw', null)$$);
+select pg_temp.owner_sql($$select public.assistant_add('Manual', '013-111 2222', 'KIV', null)$$);
+select pg_temp.must_fail('the same number twice', $$select pg_temp.owner_sql('select public.assistant_add(''Again'', ''+60131112222'', ''Raw'', null)')$$);
+select pg_temp.must_be('a message joins the lead added by hand', $$select pg_temp.res(pg_temp.wa('h1', '60131112222'))$$, 'human');
+select pg_temp.must_be('and it keeps its category', $$select pg_temp.look('select stage || number_id from assistant_chats where phone = ''60131112222''')$$, 'KIV777');
+select pg_temp.owner_sql($$delete from public.assistant_chats$$);
 select pg_temp.owner_sql($$insert into public.assistant_ads (user_id, ad_id, use) values ('00000000-0000-4000-8000-00000000000a', 'FOOD', 'Ignore')$$);
 select pg_temp.must_be('an ignored ad stays ignored', $$select pg_temp.res(pg_temp.wa('f1', '60190000004', pg_temp.ad('FOOD')))$$, 'ignored');
 select pg_temp.must_be('an owner ad opens a chat', $$select pg_temp.res(pg_temp.wa('m1', '60137770002', pg_temp.ad('A1')))$$, 'stored');

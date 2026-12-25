@@ -59,7 +59,7 @@ export async function handleEvent(deps: Deps, event: ReturnType<typeof readWebho
   const p_event = event.kind === "message" ? { ...event, opt_out: isOptOut(event.text ?? "") } : event;
   const r = (await deps.rpc("assistant_receive", { p_event })) as Received;
   if (r.alert) return () => tell(deps, r.chat_id ?? null, [r.alert!]);
-  if (r.result === "new_ad" && r.first) return () => tell(deps, null, ["A new ad brought a chat. Mark it as an owner ad or ignore it."]);
+  if (r.result === "new_ad" && r.first) return () => tell(deps, null, ["A new ad brought a lead. Mark the ad as an owner ad or ignore it."]);
   if (r.result === "stored" && r.chat_id && r.message_id) return () => runTurn(deps, r.chat_id!, r.message_id!);
   return null;
 }

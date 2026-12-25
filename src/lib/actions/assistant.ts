@@ -11,11 +11,11 @@ import { EMPTY_FACTS, isOptOut, scoreOf, type Facts } from "@/lib/assistant/rule
 import { play, SCENARIOS } from "@/lib/assistant/scenarios";
 import { answer } from "@/lib/assistant/turn";
 import { registerWebhook, sendText, whatsappReady } from "@/lib/assistant/whatsapp";
-import { CATEGORIES, TIMELINES } from "@/lib/constants";
+import { CATEGORIES, OWNER_STAGES, TIMELINES } from "@/lib/constants";
 import { formatDateTime, fromLocalInput } from "@/lib/format";
 import { requireOwner } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
-import { uuid } from "@/lib/validation";
+import { requiredPhone, uuid } from "@/lib/validation";
 import { dbFail, fail, invalid } from "./helpers";
 
 type Fail = Extract<Result, { ok: false }>;
@@ -155,6 +155,35 @@ export async function handBack(chatId: string): Promise<Result> {
   const { data, error } = await supabase.from("assistant_chats").update({ handler: "AI", handler_reason: null }).eq("id", chatId).eq("handler", "Human").select("id");
   if (error) return dbFail("handBack", error);
   return data.length ? done() : fail("This client asked not to be messaged.");
+}
+
+const noteSchema = z.string().trim().max(2000).transform((v) => v || null);
+
+export async function addOwnerLead(input: unknown): Promise<Result> {
+  const p = z.object({ name: z.string().trim().min(2, "Name is required").max(160), phone: requiredPhone, stage: z.enum(OWNER_STAGES), note: noteSchema }).safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const { supabase } = await requireOwner();
+  const { error } = await supabase.rpc("assistant_add", { p_name: p.data.name, p_phone: p.data.phone, p_stage: p.data.stage, p_note: p.data.note as string });
+  return error ? why("addOwnerLead", error) : done();
+}
+
+export async function setStage(chatId: string, stage: unknown): Promise<Result> {
+  const p = z.enum(OWNER_STAGES).safeParse(stage);
+  if (bad(chatId) || !p.success) return fail("Choose a category.");
+  const { supabase } = await requireOwner();
+  const { data, error } = await supabase.from("assistant_chats").update({ stage: p.data }).eq("id", chatId).select("id");
+  if (error) return dbFail("setStage", error);
+  return data.length ? done() : fail("Lead not found.");
+}
+
+export async function saveNote(chatId: string, input: unknown): Promise<Result> {
+  const p = z.object({ note: noteSchema }).safeParse(input);
+  if (bad(chatId)) return fail("Lead not found.");
+  if (!p.success) return invalid(p.error);
+  const { supabase } = await requireOwner();
+  const { data, error } = await supabase.from("assistant_chats").update({ note: p.data.note }).eq("id", chatId).select("id");
+  if (error) return dbFail("saveNote", error);
+  return data.length ? done() : fail("Lead not found.");
 }
 
 export async function markPersonal(chatId: string): Promise<Result> {

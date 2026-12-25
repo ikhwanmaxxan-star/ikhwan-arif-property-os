@@ -137,14 +137,14 @@ isOneToOne: false
                   ]
                 },"assistant_chats": {
                   Row: {
-                    "ad_id": string,"appointment": string,"claimed_id": string | null,"click_id": string | null,"contact": string,"created_at": string,"facts": NonNullable<Json>,"handler": string,"handler_reason": string | null,"id": string,"last_in_at": string,"last_in_id": string | null,"lead_id": string | null,"name": string | null,"number_id": string,"phone": string | null,"score": string | null,"user_id": string,"written": NonNullable<Json>
+                    "ad_id": string,"appointment": string,"claimed_id": string | null,"click_id": string | null,"contact": string,"created_at": string,"facts": NonNullable<Json>,"handler": string,"handler_reason": string | null,"id": string,"last_in_at": string,"last_in_id": string | null,"lead_id": string | null,"name": string | null,"note": string | null,"number_id": string,"phone": string | null,"score": string | null,"stage": string,"user_id": string,"written": NonNullable<Json>
                   }
                   ComputedFields: never
                   Insert: {
-                    "ad_id": string,"appointment"?: string,"claimed_id"?: string | null,"click_id"?: string | null,"contact": string,"created_at"?: string,"facts"?: NonNullable<Json>,"handler"?: string,"handler_reason"?: string | null,"id"?: string,"last_in_at": string,"last_in_id"?: string | null,"lead_id"?: string | null,"name"?: string | null,"number_id": string,"phone"?: string | null,"score"?: string | null,"user_id"?: string,"written"?: NonNullable<Json>
+                    "ad_id": string,"appointment"?: string,"claimed_id"?: string | null,"click_id"?: string | null,"contact": string,"created_at"?: string,"facts"?: NonNullable<Json>,"handler"?: string,"handler_reason"?: string | null,"id"?: string,"last_in_at": string,"last_in_id"?: string | null,"lead_id"?: string | null,"name"?: string | null,"note"?: string | null,"number_id": string,"phone"?: string | null,"score"?: string | null,"stage"?: string,"user_id"?: string,"written"?: NonNullable<Json>
                   }
                   Update: {
-                    "ad_id"?: string,"appointment"?: string,"claimed_id"?: string | null,"click_id"?: string | null,"contact"?: string,"created_at"?: string,"facts"?: NonNullable<Json>,"handler"?: string,"handler_reason"?: string | null,"id"?: string,"last_in_at"?: string,"last_in_id"?: string | null,"lead_id"?: string | null,"name"?: string | null,"number_id"?: string,"phone"?: string | null,"score"?: string | null,"user_id"?: string,"written"?: NonNullable<Json>
+                    "ad_id"?: string,"appointment"?: string,"claimed_id"?: string | null,"click_id"?: string | null,"contact"?: string,"created_at"?: string,"facts"?: NonNullable<Json>,"handler"?: string,"handler_reason"?: string | null,"id"?: string,"last_in_at"?: string,"last_in_id"?: string | null,"lead_id"?: string | null,"name"?: string | null,"note"?: string | null,"number_id"?: string,"phone"?: string | null,"score"?: string | null,"stage"?: string,"user_id"?: string,"written"?: NonNullable<Json>
                   }
                   Relationships: [
                     {
@@ -1350,6 +1350,9 @@ isOneToOne: false
                            },
 "agent_list":
 { Args: { "p_due": boolean,"p_limit": number,"p_offset": number,"p_query": string }; Returns: Json
+                           },
+"assistant_add":
+{ Args: { "p_name": string,"p_note": string,"p_phone": string,"p_stage": string }; Returns: string
                            },
 "assistant_alert_info":
 { Args: { "p_chat": string,"p_secret": string }; Returns: Json

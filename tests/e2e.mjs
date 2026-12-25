@@ -1209,11 +1209,13 @@ async function assistantFlow() {
 
   assert.equal(await says("60131110000", "Mak, dah makan?"), 200);
   await open("/assistant");
-  await p.getByText("No conversations yet").waitFor();
+  await p.getByText("No leads yet").waitFor();
   assert.equal(await says("60131112222", "Salam", "AD-1"), 200);
   await open("/assistant");
   await p.getByText("Nak jual rumah?").waitFor();
-  await p.getByText("No conversations yet").waitFor();
+  // The lead is kept at once, but nothing answers it before the ad is marked
+  await p.getByRole("link", { name: /Aminah Contoh/ }).getByText("From a new ad").waitFor();
+  await p.getByRole("link", { name: /^1\s*Raw$/ }).waitFor();
   await mode("Live").click();
   await toast(p, "Mark an owner ad first");
   await p.getByRole("button", { name: "Owner ad" }).click();
@@ -1298,6 +1300,31 @@ async function assistantFlow() {
   await says("60133334444", "Hai", "AD-1");
   await open("/assistant");
   assert.equal(await p.getByRole("link", { name: /Klien Contoh/ }).count(), 0);
+  // Categories, and a lead typed in by hand
+  await p.getByRole("button", { name: "Add lead" }).click();
+  const form = p.getByRole("dialog");
+  await form.getByLabel("Name").fill("Encik Contoh Manual");
+  await form.getByLabel("Phone number").fill("013-555 6666");
+  await form.getByLabel("Note").fill("Teres contoh di Kajang");
+  await form.getByRole("button", { name: "Save lead" }).click();
+  await toast(p, "Lead added");
+  await p.getByLabel("Category of Encik Contoh Manual").selectOption("Genuine");
+  await toast(p, "Encik Contoh Manual: Genuine");
+  await p.getByRole("link", { name: /^1\s*Genuine$/ }).click();
+  await p.getByText("Showing Genuine").waitFor();
+  assert.equal(await p.getByRole("link", { name: /Aminah Contoh/ }).count(), 0);
+  await shot(p, "assistant-stages");
+  await p.getByRole("link", { name: /Encik Contoh Manual/ }).click();
+  await p.getByLabel("Note").fill("Nak jual cepat");
+  await p.getByRole("button", { name: "Save note" }).click();
+  await toast(p, "Note saved");
+  await p.getByLabel("Category of Encik Contoh Manual").selectOption("Closed / Booked");
+  await toast(p, "Encik Contoh Manual: Closed / Booked");
+  await says("60135556666", "Salam, ini saya"); // the same number on WhatsApp joins the lead
+  await p.reload({ waitUntil: "networkidle" });
+  await p.getByText("Salam, ini saya").waitFor();
+  assert.equal(await p.getByLabel("Note").inputValue(), "Nak jual cepat");
+  ok("assistant: leads by category, one added by hand, WhatsApp messages join it");
   ok("assistant: meeting accepted into the calendar, lead linked, personal chat deleted for good");
 
   await open("/assistant/settings");
