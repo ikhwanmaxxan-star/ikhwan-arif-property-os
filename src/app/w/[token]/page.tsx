@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Award, BadgeCheck, Building2, MapPin, ShieldCheck } from "lucide-react";
+import { PixelCity } from "@/components/assistant/pixel-city";
 import { AdForm } from "@/components/assistant/ad-form";
 import { createClient } from "@/lib/supabase/server";
 
@@ -36,8 +37,8 @@ export default async function AdPage({ params }: Props) {
   return (
     <div lang="ms" className="dark relative isolate min-h-dvh overflow-hidden bg-[#070d1c] text-foreground">
       <div aria-hidden className="absolute inset-0 -z-10 bg-[linear-gradient(rgb(143_178_255/0.07)_1px,transparent_1px),linear-gradient(90deg,rgb(143_178_255/0.07)_1px,transparent_1px)] mask-[radial-gradient(ellipse_at_top,black_20%,transparent_70%)] bg-size-[44px_44px]" />
-      <div aria-hidden className="absolute -top-40 left-1/2 -z-10 size-[36rem] -translate-x-1/2 rounded-full bg-[radial-gradient(circle,rgb(45_98_255/0.45),transparent_65%)]" />
-      <main className="mx-auto grid max-w-5xl gap-x-14 gap-y-7 px-5 pt-9 pb-12 lg:grid-cols-2 lg:pt-20">
+      <PixelCity className="absolute inset-x-0 top-0 -z-10 h-[220px] w-full mask-[linear-gradient(black_88%,transparent)] lg:h-[330px]" />
+      <main className="mx-auto grid max-w-5xl gap-x-14 gap-y-7 px-5 pt-[136px] pb-12 lg:grid-cols-2 lg:pt-[230px]">
         <header className="text-center lg:text-left">
           <div className="mx-auto w-fit rounded-full bg-linear-to-br from-gold via-brand to-transparent p-[2px] shadow-[0_0_40px_rgb(143_178_255/0.35)] lg:mx-0">{/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/ikhwan-arif.jpg" alt={owner.name} width={480} height={480} fetchPriority="high" className="size-32 rounded-full border-4 border-[#0c1730] bg-[#0c1730] object-cover lg:size-40" /></div>

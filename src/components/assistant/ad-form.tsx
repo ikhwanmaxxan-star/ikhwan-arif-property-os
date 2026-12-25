@@ -12,7 +12,7 @@ export function AdForm({ token, owner, phone }: { token: string; owner: string; 
   const { pending, errors, run } = useFormAction();
   const [chat, setChat] = useState<string | null>(null);
   if (chat !== null) return (
-    <div role="status" className="rounded-3xl border border-white/15 bg-[#101b36]/80 shadow-[0_24px_70px_-20px_rgb(45_98_255/0.55)] p-6 text-center">
+    <div role="status" className="rounded-3xl border border-white/15 bg-[#101b36]/95 shadow-[0_24px_70px_-20px_rgb(45_98_255/0.55)] p-6 text-center">
       <CheckCircle2 className="mx-auto size-9 text-ok" /><p className="mt-3 text-lg font-bold">Terima kasih!</p>
       <p className="mt-1 text-sm text-muted-foreground">{chat ? "WhatsApp akan terbuka. Kalau tidak, tekan butang di bawah." : `${owner} akan hubungi anda.`}</p>
       {chat && <Button asChild className="mt-5 h-13 w-full rounded-xl bg-gold text-base font-bold text-gold-foreground hover:bg-gold/90"><a href={chat}><MessageCircle />Buka WhatsApp</a></Button>}
@@ -20,7 +20,7 @@ export function AdForm({ token, owner, phone }: { token: string; owner: string; 
   );
   return (
     <FormErrors errors={errors}>
-      <form noValidate className="space-y-4 rounded-3xl border border-white/15 bg-[#101b36]/80 shadow-[0_24px_70px_-20px_rgb(45_98_255/0.55)] p-5 sm:p-7 [&_input]:h-12 [&_input]:rounded-xl [&_input]:text-base" onSubmit={(e) => {
+      <form noValidate className="space-y-4 rounded-3xl border border-white/15 bg-[#101b36]/95 shadow-[0_24px_70px_-20px_rgb(45_98_255/0.55)] p-5 sm:p-7 [&_input]:h-12 [&_input]:rounded-xl [&_input]:text-base" onSubmit={(e) => {
         e.preventDefault();
         const v = readForm(e.currentTarget), about = String(v.about ?? "").trim();
         run(() => sendAdLead(token, v), () => {
