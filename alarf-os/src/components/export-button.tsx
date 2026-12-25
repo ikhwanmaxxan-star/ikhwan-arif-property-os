@@ -13,11 +13,11 @@ export function ExportButton({ className = "btn" }: { className?: string }) {
       const r = await fetch("/eksport");
       if (!r.ok || !r.headers.get("content-type")?.includes("spreadsheet")) throw new Error(`${r.status}`);
       const url = URL.createObjectURL(await r.blob()), a = document.createElement("a");
-      a.href = url; a.download = `al-arf-rekod-${today()}.xlsx`; document.body.append(a); a.click(); a.remove();
+      a.href = url; a.download = `al-arf-records-${today()}.xlsx`; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 60_000);
-      toast.success("Fail Excel dah dimuat turun");
-    } catch (e) { console.warn(e); toast.error("Fail Excel gagal dibuat. Semak internet, atau log masuk semula."); }
+      toast.success("Excel file downloaded");
+    } catch (e) { console.warn(e); toast.error("The Excel file could not be made. Check your internet, or log in again."); }
     finally { setBusy(false); }
   };
-  return <button type="button" className={className} disabled={busy} onClick={get}><FileSpreadsheet className="size-4" />{busy ? "Menyediakan…" : "Muat turun Excel"}</button>;
+  return <button type="button" className={className} disabled={busy} onClick={get}><FileSpreadsheet className="size-4" />{busy ? "Preparing…" : "Download Excel"}</button>;
 }

@@ -5,7 +5,8 @@ import writeExcelFile from "write-excel-file/universal-single-thread";
 import { workbook } from "../src/lib/excel.ts";
 import { monthName, monthsBack, pay, startLines, DEDUCTIONS, EARNINGS } from "../src/lib/payslip.ts";
 import { backupFiles, clean } from "../src/lib/backup.ts";
-import { budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { en } from "../src/lib/words.ts";
+import { CATEGORIES, DOCS, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
@@ -45,7 +46,7 @@ test("agreements are flagged from 60 days before they end, unless the house is s
   assert.deepEqual(f({ agreement_end: "2027-01-30", poa_end: "2026-12-08" }), [["Power of attorney", 7], ["Agreement", 60]]);
   assert.deepEqual(f({ agreement_end: "2027-01-31" }), []); assert.deepEqual(f({ poa_end: "2026-11-28" }), [["Power of attorney", -3]]);
   assert.deepEqual(expiries([sold({ poa_end: "2026-12-02" })], "2026-12-01"), []);
-  assert.equal(leftText(-3), "dah tamat 3 hari lepas"); assert.equal(leftText(0), "tamat hari ini"); assert.equal(leftText(7), "tamat dalam 7 hari");
+  assert.equal(leftText(-3), "ended 3 days ago"); assert.equal(leftText(0), "ends today"); assert.equal(leftText(7), "ends in 7 days");
 });
 test("renovation budget: near from 80%, over only when passed", () => {
   const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });
@@ -57,12 +58,12 @@ test("the Excel file keeps text as text and leaves estimates out of real profit"
   const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], staff: [], payslips: [], on: "2026-12-23" }), [, projects, , , owners] = book;
   assert.ok((await writeExcelFile(book).toArrayBuffer()).byteLength > 5000);
   const col = (t) => projects.data[0].findIndex((c) => c.value === t);
-  assert.equal(projects.data[1][col("Untung sebenar (RM)")].value, 70000); assert.equal(projects.data[2][col("Untung sebenar (RM)")], null); assert.equal(projects.data[2][col("Anggaran untung (RM)")].value, 50000);
+  assert.equal(projects.data[1][col("Actual profit (RM)")].value, 70000); assert.equal(projects.data[2][col("Actual profit (RM)")], null); assert.equal(projects.data[2][col("Estimated profit (RM)")].value, 50000);
   assert.equal(owners.data[1][0].type, String); assert.equal(owners.data[1][1].value, "0120000001");
 });
 test("voucher numbers and amounts in words", () => {
-  const w = (n) => inWords(n).replace(/^Ringgit Malaysia | sahaja$/g, "");
-  for (const [n, t] of [[10000, "sepuluh ribu"], [70000, "tujuh puluh ribu"], [1000, "seribu"], [1100, "seribu seratus"], [11, "sebelas"], [15.5, "lima belas dan lima puluh sen"], [12345.67, "dua belas ribu tiga ratus empat puluh lima dan enam puluh tujuh sen"], [1001000, "satu juta seribu"], [101000, "seratus satu ribu"], [0.05, "lima sen"], [8.2, "lapan dan dua puluh sen"]]) assert.equal(w(n), t);
+  const w = (n) => inWords(n).replace(/^Ringgit Malaysia | only$/g, "");
+  for (const [n, t] of [[10000, "ten thousand"], [70000, "seventy thousand"], [1000, "one thousand"], [1100, "one thousand one hundred"], [11, "eleven"], [15.5, "fifteen and fifty sen"], [12345.67, "twelve thousand three hundred forty-five and sixty-seven sen"], [1001000, "one million one thousand"], [101000, "one hundred one thousand"], [0.05, "five sen"], [8.2, "eight and twenty sen"], [0, "zero"]]) assert.equal(w(n), t);
   assert.equal(pv(7), "PV-0007"); assert.equal(pv(12345), "PV-12345");
 });
 test("a sale moves from booking to money received, and cash buyers can skip the loan", () => {
@@ -80,7 +81,7 @@ test("backup names are safe, unique and never drop a file", () => {
   assert.equal(clean('a/b\\c:"d"?. '), "a b c d");
   const e = { category: "Renovasi", spent_on: "2026-01-02", amount: 10, paid_to: "A/B", receipt_path: "u/p/x.pdf" };
   const f = backupFiles({ project: { id: "i", no: 1, name: "Blok A/2" }, expenses: [{ ...e, receipt: "https://x" }, e], media: [], docs: [], vouchers: [] });
-  assert.deepEqual(f.map((x) => x.name), ["Projek 1 - Blok A 2/Resit/01 2026-01-02 Renovasi RM10.00 A B.pdf", "Projek 1 - Blok A 2/Resit/02 2026-01-02 Renovasi RM10.00 A B.pdf"]); assert.equal(f[1].url, "");
+  assert.deepEqual(f.map((x) => x.name), ["Project 1 - Blok A 2/Receipts/01 2026-01-02 Renovation RM10.00 A B.pdf", "Project 1 - Blok A 2/Receipts/02 2026-01-02 Renovation RM10.00 A B.pdf"]); assert.equal(f[1].url, "");
 });
 test("days to sell", () => {
   assert.equal(daysToSell(sold()), 23);
@@ -93,7 +94,7 @@ test("days to sell", () => {
   assert.equal(daysToSell(sold({ sold_date: "2026-04-01" })), 0);
   assert.equal(daysToSell(sold({ listed_date: null, deal_date: null })), null);
   assert.equal(daysToSell(p({ sold_date: "2026-04-01" })), null);
-  assert.equal(daysText(0), "Hari yang sama"); assert.equal(daysText(23), "23 hari");
+  assert.equal(daysText(0), "Same day"); assert.equal(daysText(23), "23 days"); assert.equal(daysText(1), "1 day");
 });
 test("typed amounts", () => {
   assert.equal(readRM("RM 12,500.50"), 12500.5); assert.equal(readRM("1200"), 1200);
@@ -116,14 +117,20 @@ test("whatsapp links and dates", () => {
 test("the caption never claims a sale that has not happened, and never shows cost or profit", () => {
   const s = { company: "Al-Arf Sdn. Bhd.", phone: "012-345 6789", handle: null };
   const c = caption(sold(), s, 23, false);
-  assert.match(c, /TERJUAL/); assert.match(c, /23 hari/); assert.doesNotMatch(c, /320|250|70,000/);
+  assert.match(c, /SOLD/); assert.match(c, /23 days/); assert.doesNotMatch(c, /320|250|70,000/);
   assert.match(caption(sold(), s, 23, true), /RM320,000/);
-  assert.match(caption(sold(), s, 0, false), /hari yang sama/);
-  assert.doesNotMatch(caption(p(), s, null, true), /terjual/i);
+  assert.match(caption(sold(), s, 0, false), /the same day/);
+  assert.doesNotMatch(caption(p(), s, null, true), /sold/i);
+  const ms = caption(sold(), s, 23, true, "ms"); assert.match(ms, /TERJUAL/); assert.match(ms, /23 hari/); assert.match(ms, /Harga jual: RM320,000/); assert.doesNotMatch(caption(p(), s, null, true, "ms"), /terjual/i);
 });
 test("payslip sums, months and last month's lines", () => {
   assert.deepEqual(pay(2000, [{ label: "Elaun", amount: 200.1 }, { label: "Komisen", amount: 0.2 }], [{ label: "KWSP", amount: 242 }]), { gross: 2200.3, deducted: 242, net: 1958.3 });
-  assert.equal(monthName("2026-12-01"), "Disember 2026"); assert.deepEqual(monthsBack("2027-02-24", 3), ["2027-02-01", "2027-01-01", "2026-12-01"]);
-  assert.deepEqual(startLines(EARNINGS, [{ label: "Elaun", amount: 200 }, { label: "Komisen", amount: 900 }, { label: "Bonus", amount: 500 }]).map((l) => l.label + l.amount), ["Elaun200", "Komisen", "Kerja lebih masa", "Bonus"]);
-  assert.equal(startLines(DEDUCTIONS, [{ label: "KWSP (EPF)", amount: 242 }])[0].amount, "242");
+  assert.equal(monthName("2026-12-01"), "December 2026"); assert.deepEqual(monthsBack("2027-02-24", 3), ["2027-02-01", "2027-01-01", "2026-12-01"]);
+  assert.deepEqual(startLines(EARNINGS, [{ label: "Elaun", amount: 200 }, { label: "Komisen", amount: 900 }, { label: "Bonus", amount: 500 }]).map((l) => l.label + l.amount), ["Allowance200", "Commission", "Overtime", "Bonus"]);
+  assert.equal(startLines(DEDUCTIONS, [{ label: "KWSP (EPF)", amount: 242 }])[0].amount, "242", "payslips made before the change to English still carry over");
+});
+test("stored names are shown in English, and typed text is left alone", () => {
+  const same = new Set(["Deal", "Reno", "Mutual agreement", "Power of attorney", "Apartment", "Flat", "Townhouse", "Semi-D"]);
+  for (const v of [...STATUSES, ...CATEGORIES, ...DOCS, ...TYPES]) assert.equal(en(v) === v, same.has(v), v);
+  assert.equal(en("Untuk Dijual"), "For Sale"); assert.equal(en("Pasang jubin"), "Pasang jubin"); assert.equal(en("constructor"), "constructor");
 });

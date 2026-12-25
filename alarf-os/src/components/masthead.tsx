@@ -43,7 +43,7 @@ export function Masthead({ s }: { s: Settings }) {
   const facts = [["Company", s.company], ["SSM no.", s.ssm], ["Phone", s.phone], ["Social media", s.handle]].filter(([, v]) => v);
   const copy = async () => { try { await navigator.clipboard.writeText(s.bank_account!); toast.success("Account number copied"); } catch { toast.error("Could not copy. Press and hold the number to copy it."); } };
   return (
-    <section lang="en" aria-label="About the company" onPointerMove={move} className="masthead panel mb-10 overflow-hidden">
+    <section aria-label="About the company" onPointerMove={move} className="masthead panel mb-10 overflow-hidden">
       <div className="px-6 pt-7 pb-6 sm:px-9 sm:pt-9">
         <p className="wordmark text-[clamp(3.25rem,15vw,7.5rem)]">{wordmark(s.company)}</p>
         <p className="mt-4 text-lg sm:text-xl">Fully owned by <span className="font-semibold text-lamp">{OWNER}</span></p>

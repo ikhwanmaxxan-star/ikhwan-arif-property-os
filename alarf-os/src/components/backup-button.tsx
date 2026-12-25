@@ -24,22 +24,22 @@ export function BackupButton({ files, no }: { files: BackupFile[]; no: number })
           }
           setDone(++i);
         }
-        if (failed.length) yield { name: "FAIL YANG GAGAL.txt", input: `Fail ini tak dapat dimuat turun:\r\n${failed.join("\r\n")}` };
+        if (failed.length) yield { name: "FILES THAT FAILED.txt", input: `These files could not be downloaded:\r\n${failed.join("\r\n")}` };
       }
       const blob = await downloadZip(entries()).blob();
       if (failed.length === list.length) throw new Error("no files");
       const url = URL.createObjectURL(blob), a = document.createElement("a");
-      a.href = url; a.download = `al-arf-projek-${no}-${today()}.zip`; document.body.append(a); a.click(); a.remove();
+      a.href = url; a.download = `al-arf-project-${no}-${today()}.zip`; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 300_000);
-      if (failed.length) toast.error(`${failed.length} fail gagal dan tiada dalam ZIP. Muat semula halaman dan cuba lagi.`); else toast.success("Semua fail dah dimuat turun");
-    } catch (e) { console.warn(e); toast.error("ZIP gagal dibuat. Muat semula halaman, semak internet dan cuba lagi."); }
+      if (failed.length) toast.error(`Files that failed and are not in the ZIP: ${failed.length}. Reload the page and try again.`); else toast.success("All files downloaded");
+    } catch (e) { console.warn(e); toast.error("The ZIP could not be made. Reload the page, check your internet and try again."); }
     finally { setDone(null); }
   };
-  if (!files.length) return <p className="text-sm text-dim">Belum ada gambar, resit atau dokumen untuk disimpan.</p>;
+  if (!files.length) return <p className="text-sm text-dim">No photos, receipts or documents to save yet.</p>;
   return (
     <div className="flex flex-wrap items-center gap-2">
-      <button type="button" className="btn" disabled={done !== null} onClick={() => get(files)}><FolderDown className="size-4" />{done === null ? `Muat turun ${files.length} fail (ZIP)` : `Mengumpul ${done} fail…`}</button>
-      {hasVideo && done === null && <button type="button" className="btn" onClick={() => get(files.filter((f) => !f.video))}>Tanpa video</button>}
+      <button type="button" className="btn" disabled={done !== null} onClick={() => get(files)}><FolderDown className="size-4" />{done === null ? `Download files (${files.length}, ZIP)` : `Files collected: ${done}…`}</button>
+      {hasVideo && done === null && <button type="button" className="btn" onClick={() => get(files.filter((f) => !f.video))}>Without videos</button>}
     </div>
   );
 }

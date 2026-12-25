@@ -1,6 +1,8 @@
-/** Payslip numbers, months and sums. No imports, so the tests run it directly. */
+/** Payslip numbers, months and sums. The tests run it directly, so imports name the file in full. */
+import { en } from "./words.ts";
+
 export type Line = { label: string; amount: number };
-const MONTHS = ["Januari", "Februari", "Mac", "April", "Mei", "Jun", "Julai", "Ogos", "September", "Oktober", "November", "Disember"];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 export const ps = (no: number) => `PS-${String(no).padStart(4, "0")}`;
 export const monthName = (iso: string) => `${MONTHS[Number(iso.slice(5, 7)) - 1]} ${iso.slice(0, 4)}`;
 /** The first day of a month, and of the ones before it, newest first. */
@@ -9,12 +11,13 @@ export function monthsBack(from: string, count: number) {
   return Array.from({ length: count }, (_, i) => `${Math.floor((n - i) / 12)}-${String(((n - i) % 12) + 1).padStart(2, "0")}-01`);
 }
 /** Lines offered on a new payslip. `varies` ones start empty every month. */
-export const EARNINGS = [{ label: "Elaun" }, { label: "Komisen", varies: true }, { label: "Kerja lebih masa", varies: true }];
-export const DEDUCTIONS = [{ label: "KWSP (EPF)" }, { label: "PERKESO (SOCSO)" }, { label: "SIP (EIS)" }, { label: "PCB (cukai)" }];
-export const EMPLOYER = [{ label: "KWSP majikan" }, { label: "PERKESO majikan" }, { label: "SIP majikan" }];
+export const EARNINGS = [{ label: "Allowance" }, { label: "Commission", varies: true }, { label: "Overtime", varies: true }];
+export const DEDUCTIONS = [{ label: "EPF (KWSP)" }, { label: "SOCSO (PERKESO)" }, { label: "EIS (SIP)" }, { label: "PCB (income tax)" }];
+export const EMPLOYER = [{ label: "Employer EPF" }, { label: "Employer SOCSO" }, { label: "Employer EIS" }];
 
 /** The lines to start from: the usual ones, with last month's amounts where they tend to repeat, then any others from last month. */
-export function startLines(usual: { label: string; varies?: boolean }[], last: Line[] = []) {
+export function startLines(usual: { label: string; varies?: boolean }[], before: Line[] = []) {
+  const last = before.map((l) => ({ ...l, label: en(l.label) }));
   const amount = (label: string) => { const l = last.find((x) => x.label === label); return l ? String(l.amount) : ""; };
   return [...usual.map((u) => ({ label: u.label, amount: u.varies ? "" : amount(u.label) })), ...last.filter((l) => !usual.some((u) => u.label === l.label)).map((l) => ({ label: l.label, amount: "" }))];
 }

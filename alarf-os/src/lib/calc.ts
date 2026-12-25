@@ -1,11 +1,13 @@
-/** Every figure and piece of wording that depends on a project's numbers. No imports, so the tests run it directly. */
+/** Every figure and piece of wording that depends on a project's numbers. The tests run it directly, so imports name the file in full. */
+import { count } from "./words.ts";
+
 export const STATUSES = ["Deal", "Reno", "Untuk Dijual", "Terjual"] as const;
 export const OWNER_PAY = "Bayaran kepada owner";
 export const CATEGORIES = ["Renovasi", "Bahan binaan", "Upah pekerja", OWNER_PAY, "Perabot & hiasan", "Guaman", "Duti setem", "Komisen ejen", "Faedah loan", "Bil & penyelenggaraan", "Cukai", "Pengiklanan", "Lain-lain"];
 /** Categories that count against the renovation budget. The database view project_summary lists the same four. */
 export const RENO = ["Renovasi", "Bahan binaan", "Upah pekerja", "Perabot & hiasan"];
 /** What happens between a booking and the money arriving. */
-export const SALE_STEPS = [["sold_date", "Booking"], ["spa_date", "SPA"], ["loan_date", "Loan lulus"], ["paid_date", "Duit masuk"]] as const;
+export const SALE_STEPS = [["sold_date", "Booking"], ["spa_date", "SPA"], ["loan_date", "Loan approved"], ["paid_date", "Money received"]] as const;
 export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
@@ -43,7 +45,7 @@ export function daysToSell(p: Dates, from: "ready" | "signed" = "ready") {
   const start = from === "ready" ? (ready ?? signed) : signed;
   return start && start <= end ? dayNo(end) - dayNo(start) : null;
 }
-export const daysText = (n: number) => (n === 0 ? "Hari yang sama" : `${n} hari`);
+export const daysText = (n: number) => (n === 0 ? "Same day" : count(n, "day"));
 
 /** Where a sale has got to. Null while the house is unsold. */
 export function saleStep(p: { status: string; sold_date: string | null; spa_date: string | null; loan_date: string | null; paid_date: string | null }, now = today()) {
@@ -80,7 +82,7 @@ export function rm(n: number | null | undefined) {
 }
 export const pct = (n: number | null) => (n === null ? "–" : `${n < 0 ? "−" : ""}${Math.abs(n).toFixed(1)}%`);
 
-const MONTHS = ["Jan", "Feb", "Mac", "Apr", "Mei", "Jun", "Jul", "Ogos", "Sep", "Okt", "Nov", "Dis"];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 export function day(iso: string | null) {
   if (!iso) return "–";
   const [y, m, d] = iso.split("-").map(Number);
@@ -94,7 +96,7 @@ export function expiries<T extends { status: string; agreement_end: string | nul
   return list.filter((p) => p.status !== "Terjual").flatMap((p) => ([["Agreement", p.agreement_end], ["Power of attorney", p.poa_end]] as const).flatMap(([what, end]) => (end ? [{ p, what, end, left: dayNo(end) - dayNo(now) }] : [])))
     .filter((x) => x.left <= 60).sort((a, b) => a.left - b.left);
 }
-export const leftText = (n: number) => (n < 0 ? `dah tamat ${-n} hari lepas` : n === 0 ? "tamat hari ini" : `tamat dalam ${n} hari`);
+export const leftText = (n: number) => (n < 0 ? `ended ${count(-n, "day")} ago` : n === 0 ? "ends today" : `ends in ${count(n, "day")}`);
 
 /** The player address for YouTube and Google Drive links; null for sites that can only be opened. */
 export function videoEmbed(link: string) {
@@ -112,11 +114,13 @@ export function waLink(phone: string | null) {
   return d.length >= 9 ? `https://wa.me/${d}` : null;
 }
 
-export function caption(p: Dates & { name: string; area: string | null; sale_price: number | null }, s: { company: string; phone: string | null; handle: string | null }, days: number | null, showPrice: boolean) {
-  const sold = p.status === "Terjual", place = p.area ? ` di ${p.area}` : "";
+export type Lang = "en" | "ms";
+export function caption(p: Dates & { name: string; area: string | null; sale_price: number | null }, s: { company: string; phone: string | null; handle: string | null }, days: number | null, showPrice: boolean, lang: Lang = "en") {
+  const sold = p.status === "Terjual", ms = lang === "ms", title = `${p.name}${p.area && !p.name.includes(p.area) ? `, ${p.area}` : ""}`, price = showPrice && p.sale_price ? rm(p.sale_price) : null;
+  const time = days === null ? null : ms ? (days === 0 ? "Terjual pada hari yang sama." : `Terjual dalam masa ${days} hari.`) : days === 0 ? "Sold on the same day." : `Sold in ${count(days, "day")}.`;
   const lines = sold
-    ? [`TERJUAL! ${p.name}${p.area && !p.name.includes(p.area) ? `, ${p.area}` : ""}`, "", "Dari rumah lama kepada rumah yang sedia diduduki.", ...(days === null ? [] : [days === 0 ? "Terjual pada hari yang sama." : `Terjual dalam masa ${days} hari.`]), ...(showPrice && p.sale_price ? [`Harga jual: ${rm(p.sale_price)}`] : [])]
-    : [`Sebelum dan selepas: ${p.name}`, "", `Satu lagi projek ubah suai kami${place}.`];
+    ? [`${ms ? "TERJUAL" : "SOLD"}! ${title}`, "", ms ? "Dari rumah lama kepada rumah yang sedia diduduki." : "From a tired old house to one that is ready to move into.", ...(time ? [time] : []), ...(price ? [`${ms ? "Harga jual" : "Sale price"}: ${price}`] : [])]
+    : [`${ms ? "Sebelum dan selepas" : "Before and after"}: ${p.name}`, "", ms ? `Satu lagi projek ubah suai kami${p.area ? ` di ${p.area}` : ""}.` : `Another of our renovation projects${p.area ? ` in ${p.area}` : ""}.`];
   const contact = [s.phone && `WhatsApp ${s.phone}`, s.handle].filter(Boolean).join(" · ");
-  return [...lines, "", "Ada rumah lama yang nak dilepaskan? Hubungi kami.", s.company, ...(contact ? [contact] : []), "", "#SebelumSelepas #FlipRumah #RumahMalaysia #Hartanah"].join("\n");
+  return [...lines, "", ms ? "Ada rumah lama yang nak dilepaskan? Hubungi kami." : "Have an old house to let go? Talk to us.", s.company, ...(contact ? [contact] : []), "", ms ? "#SebelumSelepas #FlipRumah #RumahMalaysia #Hartanah" : "#BeforeAndAfter #HouseFlipping #MalaysiaProperty #RealEstate"].join("\n");
 }

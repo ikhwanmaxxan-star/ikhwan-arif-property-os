@@ -36,148 +36,149 @@ await art.close();
 
 // ------------------------------------------------------------ one account only
 await page.goto("/projek"); await page.waitForURL(/\/login/);
-await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("pendek");
-await press("Cipta akaun"); await said("Guna sekurang-kurangnya 10 aksara");
-await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Cipta akaun");
-await said("Mula dengan projek pertama");
+await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Password").fill("pendek");
+await press("Create account"); await said("Use at least 10 characters");
+await page.getByLabel("Password").fill("kata-laluan-1"); await press("Create account");
+await said("Start with your first project");
 const second = await fetch(`${API}/auth/v1/signup`, { method: "POST", headers: { apikey: KEY, "content-type": "application/json" }, body: JSON.stringify({ email: "lain@example.com", password: "kata-laluan-2" }) });
 assert.ok(!second.ok); ok("the first account is created and a second is refused");
 
 // ------------------------------------------------------------ project 1: sold, with a new owner
 await page.goto("/projek/baru");
-await page.getByLabel("Nama projek").fill("Teres Taman Seri Bangi"); await page.getByLabel("Kawasan").fill("Bangi"); await page.getByLabel("Jenis rumah").selectOption("Teres 2 tingkat");
-await page.getByLabel("Harga bersih owner").fill("dua ratus ribu"); await press("Simpan projek"); await said("Harga bersih owner tak sah");
-await page.getByLabel("Harga bersih owner").fill("RM 280,000"); await page.getByLabel("Tarikh deal").fill("2026-02-10"); await page.getByLabel("Tarikh mula iklan").fill("2026-02-20"); await page.getByLabel("Harga sasaran").fill("430000");
-await page.getByLabel("Owner rumah").selectOption("new"); await page.getByLabel("Nama owner").fill("Pn. Contoh Satu"); await page.getByLabel("Telefon owner").fill("012-000 0001");
-await press("Simpan projek"); await page.waitForURL(/\/projek\/[0-9a-f-]{36}$/); await said("Projek 1");
+await page.getByLabel("Project name").fill("Teres Taman Seri Bangi"); await page.getByLabel("Area").fill("Bangi"); await page.getByLabel("House type").selectOption("Teres 2 tingkat");
+await page.getByLabel("Owner's net price").fill("dua ratus ribu"); await press("Save project"); await said("Owner's net price is not valid");
+await page.getByLabel("Owner's net price").fill("RM 280,000"); await page.getByLabel("Deal date").fill("2026-02-10"); await page.getByLabel("Advertised from").fill("2026-02-20"); await page.getByLabel("Target price").fill("430000");
+await page.getByLabel("House owner").selectOption("new"); await page.getByLabel("Owner name").fill("Pn. Contoh Satu"); await page.getByLabel("Owner phone").fill("012-000 0001");
+await press("Save project"); await page.waitForURL(/\/projek\/[0-9a-f-]{36}$/); await said("Project 1");
 const one = page.url();
 ok("a project is saved with its owner; a price in words is refused");
 
 await page.goto(`${one}?tab=belanja`);
-const spend = async (amount, cat, to, file) => { await press("Rekod belanja"); const d = page.getByRole("dialog"); await d.getByLabel("Jumlah").fill(amount); await d.getByLabel("Kategori").selectOption(cat); await d.getByLabel("Dibayar kepada").fill(to); if (file) await d.getByLabel("Resit").setInputFiles(file); await press("Simpan belanja", d); await d.waitFor({ state: "hidden" }); await page.getByText(to).first().waitFor(); };
+const spend = async (amount, cat, to, file) => { await press("Record expense"); const d = page.getByRole("dialog"); await d.getByLabel("Amount").fill(amount); await d.getByLabel("Category").selectOption(cat); await d.getByLabel("Paid to").fill(to); if (file) await d.getByLabel("Receipt").setInputFiles(file); await press("Save expense", d); await d.waitFor({ state: "hidden" }); await page.getByText(to).first().waitFor(); };
 await spend("32,500.50", "Renovasi", "Kontraktor Contoh", `${tmp}/before.png`); await spend("6,800", "Guaman", "Peguam Contoh"); await spend("5,600", "Duti setem", "LHDN");
 await page.getByTestId("spent").getByText("RM44,900.50").waitFor();
-const receipt = await page.getByRole("link", { name: "Lihat resit" }).getAttribute("href");
+const receipt = await page.getByRole("link", { name: "View receipt" }).getAttribute("href");
 assert.equal((await fetch(receipt)).headers.get("content-type"), "image/jpeg");
 await shot("belanja"); ok("expenses add up and the receipt opens");
-await page.getByRole("button", { name: "Edit belanja" }).last().click(); await page.getByRole("dialog").getByLabel("Jumlah").fill("32500"); await press("Simpan belanja", page.getByRole("dialog"));
+await page.getByRole("button", { name: "Edit expense" }).last().click(); await page.getByRole("dialog").getByLabel("Amount").fill("32500"); await press("Save expense", page.getByRole("dialog"));
 await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("an expense is corrected");
 
 await page.goto(`${one}?tab=gambar`);
-for (const [k, l] of [["before", "sebelum"], ["after", "selepas"]]) { await page.getByLabel(`Tambah gambar ${l}`).setInputFiles(`${tmp}/${k}.png`); await page.getByRole("button", { name: `Pilih gambar ${l}` }).waitFor(); }
-await page.getByLabel("Banding sebelum dan selepas").waitFor(); await shot("sebelum-selepas"); ok("before and after photos are compared");
+for (const [k, l] of [["before", "before"], ["after", "after"]]) { await page.getByLabel(`Add ${l} photos`).setInputFiles(`${tmp}/${k}.png`); await page.getByRole("button", { name: `Choose ${l} photo` }).waitFor(); }
+await page.getByLabel("Compare before and after").waitFor(); await shot("sebelum-selepas"); ok("before and after photos are compared");
 writeFileSync(`${tmp}/nota.txt`, "x");
-await page.getByLabel("Tambah gambar sebelum").setInputFiles(`${tmp}/nota.txt`); await said("Gambar gagal dimuat naik"); ok("a file that is not a photo is refused");
+await page.getByLabel("Add before photos").setInputFiles(`${tmp}/nota.txt`); await said("The photos failed to upload"); ok("a file that is not a photo is refused");
 
 await page.goto(`${one}?tab=video`);
-await page.getByLabel("Link video").fill("http://x"); await press("Tambah link"); await said("Link tak sah");
-await page.getByLabel("Link video").fill("https://www.tiktok.com/@contoh/video/123"); await press("Tambah link"); await page.getByRole("link", { name: "Buka video" }).waitFor();
+await page.getByLabel("Video link").fill("http://x"); await press("Add link"); await said("The link is not valid");
+await page.getByLabel("Video link").fill("https://www.tiktok.com/@contoh/video/123"); await press("Add link"); await page.getByRole("link", { name: "Open video" }).waitFor();
 const clip = await browser.newPage(); // a real recording, made on the spot
 const bytes = await clip.evaluate(() => new Promise((res) => { const c = document.createElement("canvas"); c.width = 320; c.height = 180; const g = c.getContext("2d"); let i = 0; const t = setInterval(() => { g.fillStyle = `hsl(${i++ * 9} 60% 50%)`; g.fillRect(0, 0, 320, 180); }, 40), r = new MediaRecorder(c.captureStream(25), { mimeType: "video/webm" }), parts = []; r.ondataavailable = (e) => parts.push(e.data); r.onstop = async () => { clearInterval(t); res([...new Uint8Array(await new Blob(parts).arrayBuffer())]); }; r.start(); setTimeout(() => r.stop(), 900); }));
 await clip.close(); writeFileSync(`${tmp}/klip.webm`, Buffer.from(bytes));
-await page.getByLabel("Fail video").setInputFiles(`${tmp}/klip.webm`); await page.locator("video").waitFor();
+await page.getByLabel("Video file").setInputFiles(`${tmp}/klip.webm`); await page.locator("video").waitFor();
 await page.waitForFunction(() => document.querySelector("video").readyState >= 1); ok("a video link and an uploaded video both work");
 
 // ------------------------------------------------------------ net price, agreement dates and documents
-await page.goto(`${one}?tab=dokumen`); await page.getByLabel("Jenis dokumen").selectOption("Power of attorney");
-await page.getByLabel("Fail dokumen").setInputFiles(`${tmp}/nota.txt`); await press("Simpan dokumen"); await said("Guna fail PDF atau gambar");
-writeFileSync(`${tmp}/PA contoh.pdf`, "%PDF-1.4\n%contoh\n"); await page.getByLabel("Fail dokumen").setInputFiles(`${tmp}/PA contoh.pdf`); await press("Simpan dokumen");
+await page.goto(`${one}?tab=dokumen`); await page.getByLabel("Document type").selectOption("Power of attorney");
+await page.getByLabel("Document file").setInputFiles(`${tmp}/nota.txt`); await press("Save document"); await said("Use a PDF or a photo");
+writeFileSync(`${tmp}/PA contoh.pdf`, "%PDF-1.4\n%contoh\n"); await page.getByLabel("Document file").setInputFiles(`${tmp}/PA contoh.pdf`); await press("Save document");
 const pa = await page.getByRole("link", { name: "PA contoh.pdf" }).getAttribute("href"); assert.equal((await fetch(pa)).headers.get("content-type"), "application/pdf"); assert.ok(!(await fetch(pa.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("a signed document is kept privately and opens");
-const inDays = (n) => new Date(Date.now() + 288e5 + n * 864e5).toISOString().slice(0, 10), warn = page.getByRole("region", { name: "Agreement hampir tamat" });
-await page.goto(`${one}/edit`); await page.getByLabel("Agreement tamat").fill("2020-01-01"); await press("Simpan projek"); await said("tak boleh lebih awal daripada tarikh deal");
-await page.getByLabel("Agreement tamat").fill(inDays(61)); await page.getByLabel("Power of attorney tamat").fill(inDays(7)); await press("Simpan projek"); await page.waitForURL(one); await warn.getByText("tamat dalam 7 hari").waitFor(); assert.equal(await warn.getByRole("link").count(), 1);
-await said("Harga jual paling rendah tanpa rugi"); await said("RM324,900"); await shot("projek-belum-jual", true);
-await page.goto("/"); await warn.getByText("Projek 1, Teres Taman Seri Bangi").waitFor(); await shot("dashboard-amaran"); ok("an agreement about to end is flagged on the dashboard; the lowest safe price shows");
+const inDays = (n) => new Date(Date.now() + 288e5 + n * 864e5).toISOString().slice(0, 10), warn = page.getByRole("region", { name: "Agreements ending soon" });
+await page.goto(`${one}/edit`); await page.getByLabel("Agreement ends").fill("2020-01-01"); await press("Save project"); await said("cannot end earlier than the deal date");
+await page.getByLabel("Agreement ends").fill(inDays(61)); await page.getByLabel("Power of attorney ends").fill(inDays(7)); await press("Save project"); await page.waitForURL(one); await warn.getByText("ends in 7 days").waitFor(); assert.equal(await warn.getByRole("link").count(), 1);
+await said("Lowest sale price without a loss"); await said("RM324,900"); await shot("projek-belum-jual", true);
+await page.goto("/"); await warn.getByText("Project 1, Teres Taman Seri Bangi").waitFor(); await shot("dashboard-amaran"); ok("an agreement about to end is flagged on the dashboard; the lowest safe price shows");
 await page.goto(`${one}?tab=belanja`);
-await press("Rekod belanja"); { const d = page.getByRole("dialog"); await d.getByLabel("Jumlah").fill("5000"); await d.getByLabel("Kategori").selectOption("Bayaran kepada owner"); await d.getByLabel("Dibayar kepada").fill("Pn. Contoh Satu"); await press("Simpan belanja", d); await d.waitFor({ state: "hidden" }); }
-await said("Ditolak daripada harga bersih"); await said("Belum ada bajet reno"); await page.getByTestId("spent").getByText("RM49,900").waitFor(); await page.goto(one); await said("RM275,000"); await said("RM105,100");
-await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Edit belanja" }).first().click(); await page.getByRole("dialog").getByLabel("Bayaran ini").selectOption("tidak"); await press("Simpan belanja", page.getByRole("dialog")); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.goto(one); await said("RM100,100"); await said("RM329,900");
-await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Padam belanja" }).first().click(); await press("Padam", page.getByRole("dialog")); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
+await press("Record expense"); { const d = page.getByRole("dialog"); await d.getByLabel("Amount").fill("5000"); await d.getByLabel("Category").selectOption("Bayaran kepada owner"); await d.getByLabel("Paid to").fill("Pn. Contoh Satu"); await press("Save expense", d); await d.waitFor({ state: "hidden" }); }
+await said("Taken off the net price"); await said("No renovation budget yet"); await page.getByTestId("spent").getByText("RM49,900").waitFor(); await page.goto(one); await said("RM275,000"); await said("RM105,100");
+await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Edit expense" }).first().click(); await page.getByRole("dialog").getByLabel("This payment").selectOption("tidak"); await press("Save expense", page.getByRole("dialog")); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.goto(one); await said("RM100,100"); await said("RM329,900");
+await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Delete expense" }).first().click(); await press("Delete", page.getByRole("dialog")); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
 
 // ------------------------------------------------------------ signing dates
-await page.goto(one); await said("Tarikh sign agreement dan PA belum diisi");
-const journey = page.getByRole("region", { name: "Kemajuan projek" }); assert.equal(await journey.getByRole("listitem").count(), 6); assert.equal(await journey.getByRole("button", { name: "Tandakan SPA" }).count(), 0);
-await press("Tandakan Siap renovation", journey); await page.getByRole("dialog").getByLabel("Tarikh Siap renovation").fill("2026-02-01"); await press("Simpan tarikh", page.getByRole("dialog")); await said("lebih awal daripada tarikh deal");
-await page.getByRole("dialog").getByLabel("Tarikh Siap renovation").fill("2026-06-01"); await press("Simpan tarikh", page.getByRole("dialog")); await journey.getByText("1 Jun 2026").waitFor(); ok("signing and renovation are marked on the timeline before the sale");
-await page.goto(`${one}/edit`); await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(62)); await press("Simpan projek"); await said("Tarikh sign tak boleh lebih lewat");
-await page.getByLabel("Tarikh sign mutual agreement").fill(inDays(-95)); await page.getByLabel("Tarikh sign power of attorney").fill(inDays(-90)); await press("Simpan projek"); await page.waitForURL(one);
-await page.getByRole("region", { name: "Tempoh belum terjual" }).getByText("95 hari").waitFor(); await shot("sign", true); await page.goto("/"); await page.getByText("95 hari").first().waitFor(); await shot("dashboard-sign", true); ok("days since signing show on the project and the dashboard while the house is unsold");
+await page.goto(one); await said("The agreement and PA signing dates are missing");
+const journey = page.getByRole("region", { name: "Project progress" }); assert.equal(await journey.getByRole("listitem").count(), 6); assert.equal(await journey.getByRole("button", { name: "Mark SPA" }).count(), 0);
+await press("Mark Renovation finished", journey); await page.getByRole("dialog").getByLabel("Renovation finished on").fill("2026-02-01"); await press("Save date", page.getByRole("dialog")); await said("cannot finish earlier than the deal date");
+await page.getByRole("dialog").getByLabel("Renovation finished on").fill("2026-06-01"); await press("Save date", page.getByRole("dialog")); await journey.getByText("1 Jun 2026").waitFor(); ok("signing and renovation are marked on the timeline before the sale");
+await page.goto(`${one}/edit`); await page.getByLabel("Mutual agreement signed on").fill(inDays(62)); await press("Save project"); await said("The signing date cannot be later");
+await page.getByLabel("Mutual agreement signed on").fill(inDays(-95)); await page.getByLabel("Power of attorney signed on").fill(inDays(-90)); await press("Save project"); await page.waitForURL(one);
+await page.getByRole("region", { name: "Time unsold" }).getByText("95 days").waitFor(); await shot("sign", true); await page.goto("/"); await page.getByText("95 days").first().waitFor(); await shot("dashboard-sign", true); ok("days since signing show on the project and the dashboard while the house is unsold");
 
 // ------------------------------------------------------------ payment vouchers
-await page.goto(`${one}?tab=voucher`); const reno = page.getByRole("article", { name: /Voucher Renovasi/ });
-{ await press("Buat voucher", reno); const d = page.getByRole("dialog"); assert.equal(await d.getByLabel("Dibayar kepada").inputValue(), "Kontraktor Contoh");
-  await d.getByLabel("No. SSM atau IC penerima").fill("000000-X"); await d.getByLabel("Bank penerima").fill("Bank Contoh"); await d.getByLabel("No. akaun penerima").fill("0000000002");
-  await d.getByLabel("Jumlah setiap bayaran").fill("10,000"); await d.getByLabel("Berapa kali bayar").fill("4"); await d.getByText("Terlebih").waitFor(); assert.ok(await d.getByRole("button", { name: "Buat 4 voucher" }).isDisabled());
-  await d.getByLabel("Berapa kali bayar").fill("3"); assert.equal(await d.getByLabel("Tarikh bayaran 1").inputValue(), "");
-  for (const i of [1, 2, 3]) { await d.getByLabel(`Tarikh bayaran ${i}`).fill(`2026-0${i + 2}-05`); await d.getByLabel(`No. rujukan ${i}`).fill(`RUJ${i}`); }
-  await shot("voucher-borang"); await press("Buat 3 voucher", d); await d.waitFor({ state: "hidden" }); }
-await page.getByTestId("vouchered").getByText("RM30,000").waitFor(); await reno.getByText("baki RM2,500").waitFor(); assert.equal(sql("select string_agg(no || ':' || paid_on, ' ' order by no) from vouchers"), "1:2026-03-05 2:2026-04-05 3:2026-05-05");
-await page.getByLabel("Slip PV-0001").setInputFiles(`${tmp}/after.png`); await reno.getByRole("link", { name: "Lihat slip" }).waitFor();
-await press("Batalkan PV-0003", reno); await page.getByRole("dialog").getByLabel("Sebab dibatalkan").fill("Salah tarikh"); await press("Batalkan voucher", page.getByRole("dialog")); await reno.getByText("Dibatalkan: Salah tarikh").waitFor(); await reno.getByText("baki RM12,500").waitFor(); await shot("voucher", true);
+await page.goto(`${one}?tab=voucher`); const reno = page.getByRole("article", { name: /^Vouchers? .*Renovation/ });
+{ await press("Create voucher", reno); const d = page.getByRole("dialog"); assert.equal(await d.getByLabel("Paid to").inputValue(), "Kontraktor Contoh");
+  await d.getByLabel("Payee SSM or IC no.").fill("000000-X"); await d.getByLabel("Payee bank").fill("Bank Contoh"); await d.getByLabel("Payee account no.").fill("0000000002");
+  await d.getByLabel("Amount of each payment").fill("10,000"); await d.getByLabel("Number of payments").fill("4"); await d.getByText("Too much").waitFor(); assert.ok(await d.getByRole("button", { name: "Create 4 vouchers" }).isDisabled());
+  await d.getByLabel("Number of payments").fill("3"); assert.equal(await d.getByLabel("Payment 1 date").inputValue(), "");
+  for (const i of [1, 2, 3]) { await d.getByLabel(`Payment ${i} date`).fill(`2026-0${i + 2}-05`); await d.getByLabel(`Payment ${i} reference`).fill(`RUJ${i}`); }
+  await shot("voucher-borang"); await press("Create 3 vouchers", d); await d.waitFor({ state: "hidden" }); }
+await page.getByTestId("vouchered").getByText("RM30,000").waitFor(); await reno.getByText("RM2,500 left").waitFor(); assert.equal(sql("select string_agg(no || ':' || paid_on, ' ' order by no) from vouchers"), "1:2026-03-05 2:2026-04-05 3:2026-05-05");
+await page.getByLabel("Slip PV-0001").setInputFiles(`${tmp}/after.png`); await reno.getByRole("link", { name: "View slip" }).waitFor();
+await press("Cancel PV-0003", reno); await page.getByRole("dialog").getByLabel("Reason for cancelling").fill("Wrong date"); await press("Cancel voucher", page.getByRole("dialog")); await reno.getByText("Cancelled: Wrong date").waitFor(); await reno.getByText("RM12,500 left").waitFor(); await shot("voucher", true);
 const pdf = async (path) => { const r = await ctx.request.get(path); assert.equal(r.headers()["content-type"], "application/pdf"); return r.body(); };
 writeFileSync(`${SHOTS ?? tmp}/voucher.pdf`, await pdf(`/voucher?projek=${one.split("/").pop()}`)); const anon = await fetch(`${APP}/voucher?projek=${one.split("/").pop()}`, { redirect: "manual" }); assert.ok(!anon.ok);
 await page.goto(one); await page.getByText("RM44,900", { exact: true }).first().waitFor(); // vouchers never add to spending
 await page.goto(`${one}?tab=belanja`); const lineOf = page.getByRole("listitem").filter({ hasText: "Kontraktor Contoh" });
-await press("Padam belanja", lineOf); await press("Padam", page.getByRole("dialog")); await said("ada voucher");
-await press("Edit belanja", lineOf); await page.getByRole("dialog").getByLabel("Jumlah").fill("19000"); await press("Simpan belanja", page.getByRole("dialog")); await said("tak boleh kurang daripada voucher"); await press("Tutup", page.getByRole("dialog"));
+await press("Delete expense", lineOf); await press("Delete", page.getByRole("dialog")); await said("This expense has vouchers");
+await press("Edit expense", lineOf); await page.getByRole("dialog").getByLabel("Amount").fill("19000"); await press("Save expense", page.getByRole("dialog")); await said("cannot be less than the vouchers"); await press("Close", page.getByRole("dialog"));
 const forbidden = (q, why) => assert.throws(() => execFileSync("psql", ["postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-Atc", `begin; select set_config('request.jwt.claims', json_build_object('sub', (select user_id from projects limit 1), 'role', 'authenticated')::text, true); set local role authenticated; ${q}; rollback;`], { stdio: "pipe" }), (e) => why.test(e.stderr.toString()));
 forbidden("delete from vouchers", /permission denied/); forbidden("update vouchers set amount = 1", /permission denied/); forbidden("update vouchers set reference = 'x' where no = 3", /already_voided/);
 forbidden("insert into vouchers (project_id, expense_id, paid_on, amount, payee, method, description) select project_id, id, '2026-01-01', amount, 'x', 'Tunai', 'x' from expenses where paid_to = 'Kontraktor Contoh'", /over_expense/); ok("vouchers split an expense, stay within it, print as a PDF, and can only be cancelled");
 
 // ------------------------------------------------------------ staff and payslips
-await page.goto("/staf"); await said("Belum ada staf"); await said("Logo belum ada");
-await press("Staf baru"); let form = page.getByRole("dialog"); await form.getByLabel("Nama penuh").fill("Staf Contoh Binti Ujian"); await form.getByLabel("No. IC").fill("000000-00-0000"); await form.getByLabel("Jawatan").fill("Penyelia tapak"); await form.getByLabel("Gaji pokok sebulan").fill("2,500"); await form.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await form.getByLabel("No. akaun bank").fill("0000000002"); await form.getByLabel("No. KWSP").fill("00000001"); await press("Simpan staf", form); await said("gaji pokok RM2,500");
-await press("Buat payslip"); form = page.getByRole("dialog"); await form.getByLabel("Pendapatan lain, Elaun").fill("200"); await form.getByLabel("Pendapatan lain, Komisen").fill("1,000.50"); await form.getByLabel("Potongan, KWSP (EPF)").fill("abc"); await press("Buat payslip", form); await said("Jumlah KWSP (EPF) tak sah");
-await form.getByLabel("Potongan, KWSP (EPF)").fill("407"); await form.getByLabel("Potongan, PERKESO (SOCSO)").fill("18.25"); await form.getByLabel("Caruman majikan, KWSP majikan").fill("481"); await form.getByTestId("net").getByText("RM3,275.25").waitFor(); await shot("payslip-borang"); await press("Buat payslip", form); await page.getByText("RM3,275.25").first().waitFor(); await page.getByRole("dialog").waitFor({ state: "hidden" });
+await page.goto("/staf"); await said("No staff yet"); await said("No logo yet");
+await press("New staff"); let form = page.getByRole("dialog"); await form.getByLabel("Full name").fill("Staf Contoh Binti Ujian"); await form.getByLabel("IC no.").fill("000000-00-0000"); await form.getByLabel("Position").fill("Penyelia tapak"); await form.getByLabel("Monthly basic salary").fill("2,500"); await form.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await form.getByLabel("Bank account no.").fill("0000000002"); await form.getByLabel("EPF (KWSP) no.").fill("00000001"); await press("Save staff", form); await said("basic salary RM2,500");
+await press("Create payslip"); form = page.getByRole("dialog"); await form.getByLabel("Other earnings, Allowance").fill("200"); await form.getByLabel("Other earnings, Commission").fill("1,000.50"); await form.getByLabel("Deductions, EPF (KWSP)").fill("abc"); await press("Create payslip", form); await said("The amount for EPF (KWSP) is not valid");
+await form.getByLabel("Deductions, EPF (KWSP)").fill("407"); await form.getByLabel("Deductions, SOCSO (PERKESO)").fill("18.25"); await form.getByLabel("Employer contributions, Employer EPF").fill("481"); await form.getByTestId("net").getByText("RM3,275.25").waitFor(); await shot("payslip-borang"); await press("Create payslip", form); await page.getByText("RM3,275.25").first().waitFor(); await page.getByRole("dialog").waitFor({ state: "hidden" });
 assert.equal(sql("select no || ':' || gross || ':' || deducted || ':' || net || ':' || jsonb_array_length(deductions) from payslips"), "1:3700.50:425.25:3275.25:2");
-await press("Buat payslip"); form = page.getByRole("dialog"); assert.equal(await form.getByLabel("Potongan, KWSP (EPF)").inputValue(), "407"); assert.equal(await form.getByLabel("Pendapatan lain, Komisen").inputValue(), ""); await form.getByText("Gaji kasar berubah").waitFor(); await press("Buat payslip", form); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.getByRole("link", { name: "PDF PS-0002" }).waitFor(); assert.equal(sql("select count(distinct month) from payslips"), "2");
-await press("Edit Staf Contoh Binti Ujian"); await page.getByRole("dialog").getByLabel("Jawatan").fill("Pengurus"); await press("Simpan staf", page.getByRole("dialog")); await said("Pengurus"); assert.equal(sql("select distinct position from payslips"), "Penyelia tapak");
-await press("Batalkan PS-0002"); await page.getByRole("dialog").getByLabel("Sebab dibatalkan").fill("Salah jumlah"); await press("Batalkan payslip", page.getByRole("dialog")); await said("Dibatalkan: Salah jumlah"); await shot("staf", true);
+await press("Create payslip"); form = page.getByRole("dialog"); assert.equal(await form.getByLabel("Deductions, EPF (KWSP)").inputValue(), "407"); assert.equal(await form.getByLabel("Other earnings, Commission").inputValue(), ""); await form.getByText("Gross pay changed").waitFor(); await press("Create payslip", form); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.getByRole("link", { name: "PDF PS-0002" }).waitFor(); assert.equal(sql("select count(distinct month) from payslips"), "2");
+await press("Edit Staf Contoh Binti Ujian"); await page.getByRole("dialog").getByLabel("Position").fill("Pengurus"); await press("Save staff", page.getByRole("dialog")); await said("Pengurus"); assert.equal(sql("select distinct position from payslips"), "Penyelia tapak");
+await press("Cancel PS-0002"); await page.getByRole("dialog").getByLabel("Reason for cancelling").fill("Wrong amount"); await press("Cancel payslip", page.getByRole("dialog")); await said("Cancelled: Wrong amount"); await shot("staf", true);
 forbidden("delete from payslips", /permission denied/); forbidden("update payslips set net = 1", /permission denied/); forbidden("update payslips set void_reason = 'x' where no = 2", /already_voided/); forbidden("delete from staff", /payslips_staff_id_fkey/);
 forbidden("insert into payslips (staff_id, month, paid_on, method, basic) select staff_id, month, paid_on, method, 1 from payslips where no = 1", /payslip_once_a_month/); forbidden(`insert into payslips (staff_id, month, paid_on, method, basic, earnings) select staff_id, '2020-01-01', paid_on, method, 1, '[{"label":"x","amount":-5}]' from payslips where no = 1`, /payslip_bad_lines/);
 ok("a payslip adds up, copies last month, keeps the staff details of the day, and can only be cancelled");
 
 // ------------------------------------------------------------ renovation budget
-const setBudget = async (v) => { await page.goto(`${one}/edit`); await page.getByLabel("Bajet reno").fill(v); await press("Simpan projek"); };
-await setBudget("0"); await said("Bajet reno mesti lebih daripada 0");
-await setBudget("50,000"); await page.waitForURL(one); await said("Baki RM17,500"); await page.goto("/"); assert.equal(await page.getByRole("region", { name: "Bajet reno perlu perhatian" }).count(), 0);
-await setBudget("40,000"); await page.waitForURL(one); await page.goto("/"); await said("dah guna 81%"); await shot("dashboard-bajet");
-await setBudget("30,000"); await page.waitForURL(one); await said("Lebih bajet RM2,500"); await page.goto(`${one}?tab=belanja`); await said("RM32,500 daripada RM30,000 dah guna (108%)"); await shot("bajet", true); ok("the renovation budget warns from 80% and when passed, and ignores legal fees");
+const setBudget = async (v) => { await page.goto(`${one}/edit`); await page.getByLabel("Renovation budget").fill(v); await press("Save project"); };
+await setBudget("0"); await said("The renovation budget must be more than 0");
+await setBudget("50,000"); await page.waitForURL(one); await said("RM17,500 left"); await page.goto("/"); assert.equal(await page.getByRole("region", { name: "Renovation budgets to check" }).count(), 0);
+await setBudget("40,000"); await page.waitForURL(one); await page.goto("/"); await said("81% used"); await shot("dashboard-bajet");
+await setBudget("30,000"); await page.waitForURL(one); await said("RM2,500 over budget"); await page.goto(`${one}?tab=belanja`); await said("RM32,500 of RM30,000 used (108%)"); await shot("bajet", true); ok("the renovation budget warns from 80% and when passed, and ignores legal fees");
 
 // ------------------------------------------------------------ poster before and after the sale
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
-assert.doesNotMatch(await page.getByTestId("caption").innerText(), /terjual/i); await said("Projek ini belum terjual");
-await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Harga jual").fill("415000"); await page.getByLabel("Tarikh terjual").fill("2026-01-01"); await press("Simpan projek"); await said("Tarikh terjual tak boleh lebih awal");
-await page.getByLabel("Tarikh terjual").fill("2026-06-24"); await page.getByLabel("Tarikh sign mutual agreement").fill("2026-02-10"); await press("Simpan projek"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 hari"); await said("134 hari"); assert.equal(await warn.count(), 0); assert.equal(await page.getByRole("region", { name: "Tempoh belum terjual" }).count(), 0);
+assert.doesNotMatch(await page.getByTestId("caption").innerText(), /sold|terjual/i); await said("This project is not sold yet");
+await page.goto(`${one}/edit`); await page.getByLabel("Status").selectOption("Terjual"); await page.getByLabel("Sale price").fill("415000"); await page.getByLabel("Sold on").fill("2026-01-01"); await press("Save project"); await said("The sold date cannot be earlier");
+await page.getByLabel("Sold on").fill("2026-06-24"); await page.getByLabel("Mutual agreement signed on").fill("2026-02-10"); await press("Save project"); await page.waitForURL(one); await said("RM90,100"); await said("200.7%"); await said("23 days"); await said("134 days"); assert.equal(await warn.count(), 0); assert.equal(await page.getByRole("region", { name: "Time unsold" }).count(), 0);
 await shot("projek", true); ok("selling gives the profit, ROI and days: 415,000 − 280,000 − 44,900 = 90,100, on 44,900 paid out");
 
-const steps = page.getByRole("region", { name: "Kemajuan projek" }); await steps.getByText("Duit belum masuk").waitFor();
+const steps = page.getByRole("region", { name: "Project progress" }); await steps.getByText("Payment pending").waitFor();
 await page.goto("/"); await page.getByTestId("pending").getByText("RM90,100").waitFor(); await page.getByTestId("profit").getByText("RM0").waitFor(); await said("RM44,900"); await page.goto(one);
-await press("Tandakan SPA", steps); await page.getByRole("dialog").getByLabel("Tarikh SPA").fill("2026-07-10"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("10 Jul 2026").waitFor(); await shot("jualan", true);
-await press("Tandakan Duit masuk", steps); await page.getByRole("dialog").getByLabel("Tarikh Duit masuk").fill("2026-10-02"); await press("Simpan tarikh", page.getByRole("dialog")); await steps.getByText("Duit dah masuk").waitFor(); ok("profit is pending until the money is marked as received");
+await press("Mark SPA", steps); await page.getByRole("dialog").getByLabel("SPA on").fill("2026-07-10"); await press("Save date", page.getByRole("dialog")); await steps.getByText("10 Jul 2026").waitFor(); await shot("jualan", true);
+await press("Mark Money received", steps); await page.getByRole("dialog").getByLabel("Money received on").fill("2026-10-02"); await press("Save date", page.getByRole("dialog")); await steps.getByText("Paid in full").waitFor(); ok("profit is pending until the money is marked as received");
 const zipOf = async (name, file) => { const [z] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name }).click()]); await z.saveAs(`${tmp}/${file}`); execFileSync("unzip", ["-tq", `${tmp}/${file}`]); return execFileSync("unzip", ["-Z1", `${tmp}/${file}`]).toString().trim().split("\n").sort(); };
-const every = await zipOf(/Muat turun \d+ fail/, "semua.zip"); console.log(every.join("\n")); assert.equal(every.length, 8); assert.ok(every.some((f) => f.endsWith("Video/01.webm")));
-assert.equal(execFileSync("unzip", ["-p", `${tmp}/semua.zip`, "*Semua voucher.pdf"]).subarray(0, 5).toString(), "%PDF-");
-const slim = await zipOf("Tanpa video", "tanpa.zip"); assert.equal(slim.length, 7); ok("every file of a project downloads as one ZIP, with or without video");
+const every = await zipOf(/Download files/, "semua.zip"); console.log(every.join("\n")); assert.equal(every.length, 8); assert.ok(every.some((f) => f.endsWith("Video/01.webm")));
+assert.equal(execFileSync("unzip", ["-p", `${tmp}/semua.zip`, "*All vouchers.pdf"]).subarray(0, 5).toString(), "%PDF-");
+const slim = await zipOf("Without videos", "tanpa.zip"); assert.equal(slim.length, 7); ok("every file of a project downloads as one ZIP, with or without video");
 
-await page.goto("/tetapan"); await page.getByLabel("Logo", { exact: false }).first().setInputFiles(process.env.LOGO ?? `${tmp}/logo.png`); await page.getByLabel("Telefon").fill("012-000 0000"); await page.getByLabel("Akaun medsos").fill("@contohalarf");
-await page.getByLabel("No. SSM").fill("202600000000 (0000000-X)"); await page.getByLabel("Alamat").fill("Kondominium Contoh Yang Panjang, Jalan Contoh Permai 2, Bandar Contoh, 56000 Cheras, Kuala Lumpur"); await page.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await page.getByLabel("No. akaun bank").fill("0000000001");
-await press("Simpan tetapan"); await said("Tetapan disimpan");
+await page.goto("/tetapan"); await page.getByLabel("Logo", { exact: false }).first().setInputFiles(process.env.LOGO ?? `${tmp}/logo.png`); await page.getByLabel("Phone").fill("012-000 0000"); await page.getByLabel("Social media account").fill("@contohalarf");
+await page.getByLabel("SSM no.").fill("202600000000 (0000000-X)"); await page.getByLabel("Address").fill("Kondominium Contoh Yang Panjang, Jalan Contoh Permai 2, Bandar Contoh, 56000 Cheras, Kuala Lumpur"); await page.getByLabel("Bank", { exact: true }).fill("Bank Contoh"); await page.getByLabel("Bank account no.").fill("0000000001");
+await press("Save settings"); await said("Settings saved");
 await page.goto("/"); const about = page.getByRole("region", { name: "About the company" });
 for (const t of ["202600000000 (0000000-X)", "Bank Contoh", "Kondominium Contoh"]) await about.getByText(t).waitFor();
 await press("Copy account number", about); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), "0000000001"); writeFileSync(`${SHOTS ?? tmp}/voucher-penuh.pdf`, await pdf(`/voucher?id=${sql("select id from vouchers where no = 2")}`)); writeFileSync(`${SHOTS ?? tmp}/payslip.pdf`, await pdf(`/payslip?id=${sql("select id from payslips where no = 1")}`)); writeFileSync(`${SHOTS ?? tmp}/payslip-batal.pdf`, await pdf(`/payslip?id=${sql("select id from payslips where no = 2")}`)); ok("company details show in the headline and the account number copies");
 await page.goto(`/poster?projek=${one.split("/").pop()}`); await page.locator("canvas[data-ready=true]").waitFor();
-assert.match(await page.getByTestId("caption").innerText(), /23 hari/);
-for (const d of ["Belah", "Jalur", "Penuh"]) for (const [s, w, h] of [["Post 4:5", 1080, 1350], ["Segi empat", 1080, 1080], ["Story 9:16", 1080, 1920]]) {
+assert.match(await page.getByTestId("caption").innerText(), /23 days/);
+for (const d of ["Split", "Band", "Full"]) for (const [s, w, h] of [["Post 4:5", 1080, 1350], ["Square", 1080, 1080], ["Story 9:16", 1080, 1920]]) {
   await press(d); await press(s);
-  const [dl] = await Promise.all([page.waitForEvent("download"), press("Muat turun")]), path = `${SHOTS ?? tmp}/${dl.suggestedFilename()}`; await dl.saveAs(path);
+  const [dl] = await Promise.all([page.waitForEvent("download"), press("Download")]), path = `${SHOTS ?? tmp}/${dl.suggestedFilename()}`; await dl.saveAs(path);
   const png = readFileSync(path); assert.equal(png.readUInt32BE(16), w); assert.equal(png.readUInt32BE(20), h);
 }
-await press("Belah"); await press("Post 4:5"); await shot("poster");
+await press("Split"); await press("Post 4:5"); await shot("poster");
 const pixels = () => page.locator("canvas").evaluate((c) => c.toDataURL().length + c.toDataURL().slice(4000, 9000)), was = await pixels(), box = await page.locator("canvas").boundingBox();
 await page.mouse.move(box.x + 60, box.y + 120); await page.mouse.down(); await page.mouse.move(box.x + 160, box.y + 120, { steps: 4 }); await page.mouse.up(); assert.notEqual(await pixels(), was);
-await press("Dari sign"); assert.match(await page.getByTestId("caption").innerText(), /134 hari/); await page.getByLabel("Tunjuk harga jual").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
-await press("Salin"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
+await press("From signing"); assert.match(await page.getByTestId("caption").innerText(), /134 days/); await page.getByLabel("Show sale price").check(); assert.match(await page.getByTestId("caption").innerText(), /RM415,000/);
+await press("Malay"); assert.match(await page.getByTestId("caption").innerText(), /TERJUAL!.*134 hari/s); await page.locator("canvas[data-ready=true]").waitFor(); await shot("poster-malay"); await press("English");
+await press("Copy"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
 
 // ------------------------------------------------------------ the rest, added directly
 const uid = sql("select id from auth.users");
@@ -188,11 +189,11 @@ assert.equal(sql("select spent from project_summary where no = 2"), "12120.00");
 await page.goto("/"); await page.getByTestId("profit").getByText("RM84,100").waitFor(); await said("RM12,120"); await said("−RM6,000"); await shot("dashboard", true); ok("dashboard totals: a loss counts, estimates do not, 1,200 expenses are all counted");
 await page.goto("/projek?tapis=terjual"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2);
 await page.goto("/projek?tapis=belum"); assert.equal(await page.locator("main a[href^='/projek/']:not([href='/projek/baru'])").count(), 2); await shot("projek-belum"); ok("sold and unsold filters");
-await page.goto("/owner"); await page.getByLabel("Cari owner").fill("0120000001"); await page.getByRole("link", { name: /Projek 1/ }).waitFor(); await shot("owner"); await page.getByLabel("Cari owner").fill("tiada"); await said("Tiada owner yang sepadan"); ok("owner list, search and linked project");
+await page.goto("/owner"); await page.getByLabel("Search owners").fill("0120000001"); await page.getByRole("link", { name: /Project 1/ }).waitFor(); await shot("owner"); await page.getByLabel("Search owners").fill("tiada"); await said("No owner matches"); ok("owner list, search and linked project");
 
 // ------------------------------------------------------------ Excel
 await page.goto("/tetapan"); await shot("tetapan");
-const [xl] = await Promise.all([page.waitForEvent("download"), press("Muat turun Excel")]), book = `${SHOTS ?? tmp}/rekod.xlsx`; await xl.saveAs(book); assert.match(xl.suggestedFilename(), /^al-arf-rekod-\d{4}-\d\d-\d\d\.xlsx$/);
+const [xl] = await Promise.all([page.waitForEvent("download"), press("Download Excel")]), book = `${SHOTS ?? tmp}/rekod.xlsx`; await xl.saveAs(book); assert.match(xl.suggestedFilename(), /^al-arf-records-\d{4}-\d\d-\d\d\.xlsx$/);
 const xml = (f) => execFileSync("unzip", ["-p", book, `xl/worksheets/${f}.xml`], { maxBuffer: 5e7 }).toString();
 assert.equal((xml("sheet3").match(/<row /g) ?? []).length, 1204); assert.equal((xml("sheet2").match(/<row /g) ?? []).length, 5);
 const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.ok(!signedOut.ok && !signedOut.headers.get("content-type")?.includes("spreadsheet")); ok("the Excel file holds every project and all 1,203 expenses, and needs a login");
@@ -201,7 +202,8 @@ const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
 const desk = page; page = watch(await phone.newPage());
 for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], ["/tetapan", "hp-tetapan"]]) {
-  await page.goto(path); assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name, name === "hp-voucher");
+  await page.goto(path); const malay = (await page.locator("body").innerText()).match(/\b(tak|belum|dah|untuk|yang|daripada|harga|tarikh|belanja|untung|gambar|simpan|tambah|padam|jumlah|bayaran|terjual|projek|hari|gaji|voucher ini|kau|Renovasi|Guaman|Bahan|Tunai)\b.{0,30}/gi)?.filter((t) => !/^(yang|untuk) (sangat|semak|Panjang)/i.test(t)); assert.deepEqual(malay ?? [], [], `Malay left on ${path}`);
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name, name === "hp-voucher");
 }
 page = desk; ok("nothing is wider than a phone screen");
 
@@ -209,11 +211,11 @@ page = desk; ok("nothing is wider than a phone screen");
 for (const t of ["projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
 assert.equal(sql("select count(*) from storage.objects"), "7");
-await page.goto(one); await press("Padam projek"); await press("Padam", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
+await page.goto(one); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
 assert.equal(sql("select count(*) from storage.objects where name not like '%/logo/%'"), "0"); assert.equal(sql("select count(*) from storage.objects"), "1"); assert.equal(sql("select count(*) from owners"), "1"); assert.equal(sql("select (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "0:3"); ok("deleting a project removes its files and keeps the owner");
-await page.goto(one); await said("Tak jumpa halaman ini");
-await page.goto("/tetapan"); await press("Log keluar"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Kata laluan").fill("salah-salah-1"); await page.getByLabel("Tunjukkan aksara").click(); assert.equal(await page.getByLabel("Kata laluan").getAttribute("type"), "text"); await page.getByLabel("Sembunyikan aksara").click(); await press("Log masuk"); await said("Email atau kata laluan salah");
-await page.getByLabel("Kata laluan").fill("kata-laluan-1"); await press("Log masuk"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); await page.getByRole("region", { name: "About the company" }).getByText("Fully owned by Ahmad Ikhwan Arif").waitFor(); ok("sign out and in; the company headline names the owner");
+await page.goto(one); await said("Page not found");
+await page.goto("/tetapan"); await press("Log out"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Password").fill("salah-salah-1"); await page.getByLabel("Show characters").click(); assert.equal(await page.getByLabel("Password").getAttribute("type"), "text"); await page.getByLabel("Hide characters").click(); await press("Log in"); await said("Wrong email or password");
+await page.getByLabel("Password").fill("kata-laluan-1"); await press("Log in"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); await page.getByRole("region", { name: "About the company" }).getByText("Fully owned by Ahmad Ikhwan Arif").waitFor(); ok("sign out and in; the company headline names the owner");
 
 await browser.close();
 const real = problems.filter((p) => !/404|409|status of 400/.test(p)); // the missing page, the kept expense and the wrong password, all on purpose

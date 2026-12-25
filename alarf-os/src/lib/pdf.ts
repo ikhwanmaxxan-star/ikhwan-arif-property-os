@@ -27,7 +27,7 @@ export function letterhead(doc: PDFDocument, regular: PDFFont, bold: PDFFont, ma
   if (mark) { const k = Math.min(110 / mark.width, 74 / mark.height); page.drawImage(mark, { x: M, y: y - mark.height * k, width: mark.width * k, height: mark.height * k }); x = M + mark.width * k + 16; foot = y - mark.height * k - 6; }
   let left = y - 13;
   for (const l of wrap(bold, s.company, 15, 250)) { text(l, x, left, 15, bold); left -= 18; }
-  for (const l of [s.ssm && `No. SSM: ${s.ssm}`, s.address, s.phone && `Tel: ${s.phone}`].flatMap((t) => (t ? wrap(regular, t, 9, 250) : []))) { text(l, x, left, 9, regular, DIM); left -= 12; }
+  for (const l of [s.ssm && `SSM no.: ${s.ssm}`, s.address, s.phone && `Tel: ${s.phone}`].flatMap((t) => (t ? wrap(regular, t, 9, 250) : []))) { text(l, x, left, 9, regular, DIM); left -= 12; }
   right(head.title, y - 13, 13, bold); right(head.no, y - 32, 13, bold); right(head.note, y - 48, 9, regular, DIM);
   const end = Math.min(left, y - 60, foot) - 6; rule(end, LAMP, 2);
   return { page, text, right, rule, y: end - 26 };
