@@ -37,7 +37,7 @@ export function Logo({ className, mini }: { className?: string; mini?: boolean }
     <span className={cn("flex items-center gap-2.5", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/icon.svg" alt="" className="size-9 shrink-0" />
-      <span className={cn("text-lg font-bold tracking-tight", mini && "in-data-[nav=mini]:hidden")}>Harta<span className="text-emerald-400">OS</span></span>
+      <span className={cn("text-lg font-bold tracking-tight", mini && "in-data-[nav=mini]:hidden")}>Harta<span className="text-gold">OS</span></span>
     </span>
   );
 }
@@ -56,10 +56,10 @@ function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due:
             <p className={cn("px-3 pb-1 text-xs opacity-70", hide)}>{g.title}</p>
             {g.items.filter((i) => owner || !OWNER.includes(i.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} onClick={onNavigate} aria-current={active === href ? "page" : undefined} title={label}
-                className={cn("flex h-9 items-center gap-3 rounded-lg px-3.5 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active === href && "bg-sidebar-active font-semibold text-white [&>svg]:text-emerald-400")}>
+                className={cn("flex h-9 items-center gap-3 rounded-lg px-3.5 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active === href && "bg-sidebar-active font-semibold text-white [&>svg]:text-gold")}>
                 <Icon className="size-4.5 shrink-0" />
                 <span className={cn("flex-1", hide)}>{label}</span>
-                {href === "/tasks" && due > 0 && <span className={cn("rounded-full bg-emerald-400 px-1.5 text-xs font-semibold text-emerald-950 tabular-nums", hide)} title="Due today or overdue">{due}</span>}
+                {href === "/tasks" && due > 0 && <span className={cn("rounded-full bg-gold px-1.5 text-xs font-semibold text-gold-foreground tabular-nums", hide)} title="Due today or overdue">{due}</span>}
               </Link>
             ))}
           </div>
@@ -100,10 +100,10 @@ const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", S
 export function BottomNav() {
   const active = useActive();
   return (
-    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 grid h-14 grid-cols-6 border-t bg-card lg:hidden print:hidden">
+    <nav aria-label="Quick links" className="fixed inset-x-0 bottom-0 z-30 grid h-15 grid-cols-6 border-t bg-card lg:hidden print:hidden">
       {BOTTOM.map(([href, label, Icon]) => (
         <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={cn("flex flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground", active === href && "font-semibold text-brand")}>
-          <Icon className="size-5" />{label}
+          <span className={cn("rounded-full px-3.5 py-0.5", active === href && "bg-brand-soft")}><Icon className="size-5" /></span>{label}
         </Link>
       ))}
     </nav>

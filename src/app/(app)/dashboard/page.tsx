@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Building2, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
 import { DemoButton } from "@/components/layout/top-bar";
-import { ListingCard, type CardRow } from "@/components/master/listing-card";
+import { ListingCard, ListingRow, type CardRow } from "@/components/master/listing-card";
+import { ShareLink } from "@/components/layout/share-link";
 import { DealRefresher } from "@/components/deals/refresher";
 import { DashboardHero } from "@/components/matching/hero";
 import { Timeline, type TimelineEntry } from "@/components/leads/timeline";
@@ -25,6 +27,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 const greeting = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kuala_Lumpur" }).format(new Date())); return h < 12 ? "Selamat pagi" : h < 14 ? "Selamat tengah hari" : h < 19 ? "Selamat petang" : "Selamat malam"; };
 
 const tile = "group rounded-xl border bg-card p-5 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-brand/40";
+const STATUS = [["Available", "Available", "bg-ok-soft text-ok"], ["Reserved", "Booked", "bg-warn-soft text-warn"], ["Sold", "Sold", "bg-bad-soft text-bad"]] as const;
 const Tile = ({ href, label, value, note }: { href: string; label: string; value: number; note: string }) => (
   <Link href={href} className={tile}><span className="block text-sm text-muted-foreground">{label}</span><span className="mt-1.5 block text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString()}</span><span className="mt-1 block text-[13px] text-brand">{note}</span></Link>
 );
@@ -60,20 +63,24 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
 
 export default async function DashboardPage() {
   const { supabase } = await requireUser();
-  const [bmv, deals, profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+  const only = (v: string) => supabase.rpc("search_master", { p: { limit: 1, offset: 0, availability: [v] } });
+  const [h, board, available, booked, sold, bmv, deals, profile, master, latest, reduced, stats, tasks, activity, properties, leads] = await Promise.all([
+    headers(),
+    supabase.from("board_links").select("token, active").maybeSingle(),
+    only("Available"), only("Reserved"), only("Sold"),
     supabase.rpc("bmv_count"),
     supabase.rpc("source_stats"),
     getProfile(),
     supabase.rpc("master_stats"),
     supabase.rpc("search_master", { p: { limit: 6, offset: 0 } }),
-    supabase.rpc("search_master", { p: { limit: 3, offset: 0, dropped: true } }),
+    supabase.rpc("search_master", { p: { limit: 6, offset: 0, dropped: true, availability: ["Available", "Unverified", "Recheck Required"] } }),
     supabase.rpc("dashboard_stats"),
     supabase.from("follow_up_tasks_view").select("*").eq("status", "Pending").order("due_at").limit(6),
     supabase.from("lead_activities").select("*, leads(full_name)").in("activity_type", ["Call", "WhatsApp", "SMS", "Email", "Meeting", "Viewing", "Follow-Up Scheduled", "Follow-Up Completed"]).order("occurred_at", { ascending: false }).limit(6),
     supabase.from("properties_view").select("*").order("created_at", { ascending: false }).limit(5),
     supabase.from("leads").select("id, code, full_name, category, status, classification, created_at").order("created_at", { ascending: false }).limit(5),
   ]);
-  const error = [bmv, deals, master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
+  const error = [board, available, booked, sold, bmv, deals, master, latest, reduced, stats, tasks, activity, properties, leads].find((r) => r.error)?.error;
   if (error) throw new Error(error.message);
   const { properties: p, leads: l, tasks: t } = stats.data as unknown as Stats;
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
@@ -84,12 +91,30 @@ export default async function DashboardPage() {
   const first = callName(profile.full_name);
   return (
     <>
-      <header className="mb-5">
-        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`} 👋</h1>
-        <p className="mt-1 text-muted-foreground">Let&apos;s find the right property for your buyers today. {due && <Link href="/tasks" className="font-medium text-brand hover:underline">Follow-ups: {due}.</Link>}</p>
+      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] bg-sidebar px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
+        <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`}</h1>
+        <p className="mt-1 text-white/80">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>
-      <DashboardHero />
+      <div className="-mt-13 lg:mx-8"><DashboardHero /></div>
       <DealRefresher />
+      <div className="mb-3 grid grid-cols-3 gap-2.5 sm:gap-4">
+        {STATUS.map(([k, label, tone], i) => <Link key={k} href={`/master?availability=${k}`} className={cn("rounded-2xl p-3.5 font-semibold transition hover:brightness-97 sm:p-5", tone)}><span className="block text-[1.7rem] leading-tight font-extrabold tabular-nums sm:text-4xl">{((([available, booked, sold][i].data as { total: number } | null)?.total) ?? 0).toLocaleString()}</span><span className="text-sm sm:text-base">{label}</span></Link>)}
+      </div>
+      {board.data?.active ? <ShareLink url={`${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}/listings/${board.data.token}`} /> : <div className="mb-8" />}
+      {drops.length > 0 && (
+        <section className="mb-8"><SectionTitle title="Reduced prices" href="/master?tab=drops" />
+          <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{drops.map((x) => <li key={x.id}><ListingRow r={x} /></li>)}</ul></section>
+      )}
+      <Suspense><BuyerMatches /></Suspense>
+      {fresh.length ? (
+        <section className="mb-8"><SectionTitle title="Latest listings" href="/master?view=cards" />
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} badge={<StatusBadge value={x.availability === "Reserved" ? "Booked" : x.availability} className="shadow-sm" />} /></li>)}</ul></section>
+      ) : (
+        <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a Telegram export or a file, paste a copied message, or look around with fictional examples first.">
+          <Button asChild><Link href="/master/telegram#export"><Upload />Import from Telegram</Link></Button><Button asChild variant="outline"><Link href="/master/import">Import a file</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
+        </EmptyState></div>
+      )}
+      <h2 className="mb-3 text-lg font-bold tracking-tight">At a glance</h2>
       <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4">
         <Tile href="/master" label="Total WTS Listings" value={m.total} note="For sale and for rent" />
         <Tile href="/wanted" label="Total WTB Requirements" value={d.wanted} note="From other agents" />
@@ -101,19 +126,6 @@ export default async function DashboardPage() {
         <Tile href="/radar" label="Potential BMV Opportunities" value={bmv.data ?? 0} note="20% to 30% below sold prices" />
         <Tile href="/master/telegram" label="Total Telegram Sources" value={d.sources} note="Import more" />
       </div>
-      <Suspense><BuyerMatches /></Suspense>
-      {fresh.length ? (
-        <section className="mb-8"><SectionTitle title="Latest listings" href="/master?view=cards" />
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} /></li>)}</ul></section>
-      ) : (
-        <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a Telegram export or a file, paste a copied message, or look around with fictional examples first.">
-          <Button asChild><Link href="/master/telegram#export"><Upload />Import from Telegram</Link></Button><Button asChild variant="outline"><Link href="/master/import">Import a file</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
-        </EmptyState></div>
-      )}
-      {drops.length > 0 && (
-        <section className="mb-8"><SectionTitle title="Recently reduced prices" href="/master?tab=drops" />
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{drops.map((x) => <li key={x.id}><ListingCard r={x} /></li>)}</ul></section>
-      )}
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold tracking-tight">My work</h2><div className="flex flex-wrap gap-2">
         <Button size="sm" variant="outline" className="bg-card" asChild><Link href="/properties/new"><Plus />Add property</Link></Button>
         <Button size="sm" variant="outline" className="bg-card" asChild><Link href="/leads/new"><UserPlus />Add lead</Link></Button>

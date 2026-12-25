@@ -12,8 +12,8 @@ async function AlertBell() {
   return <BellLink n={n} />;
 }
 const BellLink = ({ n }: { n: number }) => (
-  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} buyers with new matches` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground">
-    <Bell className="size-4.5" />{n > 0 && <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold text-primary-foreground">{n}</span>}
+  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} buyers with new matches` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground max-lg:text-white/85 max-lg:hover:bg-white/15 max-lg:hover:text-white">
+    <Bell className="size-4.5" />{n > 0 && <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground">{n}</span>}
   </Link>
 );
 
@@ -25,12 +25,12 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh transition-[padding] lg:pl-(--nav) print:pl-0">
       <Sidebar {...nav} />
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b bg-background/90 px-4 backdrop-blur sm:gap-2 sm:px-6 lg:px-8 print:hidden">
+      <div className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b bg-background/90 px-4 backdrop-blur max-lg:border-transparent max-lg:bg-sidebar max-lg:text-white sm:gap-2 sm:px-6 lg:px-8 print:hidden">
         <MobileNav {...nav} />
-        <Link href="/dashboard" className="text-base font-bold tracking-tight lg:hidden">Harta<span className="text-brand">OS</span></Link>
+        <Link href="/dashboard" className="text-base font-bold tracking-tight lg:hidden">Harta<span className="text-gold">OS</span></Link>
         <QuickSearch />
         <Link href="/master/telegram" title={bot.data ? "Your Telegram bot is connected" : "Telegram is not connected"} className="inline-flex items-center gap-1.5 rounded-full border bg-card px-2.5 py-1.5 text-xs text-muted-foreground hover:bg-accent max-md:hidden">
-          <span className={`size-2 rounded-full ${bot.data ? "bg-brand" : "bg-muted-foreground/40"}`} /><Send className="size-3.5" />{bot.data ? "Bot connected" : "Not connected"}
+          <span className={`size-2 rounded-full ${bot.data ? "bg-ok" : "bg-muted-foreground/40"}`} /><Send className="size-3.5" />{bot.data ? "Bot connected" : "Not connected"}
         </Link>
         <Suspense fallback={<BellLink n={0} />}><AlertBell /></Suspense>
         <ThemeToggle />

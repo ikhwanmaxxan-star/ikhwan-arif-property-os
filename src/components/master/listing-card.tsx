@@ -4,6 +4,7 @@ import { formatNumber, formatRM, isoDay, relativeDay, whatsappUrl } from "@/lib/
 import { priceLabel } from "@/lib/share";
 import type { MasterRow } from "@/lib/types";
 import { cn } from "@/lib/utils";
+import { StatusBadge } from "@/components/shared/display";
 import { MasterFavourite } from "./controls";
 
 export type CardRow = Pick<MasterRow, "id" | "code" | "property_id" | "title" | "project_name" | "area" | "city" | "state" | "built_up_sqft" | "land_sqft" | "bedrooms" | "bathrooms" | "tenure" | "category" | "transaction_type"
@@ -19,23 +20,39 @@ export const dropOf = (r: Pick<CardRow, "transaction_type" | "asking_price" | "r
 export const askAgent = (r: Pick<CardRow, "title" | "area" | "transaction_type" | "asking_price" | "rental_price">) =>
   `Hi, saya berminat dengan listing ${r.title}${priceLabel(r) !== "–" ? `, ${priceLabel(r)}` : ""}. Unit masih available? Saya ada ready buyer. Boleh co-agency?`;
 
+const win = "fill-brand-soft";
 const SHAPES = {
-  high: <><path d="M58 96V26h26v70M84 96V44h24v52" /><path d="M66 38h10M66 50h10M66 62h10M66 74h10M92 56h8M92 68h8M92 80h8" /></>,
-  land: <><path d="M20 78c22-14 40-14 62-4s42 8 60-4" /><path d="M44 74V54m0 0c-10 0-12-14 0-22 12 8 10 22 0 22M112 76V60m0 0c-8 0-9-11 0-17 9 6 8 17 0 17" /></>,
-  shop: <><path d="M44 96V46h72v50M40 46l6-14h68l6 14" /><path d="M56 96V66h20v30M86 66h20v16H86z" /></>,
-  home: <><path d="M38 96V58l42-28 42 28v38" /><path d="M72 96V74h16v22M50 66h12v12H50zM98 66h12v12H98z" /></>,
+  high: <><path d="M50 22h32v78H50z" /><path d="M86 42h26v58H86z" opacity=".65" /><path className={win} d="M57 30h7v8h-7zM68 30h7v8h-7zM57 45h7v8h-7zM68 45h7v8h-7zM57 60h7v8h-7zM68 60h7v8h-7zM57 75h7v8h-7zM68 75h7v8h-7zM93 51h12v6H93zM93 65h12v6H93zM93 79h12v6H93z" /></>,
+  land: <><path d="M-90 84c30-6 60 2 90-6s50-14 78-5 52 9 82-3 60-4 90 2v28H-90z" opacity=".55" /><path d="M56 80V62c-13 0-17-20-4-32 5-5 9-5 14 0 13 12 9 32-4 32v18zM102 80V68c-9 0-12-14-3-22 4-4 7-4 11 0 9 8 6 22-3 22v12z" /></>,
+  shop: <><path d="M44 50h72v50H44z" /><path d="M40 32h80l6 20H34z" opacity=".65" /><path className={win} d="M52 62h28v22H52zM88 62h20v38H88z" /></>,
+  home: <><path d="M80 24 34 60h10v40h72V60h10z" /><path className={win} d="M71 74h18v26H71zM52 66h13v13H52zM95 66h13v13H95z" /></>,
 };
 const shapeOf = (c: string | null) => (/condo|apart|flat|serviced|studio/i.test(c ?? "") ? "high" : /land$/i.test(c ?? "") ? "land" : /shop|office|factory|warehouse|commercial|industrial/i.test(c ?? "") ? "shop" : "home");
 
 /** The listing's own photo, or a drawing of its type. A photo of another property is never shown. */
-export function CardPhoto({ src, category, className }: { src: string | null; category: string | null; className?: string }) {
+export function CardPhoto({ src, category, className, small }: { src: string | null; category: string | null; className?: string; small?: boolean }) {
   return (
-    <span className={cn("block overflow-hidden bg-brand-soft", className)}>
+    <span className={cn("flex items-end overflow-hidden bg-brand-soft", className)}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       {src ? <img src={src} alt="" loading="lazy" className="size-full object-cover transition-transform duration-300 group-hover:scale-[1.03]" /> : (
-        <svg viewBox="0 0 160 100" role="img" aria-label="No photo yet" className="size-full text-brand/45" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" strokeLinecap="round"><path d="M12 96h136" />{SHAPES[shapeOf(category)]}</svg>
+        <svg viewBox="0 0 160 100" role="img" aria-label="No photo yet" preserveAspectRatio={`xMidYMax ${small ? "slice" : "meet"}`} className={cn("w-full overflow-visible text-brand", small ? "h-full" : "h-3/4")} fill="currentColor">{SHAPES[shapeOf(category)]}</svg>
       )}
     </span>
+  );
+}
+
+/** A short row for Home: picture, price, name and status. */
+export function ListingRow({ r }: { r: CardRow }) {
+  const down = dropOf(r);
+  return (
+    <Link href={hrefOf(r)} className="group flex h-full items-center gap-3.5 rounded-2xl border bg-card p-3 shadow-soft transition duration-200 hover:border-brand/40">
+      <CardPhoto src={r.thumb} category={r.category} small className="size-19 shrink-0 rounded-xl" />
+      <span className="min-w-0 flex-1">
+        <span className="block text-lg leading-tight font-bold tabular-nums">{priceLabel(r) === "–" ? "Price unknown" : priceLabel(r)}</span>
+        <span className="mt-0.5 block truncate text-sm">{r.title}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-2"><StatusBadge value={r.availability === "Reserved" ? "Booked" : r.availability} />{down > 0 && <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ok"><TrendingDown className="size-3.5" />{formatRM(down)} lower</span>}</span>
+      </span>
+    </Link>
   );
 }
 
@@ -52,7 +69,7 @@ export function ListingCard({ r, badge, children, footer, heading: H = "h3" }: {
       <div className="flex flex-1 flex-col gap-2 p-4">
         <div>
           <p className="text-lg leading-tight font-bold tabular-nums">{priceLabel(r) === "–" ? "Price unknown" : priceLabel(r)}</p>
-          {down > 0 && <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-brand"><TrendingDown className="size-3.5" />{formatRM(down)} lower</p>}
+          {down > 0 && <p className="mt-0.5 inline-flex items-center gap-1 text-[13px] font-medium text-ok"><TrendingDown className="size-3.5" />{formatRM(down)} lower</p>}
         </div>
         <div>
           <H className="line-clamp-2 text-[15px] font-semibold"><Link href={hrefOf(r)} className="outline-none after:absolute after:inset-0">{r.title}</Link></H>

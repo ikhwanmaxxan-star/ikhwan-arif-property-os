@@ -10,11 +10,11 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#0f2f27" };
+export const viewport: Viewport = { themeColor: "#10234a" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();
-  const dark = jar.get("theme")?.value === "dark";
+  const dark = jar.get("look")?.value === "dark";
   return (
     <html lang="en" className={`${GeistMono.variable} ${dark ? "dark" : ""}`} data-nav={jar.get("nav")?.value === "mini" ? "mini" : undefined} suppressHydrationWarning>
       <body>

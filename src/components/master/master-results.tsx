@@ -15,7 +15,7 @@ function Price({ r }: { r: Row }) {
   return (
     <>
       {priceLabel(r).split(" · ").map((x) => <span key={x} className="block font-semibold tabular-nums">{x}</span>)}
-      {down > 0 && <span className="inline-flex items-center gap-1 text-xs font-medium text-brand"><TrendingDown className="size-3" />{formatRM(down)} lower</span>}
+      {down > 0 && <span className="inline-flex items-center gap-1 text-xs font-medium text-ok"><TrendingDown className="size-3" />{formatRM(down)} lower</span>}
     </>
   );
 }
