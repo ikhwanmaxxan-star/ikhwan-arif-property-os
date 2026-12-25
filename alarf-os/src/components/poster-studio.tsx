@@ -3,17 +3,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Copy as CopyIcon, Download, Share2 } from "lucide-react";
+import { Download, Share2 } from "lucide-react";
 import { toast } from "sonner";
 import { caption, daysToSell, rm, type Lang } from "@/lib/calc";
 import { DESIGNS, SIZES, drawPoster, loadFonts, type Copy, type Design, type Focus, type Layout, type Side, type Size } from "@/lib/poster";
 import type { Media, Project, Settings } from "@/lib/types";
-import { Field } from "./ui";
+import { CaptionBox, Choice, ProjectPicker, loadImage as load, saveFile, shareFile, type Pickable } from "./studio-parts";
 
-const load = (src: string) => new Promise<HTMLImageElement>((ok, no) => { const i = new Image(); i.crossOrigin = "anonymous"; i.onload = () => ok(i); i.onerror = no; i.src = src; });
 const MIDDLE: Focus = { before: { x: 0.5, y: 0.5 }, after: { x: 0.5, y: 0.5 } };
 
-export function PosterStudio({ project: p, projects, media, settings: s }: { project: Project; projects: { id: string; no: number; name: string; status: string }[]; media: Media[]; settings: Settings }) {
+export function PosterStudio({ project: p, projects, media, settings: s }: { project: Project; projects: Pickable[]; media: Media[]; settings: Settings }) {
   const router = useRouter(), canvas = useRef<HTMLCanvasElement>(null), layout = useRef<Layout>(null), drag = useRef<{ side: Side; x: number; y: number } | null>(null);
   const [design, setDesign] = useState<Design>("split"), [size, setSize] = useState<Size>("post"), [from, setFrom] = useState<"ready" | "signed">("ready"), [price, setPrice] = useState(false), [lang, setLang] = useState<Lang>("en");
   const [pick, setPick] = useState<Partial<Record<Side, string>>>({}), [focus, setFocus] = useState(MIDDLE), [imgs, setImgs] = useState<Map<string, HTMLImageElement>>(new Map()), [ready, setReady] = useState(false);
@@ -48,26 +47,24 @@ export function PosterStudio({ project: p, projects, media, settings: s }: { pro
   };
   const file = () => new Promise<File>((ok, no) => canvas.current!.toBlob((b) => (b ? ok(new File([b], `project-${p.no}-${design}-${size}.png`, { type: "image/png" })) : no(new Error("no image"))), "image/png"));
   const download = async () => {
-    try { const f = await file(), a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); }
+    try { saveFile(await file()); }
     catch { toast.error("The poster could not be saved. Reload the page and try again."); }
   };
   const share = async () => {
-    try { const f = await file(); if (navigator.canShare?.({ files: [f] })) await navigator.share({ files: [f], text }); else { await download(); toast("This device cannot share directly, so the poster was downloaded."); } }
-    catch (e) { if ((e as Error).name !== "AbortError") toast.error("Could not share. Use Download."); }
+    try { await shareFile(await file(), text); } catch { toast.error("The poster could not be saved. Reload the page and try again."); }
   };
   const thumbs = (side: Side, label: string) => { const list = media.filter((m) => m.kind === side), src = chosen(side); return (
     <div><p className="mb-1.5 text-sm font-medium">{label}</p>{list.length ? <div className="flex gap-2 overflow-x-auto p-1">{list.map((m) => <button key={m.id} type="button" aria-label={`Use this ${label.toLowerCase()} photo`} aria-pressed={m.src === src} onClick={() => { setPick({ ...pick, [side]: m.id }); setFocus({ ...focus, [side]: { x: 0.5, y: 0.5 } }); }} className="size-16 shrink-0 overflow-hidden rounded-[10px] aria-pressed:outline-2 aria-pressed:outline-offset-2 aria-pressed:outline-lamp">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src={m.src} alt="" className="size-full object-cover" /></button>)}</div> : <p className="text-sm text-dim">None yet. <Link href={`/projek/${p.id}?tab=gambar`} className="text-ink underline underline-offset-4">Add photos</Link></p>}</div>); };
-  const group = <T extends string>(label: string, items: readonly (readonly [T, string, ...unknown[]])[], value: T, set: (v: T) => void) => <div role="group" aria-label={label}><p className="mb-1.5 text-sm font-medium">{label}</p><div className="flex flex-wrap gap-1 rounded-3xl bg-panel p-1">{items.map(([k, l]) => <button key={k} type="button" aria-pressed={value === k} onClick={() => set(k)} className="chip flex-1 justify-center">{l}</button>)}</div></div>;
 
   return (
     <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
       <div className="grid gap-5 lg:col-start-2">
-          <Field label="Project"><select value={p.id} onChange={(e) => router.replace(`/poster?projek=${e.target.value}`)} className="field">{projects.map((x) => <option key={x.id} value={x.id}>Project {x.no}, {x.name}{x.status === "Terjual" ? " (sold)" : ""}</option>)}</select></Field>
-          {group("Design", DESIGNS, design, setDesign)}
-          {group("Size", SIZES, size, setSize)}
-          {group("Poster and caption language", [["en", "English"], ["ms", "Malay"]] as const, lang, setLang)}
+          <ProjectPicker id={p.id} projects={projects} go={(id) => router.replace(`/poster?projek=${id}`)} />
+          <Choice label="Design" items={DESIGNS} value={design} set={setDesign} />
+          <Choice label="Size" items={SIZES} value={size} set={setSize} />
+          <Choice label="Poster and caption language" items={[["en", "English"], ["ms", "Malay"]] as const} value={lang} set={setLang} />
       </div>
       <div className="lg:col-start-1 lg:row-span-2 lg:row-start-1">
         <div className="panel px-4 py-6 sm:p-8">
@@ -76,11 +73,11 @@ export function PosterStudio({ project: p, projects, media, settings: s }: { pro
         <p className="mt-3 text-center text-sm text-dim">Drag a photo on the poster to move it.</p>
         </div>
         <div className="mt-5 flex justify-center gap-2"><button type="button" className="btn btn-main" disabled={!complete} onClick={download}><Download className="size-4" />Download</button><button type="button" className="btn" disabled={!complete} onClick={share}><Share2 className="size-4" />Share</button></div>
-        <section className="panel mt-6 p-5 sm:p-6"><div className="mb-2 flex items-center justify-between"><h2 className="font-bold">Caption</h2><button type="button" className="btn" onClick={() => navigator.clipboard.writeText(text).then(() => toast.success("Caption copied"), () => toast.error("Could not copy. Select the text and copy it yourself."))}><CopyIcon className="size-4" />Copy</button></div><p data-testid="caption" className="text-sm whitespace-pre-wrap">{text}</p></section>
+        <CaptionBox text={text} />
       </div>
       <div className="grid content-start gap-5 lg:col-start-2">
           {thumbs("before", "Before")}{thumbs("after", "After")}
-          {choice && group("Count days to sell", [["ready", "From finished"], ["signed", "From signing"]] as const, from, setFrom)}
+          {choice && <Choice label="Count days to sell" items={[["ready", "From finished"], ["signed", "From signing"]] as const} value={from} set={setFrom} />}
           {sold && <label className="flex items-center gap-3 text-sm font-medium"><input type="checkbox" checked={price} onChange={(e) => setPrice(e.target.checked)} className="size-5 accent-lamp" />Show sale price</label>}
           {!sold && <p className="text-sm text-dim">This project is not sold yet, so the poster does not say Sold. Change the project&apos;s status once it is.</p>}
       </div>

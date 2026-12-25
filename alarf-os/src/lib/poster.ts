@@ -12,14 +12,14 @@ type Img = HTMLImageElement | null;
 type Box = { x: number; y: number; w: number; h: number };
 export type Layout = Record<Side, Box> & { hit: (x: number, y: number) => Side };
 
-const W = 1080, PAD = 60, INK = "#14181a", PAPER = "#f4f1ea", LAMP = "#ffb938", DARK = "#251800";
+export const W = 1080, PAD = 60, INK = "#14181a", PAPER = "#f4f1ea", LAMP = "#ffb938", DARK = "#251800";
 const FAMILY = '"Archivo Variable", sans-serif';
 type Stretch = "condensed" | "normal" | "expanded";
-const font = (weight: number, size: number, stretch: Stretch = "normal") => `${stretch === "normal" ? "" : `${stretch} `}${weight} ${size}px ${FAMILY}`;
+export const font = (weight: number, size: number, stretch: Stretch = "normal") => `${stretch === "normal" ? "" : `${stretch} `}${weight} ${size}px ${FAMILY}`;
 /** Canvas text does not wait for web fonts, so they are loaded first. */
 export const loadFonts = () => Promise.all(["condensed 800", "800", "600", "500", "expanded 900"].map((f) => document.fonts.load(`${f} 40px ${FAMILY}`)));
 
-type Ctx = CanvasRenderingContext2D;
+export type Ctx = CanvasRenderingContext2D;
 function photo(c: Ctx, img: Img, b: Box, f: { x: number; y: number }, label: string) {
   if (!img) {
     c.fillStyle = "#3a4346"; c.fillRect(b.x, b.y, b.w, b.h);
@@ -33,13 +33,13 @@ function photo(c: Ctx, img: Img, b: Box, f: { x: number; y: number }, label: str
 }
 
 /** Draws one line as large as fits in the width, up to `max`. Returns the size used; y is the baseline. */
-function fit(c: Ctx, text: string, x: number, y: number, w: number, max: number, weight: number, stretch: Stretch) {
+export function fit(c: Ctx, text: string, x: number, y: number, w: number, max: number, weight: number, stretch: Stretch) {
   c.font = font(weight, 100, stretch);
   const size = Math.min(max, (w / c.measureText(text).width) * 100);
   c.font = font(weight, size, stretch); c.fillText(text, x, y);
   return size;
 }
-function wrap(c: Ctx, text: string, w: number, max: number, min: number, count: number, weight: number) {
+export function wrap(c: Ctx, text: string, w: number, max: number, min: number, count: number, weight: number) {
   for (let size = max; ; size -= 2) {
     c.font = font(weight, size);
     const lines: string[] = [];
@@ -55,7 +55,7 @@ function wrap(c: Ctx, text: string, w: number, max: number, min: number, count: 
     }
   }
 }
-function tag(c: Ctx, text: string, x: number, y: number, lit: boolean, right = false) {
+export function tag(c: Ctx, text: string, x: number, y: number, lit: boolean, right = false) {
   c.font = font(700, 30); const w = c.measureText(text).width + 40, left = right ? x - w : x;
   c.fillStyle = lit ? LAMP : INK; c.beginPath(); c.roundRect(left, y, w, 56, 12); c.fill();
   c.fillStyle = lit ? DARK : PAPER; c.fillText(text, left + 20, y + 39);
@@ -71,7 +71,7 @@ function forDark(logo: HTMLImageElement) {
   lightened.set(logo, out); return out;
 }
 /** Company on the left, how to reach it on the right. */
-function footer(c: Ctx, logo: Img, t: Copy, y: number, color: string) {
+export function footer(c: Ctx, logo: Img, t: Copy, y: number, color: string) {
   let x = PAD, room = W - PAD * 2;
   if (logo) { const k = Math.min(200 / logo.naturalWidth, 88 / logo.naturalHeight), w = logo.naturalWidth * k, h = logo.naturalHeight * k; c.drawImage(color === PAPER ? forDark(logo) : logo, x, y - 12 - h / 2, w, h); x += w + 20; room -= w + 20; }
   c.fillStyle = color;
@@ -79,13 +79,13 @@ function footer(c: Ctx, logo: Img, t: Copy, y: number, color: string) {
   c.font = font(700, 34); c.fillText(t.company, x, y, room - cw - 30);
   if (cw) { c.font = font(600, 30); c.textAlign = "right"; c.fillText(t.contact, W - PAD, y, cw); c.textAlign = "left"; }
 }
-const WORDS = {
+export const WORDS = {
   en: { before: "Before", after: "After", pickBefore: "Choose a before photo", pickAfter: "Choose an after photo", forSale: "FOR SALE", both: "BEFORE & AFTER", sold: "SOLD", soldIn: "Sold in", days: (n: number) => (n === 1 ? "DAY" : "DAYS"), sameDay: "SOLD THE SAME DAY", inDays: (n: number) => `SOLD IN ${n} ${n === 1 ? "DAY" : "DAYS"}`, line: (n: number) => (n === 0 ? "on the same day" : `in ${n} ${n === 1 ? "day" : "days"}`) },
   ms: { before: "Sebelum", after: "Selepas", pickBefore: "Pilih gambar sebelum", pickAfter: "Pilih gambar selepas", forSale: "UNTUK DIJUAL", both: "SEBELUM & SELEPAS", sold: "TERJUAL", soldIn: "Terjual dalam", days: () => "HARI", sameDay: "TERJUAL HARI YANG SAMA", inDays: (n: number) => `TERJUAL DALAM ${n} HARI`, line: (n: number) => (n === 0 ? "pada hari yang sama" : `dalam ${n} hari`) },
 };
-const headline = (t: Copy) => { const w = WORDS[t.lang]; return !t.sold ? (t.forSale ? w.forSale : w.both) : t.days === null ? w.sold : t.days === 0 ? w.sameDay : w.inDays(t.days); };
+export const headline = (t: Copy) => { const w = WORDS[t.lang]; return !t.sold ? (t.forSale ? w.forSale : w.both) : t.days === null ? w.sold : t.days === 0 ? w.sameDay : w.inDays(t.days); };
 const place = (t: Copy) => [t.area && !t.name.toLowerCase().includes(t.area.toLowerCase()) && t.area, t.price].filter(Boolean).join("  ·  ");
-function title(c: Ctx, t: Copy, x: number, y: number, w: number, max: number, color: string, soft: string, lines = 2) {
+export function title(c: Ctx, t: Copy, x: number, y: number, w: number, max: number, color: string, soft: string, lines = 2) {
   const n = wrap(c, t.name, w, max, Math.round(max * 0.62), lines, 700); c.fillStyle = color;
   n.lines.forEach((l, i) => c.fillText(l, x, y + n.size * 0.8 + i * n.size * 1.12));
   const end = y + n.size * 0.8 + (n.lines.length - 1) * n.size * 1.12;

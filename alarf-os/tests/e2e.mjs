@@ -180,6 +180,19 @@ await press("From signing"); assert.match(await page.getByTestId("caption").inne
 await press("Malay"); assert.match(await page.getByTestId("caption").innerText(), /TERJUAL!.*134 hari/s); await page.locator("canvas[data-ready=true]").waitFor(); await shot("poster-malay"); await press("English");
 await press("Copy"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
 
+// ------------------------------------------------------------ videos
+await page.getByRole("link", { name: "Video", exact: true }).click(); const film = page.locator("canvas[data-ready=true]"); await film.waitFor(); await page.getByLabel("Position in the video").fill("3.2"); await page.waitForTimeout(200); await shot("video");
+await page.getByLabel("Attach after photos").setInputFiles(`${tmp}/before.png`); await film.waitFor(); assert.equal(await page.getByRole("button", { name: "Use this after photo", pressed: true }).count(), 2);
+await page.getByRole("button", { name: "Use this after photo" }).last().click(); await page.getByLabel("Opening words").fill("From this…");
+await press("Make video"); await press("Cancel"); await page.getByRole("button", { name: "Make video" }).waitFor();
+for (const [st, sz, h] of [["Light", "Square", 1080], ["Panels", "Post 4:5", 1350], ["Blueprint", "Story 9:16", 1920]]) {
+  await press(st); await press(sz); const t0 = Date.now(); await press("Make video"); await page.getByRole("button", { name: "Download video" }).waitFor({ timeout: 90_000 });
+  const [dl] = await Promise.all([page.waitForEvent("download"), press("Download video")]), path = `${SHOTS ?? tmp}/${dl.suggestedFilename()}`; await dl.saveAs(path);
+  const [codec, w, height, length] = execFileSync("ffprobe", ["-v", "error", "-select_streams", "v", "-show_entries", "stream=codec_name,width,height,duration", "-of", "csv=p=0", path]).toString().trim().split(",");
+  console.log(`     ${dl.suggestedFilename()} ${codec} ${length}s made in ${Math.round((Date.now() - t0) / 1000)}s`); assert.match(path, /\.mp4$/); assert.equal(codec, "h264"); assert.equal(+w, 1080); assert.equal(+height, h); assert.ok(Math.abs(length - (st === "Blueprint" ? 10 : 8.9)) < 0.1);
+}
+await press("Save to project"); await said("Video saved to the project"); await page.goto(`${one}?tab=video`); await said("project-1-blueprint-story.mp4"); ok("videos are made in three styles as real MP4 files, can be stopped, and save to the project");
+
 // ------------------------------------------------------------ the rest, added directly
 const uid = sql("select id from auth.users");
 sql(`insert into projects (user_id, no, name, area, status, deal_price, target_price, deal_date) values ('${uid}', null, 'Apartment Contoh dengan nama yang sangat panjang untuk semak susunan', 'Kajang', 'Reno', 150000, 235000, '2026-08-01'), ('${uid}', null, 'Semi-D Contoh', 'Nilai', 'Untuk Dijual', 390000, null, '2026-05-01');
@@ -201,7 +214,7 @@ const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.
 // ------------------------------------------------------------ phone
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
 const desk = page; page = watch(await phone.newPage());
-for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], ["/tetapan", "hp-tetapan"]]) {
+for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
   await page.goto(path); const malay = (await page.locator("body").innerText()).match(/\b(tak|belum|dah|untuk|yang|daripada|harga|tarikh|belanja|untung|gambar|simpan|tambah|padam|jumlah|bayaran|terjual|projek|hari|gaji|voucher ini|kau|Renovasi|Guaman|Bahan|Tunai)\b.{0,30}/gi)?.filter((t) => !/^(yang|untuk) (sangat|semak|Panjang)/i.test(t)); assert.deepEqual(malay ?? [], [], `Malay left on ${path}`);
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name, name === "hp-voucher");
 }
@@ -210,7 +223,7 @@ page = desk; ok("nothing is wider than a phone screen");
 // ------------------------------------------------------------ privacy and deleting
 for (const t of ["projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
-assert.equal(sql("select count(*) from storage.objects"), "7");
+assert.equal(sql("select count(*) from storage.objects"), "8");
 await page.goto(one); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
 assert.equal(sql("select count(*) from storage.objects where name not like '%/logo/%'"), "0"); assert.equal(sql("select count(*) from storage.objects"), "1"); assert.equal(sql("select count(*) from owners"), "1"); assert.equal(sql("select (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "0:3"); ok("deleting a project removes its files and keeps the owner");
 await page.goto(one); await said("Page not found");

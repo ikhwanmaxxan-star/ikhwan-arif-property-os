@@ -5,6 +5,7 @@ import writeExcelFile from "write-excel-file/universal-single-thread";
 import { workbook } from "../src/lib/excel.ts";
 import { monthName, monthsBack, pay, startLines, DEDUCTIONS, EARNINGS } from "../src/lib/payslip.ts";
 import { backupFiles, clean } from "../src/lib/backup.ts";
+import { MOST, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
@@ -133,4 +134,11 @@ test("stored names are shown in English, and typed text is left alone", () => {
   const same = new Set(["Deal", "Reno", "Mutual agreement", "Power of attorney", "Apartment", "Flat", "Townhouse", "Semi-D"]);
   for (const v of [...STATUSES, ...CATEGORIES, ...DOCS, ...TYPES]) assert.equal(en(v) === v, same.has(v), v);
   assert.equal(en("Untuk Dijual"), "For Sale"); assert.equal(en("Pasang jubin"), "Pasang jubin"); assert.equal(en("constructor"), "constructor");
+});
+test("a video pairs photos in order, shows spare after photos, ends on the closing card and fits a Reel", () => {
+  const kinds = (b, a) => plan(b, a, 2.6).scenes.map((s) => s.kind).join(" ");
+  assert.equal(kinds(1, 1), "pair end"); assert.equal(kinds(1, 3), "pair after after end"); assert.equal(kinds(3, 1), "pair end"); assert.equal(kinds(0, 1), "after end"); assert.deepEqual(plan(2, 0, 2.6), { scenes: [], length: 0 });
+  const { scenes, length } = plan(MOST, MOST, 2.6); let at = 0;
+  for (const s of scenes) { assert.ok(Math.abs(s.start - at) < 0.02); at = s.start + s.length; }
+  assert.ok(length <= 30, `${length} seconds`);
 });

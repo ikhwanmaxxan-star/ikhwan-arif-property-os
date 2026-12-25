@@ -18,4 +18,4 @@ npm run test:unit
 npx supabase db reset && npm run test:e2e   # local only, needs an empty database, Playwright and psql
 ```
 
-The rules behind the figures are in `src/lib/calc.ts`; the poster designs are in `src/lib/poster.ts`; the Excel file is laid out in `src/lib/excel.ts`.
+The rules behind the figures are in `src/lib/calc.ts`; the poster designs are in `src/lib/poster.ts`; the videos, made in the browser, are in `src/lib/reel.ts`; the Excel file is laid out in `src/lib/excel.ts`.

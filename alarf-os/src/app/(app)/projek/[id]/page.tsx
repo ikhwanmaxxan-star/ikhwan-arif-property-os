@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ImageIcon, Pencil } from "lucide-react";
+import { Clapperboard, ImageIcon, Pencil } from "lucide-react";
 import { Amount, BudgetBar, Expiries, Progress, Waiting, tone } from "@/components/display";
 import { BackupButton } from "@/components/backup-button";
 import { SaleSteps } from "@/components/sale-steps";
@@ -28,7 +28,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
         {cover && <img src={cover} alt="" className="absolute inset-0 size-full object-cover" />}
         <div className={`relative z-10 flex flex-wrap items-end justify-between gap-5 ${cover ? "shade p-5 sm:p-8" : ""}`}>
           <div className="min-w-0"><Link href="/projek" className="text-sm text-ink/80 hover:text-ink">Project {p.no}</Link><h1 className="mt-1 text-3xl leading-tight font-semibold break-words sm:text-5xl">{p.name}</h1><p className="mt-2 mb-4 text-ink/80">{[p.area, p.property_type && en(p.property_type)].filter(Boolean).join(" · ")}</p><Progress status={p.status} /></div>
-          <div className="flex gap-2"><Link href={`/poster?projek=${p.id}`} className="btn btn-main"><ImageIcon className="size-4" />Make poster</Link><Link href={`/projek/${p.id}/edit`} className="btn"><Pencil className="size-4" />Edit</Link></div>
+          <div className="flex flex-wrap gap-2"><Link href={`/poster?projek=${p.id}`} className="btn btn-main"><ImageIcon className="size-4" />Make poster</Link><Link href={`/poster?projek=${p.id}&jenis=video`} className="btn"><Clapperboard className="size-4" />Make video</Link><Link href={`/projek/${p.id}/edit`} className="btn"><Pencil className="size-4" />Edit</Link></div>
         </div>
       </header>
       <div className="mt-5"><Expiries list={[p]} /></div>
