@@ -12,8 +12,8 @@ const YEAR = 365 * 86400;
 export const sameText = (s: string) => hash(s.trim());
 export const keyOf = (username: string, id: number) => `u:https://t.me/${username.toLowerCase()}/${id}`;
 
-/** What the first post of a conversation says now: a closed status, "open", or "deleted". */
-export type Origin = string;
+/** What the first post of a conversation says now: a closed status, "open" or "deleted", and its price. */
+export type Origin = { status: string; sale?: number; rent?: number };
 const CLOSED = ["Sold", "Rented", "Reserved", "Withdrawn"];
 
 /**
@@ -41,10 +41,15 @@ export async function findOrigins(posts: OwnPost[], fetch: (ids: number[]) => Pr
   for (const [id, at] of top) {
     const p = seen.get(at), text = p && !p.text.trim() && p.album ? [...seen.values()].find((x) => x && x.album === p.album && x.text.trim())?.text : p?.text;
     const s = topStatus(text ?? "");
-    out.set(id, !p ? "deleted" : s && CLOSED.includes(s) ? s : "open");
+    let f: Record<string, string> = {};
+    try { const { drafts } = readMessage((text ?? "").slice(0, 8000), {}); if (drafts.length === 1 && !drafts[0].error) f = drafts[0].fields; } catch { /* no price to compare */ }
+    out.set(id, { status: !p ? "deleted" : s && CLOSED.includes(s) ? s : "open", sale: Number(f.asking_price) || undefined, rent: Number(f.rental_price) || undefined });
   }
   return out;
 }
+
+/** The owner's rule after a revision: whichever is lowest. A figure far below the other is a slip, or another unit. */
+const lowest = (own?: string, first?: number) => (own && first && first < Number(own) && first >= Number(own) * 0.4 ? String(first) : own);
 
 /** One post as listings. On the owner's own channel "for sale" means available, until the post says booked or sold. */
 export function readOwnPost(p: OwnPost, username: string, title: string, now = Date.now() / 1000, origin?: Origin): OwnRow[] {
@@ -55,13 +60,13 @@ export function readOwnPost(p: OwnPost, username: string, title: string, now = D
     const f = d.fields;
     if (d.error || !(f.asking_price || f.rental_price) || !(f.category || f.area || f.city || f.project_name)) return [];
     const open = !f.availability || ["Unverified", "Recheck Required", "Available"].includes(f.availability);
-    return [{ row: p.id, review: d.review.join("\n").slice(0, 4000), fields: { ...f, source_key: `${keyOf(username, p.id)}${n ? `#${n + 1}` : ""}`, source_url: `https://t.me/${username}/${p.id}`,
-      availability: origin && CLOSED.includes(origin) ? origin : !open ? f.availability : origin === "deleted" || now - p.date > YEAR ? "Recheck Required" : "Available", coa_status: f.coa_status ?? "Unknown" } }];
+    return [{ row: p.id, review: d.review.join("\n").slice(0, 4000), fields: { ...f, ...(f.asking_price && { asking_price: lowest(f.asking_price, origin?.sale)! }), ...(f.rental_price && { rental_price: lowest(f.rental_price, origin?.rent)! }), source_key: `${keyOf(username, p.id)}${n ? `#${n + 1}` : ""}`, source_url: `https://t.me/${username}/${p.id}`,
+      availability: origin && CLOSED.includes(origin.status) ? origin.status : !open ? f.availability : origin?.status === "deleted" || now - p.date > YEAR ? "Recheck Required" : "Available", coa_status: f.coa_status ?? "Unknown" } }];
   });
 }
 
-/** Known listings by their key, with a fingerprint of the wording and the status that were saved. */
+/** Known listings by their key, with a fingerprint of the wording, the status and the price that were saved. */
 export type Known = Record<string, string>;
 export const postIds = (known: Known) => [...new Set(Object.keys(known).map((k) => Number(/\/(\d+)(?:#\d+)?$/.exec(k)?.[1])).filter((n) => n > 0))].sort((a, b) => b - a);
-export const mark = (text: string, status: string | null) => `${sameText(text)} ${status ?? ""}`;
-export const changed = (rows: OwnRow[], known: Known) => rows.filter((r) => known[r.fields.source_key] !== undefined && known[r.fields.source_key] !== mark(r.fields.description ?? "", r.fields.availability));
+export const mark = (text: string, status: string | null, price: number | string | null | undefined) => `${sameText(text)} ${status ?? ""} ${price ? Number(price) : ""}`;
+export const changed = (rows: OwnRow[], known: Known) => rows.filter((r) => known[r.fields.source_key] !== undefined && known[r.fields.source_key] !== mark(r.fields.description ?? "", r.fields.availability, r.fields.asking_price || r.fields.rental_price));

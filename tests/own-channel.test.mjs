@@ -19,11 +19,11 @@ test("own channel: greetings, photos without words and other people's posts are 
   for (const x of [read("Selamat pagi semua"), read(""), read(ad, { forwarded: true }), read("WTB apartment Cheras budget 250k")]) assert.deepEqual(x, []);
 });
 test("own channel: only posts whose wording changed are sent again", () => {
-  const rows = read(ad), known = { [rows[0].fields.source_key]: mark(rows[0].fields.description, "Available") };
+  const rows = read(ad), known = { [rows[0].fields.source_key]: mark(rows[0].fields.description, "Available", 210000) };
   assert.deepEqual(changed(rows, known), []);
   assert.equal(changed(read(`BOOKED\n${ad}`), known).length, 1);
   assert.deepEqual(changed(rows, {}), []);
-  assert.equal(changed(readOwnPost({ id: 77, date: now - 86400, text: ad, forwarded: false }, "ContohListing", "Contoh Listing", now, "Sold"), known).length, 1);
+  assert.equal(changed(readOwnPost({ id: 77, date: now - 86400, text: ad, forwarded: false }, "ContohListing", "Contoh Listing", now, { status: "Sold" }), known).length, 1);
   assert.deepEqual(postIds({ "u:https://t.me/a/5": "", "u:https://t.me/a/9#2": "", "u:https://t.me/a/9": "" }), [9, 5]);
 });
 
@@ -36,6 +36,17 @@ test("own channel: the original post decides for its replies", async () => {
   assert.deepEqual(news.map((p) => readOwnPost(p, "ContohListing", "Contoh Listing", now, o.get(p.id))[0].fields.availability),
     ["Reserved", "Available", "Sold", "Reserved", "Recheck Required", "Available", "Available", "Sold"]);
   assert.equal(new Set(asked).size, asked.length, "each post is asked for once");
+});
+test("own channel: a revised price is the lowest one", async () => {
+  const price = (l, more = {}, o) => readOwnPost({ id: 5, date: now, forwarded: false, text: `PRICE REDUCE\n\nBanglo Contoh Indah Nilai\n\n${l}`, ...more }, "C", "C", now, o)[0]?.fields;
+  for (const [l, want] of [["RM 1,650,000 ➡️ 1,450,000", 1450000], ["RM 1.85mil NEGO ➡️ RM 1.78mil", 1780000], ["RM 530 NEGO ➡️ RM 525K", 525000], ["RM 1.42mil ➡️RM 1.28mil", 1280000], ["RM 299,000➡️RM 295,000  ✅✅✅", 295000], ["RM1.8mil ➡️ RM1.95mil", 1800000],
+    ["RM 1,850,0000 NEGO ➡️ RM 1,600,000 ONO", 1600000], ["RM 600k → RM 585k → RM 570K", 570000], ["RM 999K ➡️ RM 850k NETT", 850000], ["RM 400,000 ➡️ CHEAPEST", 400000]]) assert.equal(price(l).asking_price, String(want), l);
+  const rent = price("FOR RENT\nRM 1,800 ➡️ RM 1,600"); assert.deepEqual([rent.rental_price, rent.asking_price], ["1600", undefined]);
+  // The original post was lowered again after this reply
+  const now2 = [{ id: 5, date: now, forwarded: false, text: "PRICE REDUCE\n\nBanglo Contoh Indah Nilai\n\nRM 950,000 ➡️ RM 910,000", reply: 2 }];
+  const o = await findOrigins(now2, async () => [{ id: 2, date: now, forwarded: false, text: "FOR SALE\n\n2 Storey Bungalow Contoh Indah, Nilai\n\nAsking Price: RM 899,000\n\n4919 sqft" }]);
+  assert.equal(readOwnPost(now2[0], "C", "C", now, o.get(5))[0].fields.asking_price, "899000");
+  assert.equal(price("RM 900,000", {}, { status: "open", sale: 95000 }).asking_price, "900000"); assert.equal(price("RM 900,000", {}, { status: "open", sale: 950000 }).asking_price, "900000");
 });
 test("own channel: every way the owner writes booked, sold and on hold", () => {
   for (const [line, want] of [["SOLD XXX", "Sold"], ["SOLD XXXX", "Sold"], ["SOLD Z❌❌❌❌", "Sold"], ["BOOKED XXX ", "Reserved"], ["BOOKED ❌❌❌LOAN APPROVED ✅✅✅", "Reserved"], ["BOOKED BY OTHER AGENT ❌❌❌", "Reserved"], ["BOOKED BY OTHERS", "Reserved"],

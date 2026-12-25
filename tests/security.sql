@@ -329,6 +329,10 @@ select pg_temp.must_be('own channel: and it is open again', $$select pg_temp.syn
 update master_listings set availability = 'Sold' where source_key = 'u:https://t.me/contoh_own/9';
 select pg_temp.must_be('own channel: a status set by hand stays', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000))) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 9Sold100000');
 update master_listings set availability = 'Available' where source_key = 'u:https://t.me/contoh_own/9';
+update master_listings set availability = 'Sold', asking_price = 91000 where source_key = 'u:https://t.me/contoh_own/9';
+select pg_temp.must_be('own channel: a price set by hand stays', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 100000))) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 9Sold91000');
+select pg_temp.must_be('own channel: until the post has a new one, and the status set by hand stays', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(9, 'alpha', 95000))) || ' ' || pg_temp.own()$$, '0/1/0 8Reserved190000 9Sold95000');
+update master_listings set availability = 'Available', asking_price = 100000, post_price = 100000 where source_key = 'u:https://t.me/contoh_own/9';
 select pg_temp.must_be('own channel: posted again, the listing moves to the new post', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(12, 'alpha', 100000)), '{}', 12) || ' ' || pg_temp.own()$$, '0/0/0 8Reserved190000 12Available100000');
 select pg_temp.must_be('own channel: a deleted post', $$select pg_temp.sync('[]', '{8}') || ' ' || pg_temp.own()$$, '0/0/1 8Withdrawn190000 12Available100000');
 select pg_temp.must_fail('own channel: a post from somewhere else', $$select pg_temp.sync(jsonb_build_array(pg_temp.post(1, 'x', 1) || '{"source_key":"u:https://t.me/other/1"}'))$$);
