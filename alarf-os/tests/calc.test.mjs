@@ -7,16 +7,16 @@ import { monthName, monthsBack, pay, startLines, DEDUCTIONS, EARNINGS } from "..
 import { backupFiles, clean } from "../src/lib/backup.ts";
 import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
-import { CATEGORIES, DOCS, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 
-const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
+const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
 
 test("a sold project uses its sale price", () => {
-  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 50000, cost: 50000, floor: 250000, ownerDue: 200000, price: 320000, profit: 70000, roi: 140, estimate: false });
+  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 50000, cost: 50000, toPay: 0, floor: 250000, ownerDue: 200000, price: 320000, profit: 70000, roi: 140, estimate: false });
 });
 test("an unsold project uses the target price and is an estimate", () => {
-  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 50000, cost: 50000, floor: 250000, ownerDue: 200000, price: 300000, profit: 50000, roi: 100, estimate: true });
+  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 50000, cost: 50000, toPay: 0, floor: 250000, ownerDue: 200000, price: 300000, profit: 50000, roi: 100, estimate: true });
 });
 test("no price yet: no profit, not zero", () => {
   const m = money(p());
@@ -48,6 +48,17 @@ test("agreements are flagged from 60 days before they end, unless the house is s
   assert.deepEqual(f({ agreement_end: "2027-01-31" }), []); assert.deepEqual(f({ poa_end: "2026-11-28" }), [["Power of attorney", -3]]);
   assert.deepEqual(expiries([sold({ poa_end: "2026-12-02" })], "2026-12-01"), []);
   assert.equal(leftText(-3), "ended 3 days ago"); assert.equal(leftText(0), "ends today"); assert.equal(leftText(7), "ends in 7 days");
+});
+test("expected costs lower the estimate until they are paid, and are never counted twice", () => {
+  const plan = { target_price: 300000, spent: 0, reno_budget: 53000, agent_fee: 6000, snp_fee: 3000, mutual_fee: 1500 }, before = money(p({ deal_price: 100000, ...plan }));
+  assert.equal(before.toPay, 63500); assert.equal(before.profit, 136500); assert.equal(before.floor, 163500); assert.equal(before.capital, 0); assert.equal(before.roi.toFixed(1), "215.0");
+  // Paying what was expected moves money from expected to spent and leaves the estimate alone.
+  const some = money(p({ deal_price: 100000, ...plan, spent: 21500, reno_spent: 20000, legal_spent: 1500 })); assert.equal(some.toPay, 42000); assert.equal(some.profit, 136500);
+  // Passing the plan lowers it, by the excess only.
+  assert.equal(money(p({ deal_price: 100000, ...plan, spent: 60000, reno_spent: 60000 })).profit, 129500);
+  assert.deepEqual(costs(p({ ...plan, legal_spent: 5000 })).at(-1), { label: "Lawyer fees", plan: 4500, paid: 5000, left: 0 }); assert.deepEqual(costs(p({ agent_fee: 0 })), []);
+  // Once sold, only money really paid counts.
+  const done = money(sold({ agent_fee: 6000 })); assert.equal(done.profit, 70000); assert.equal(done.toPay, 6000);
 });
 test("renovation budget: near from 80%, over only when passed", () => {
   const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });

@@ -137,6 +137,17 @@ forbidden("delete from payslips", /permission denied/); forbidden("update paysli
 forbidden("insert into payslips (staff_id, month, paid_on, method, basic) select staff_id, month, paid_on, method, 1 from payslips where no = 1", /payslip_once_a_month/); forbidden(`insert into payslips (staff_id, month, paid_on, method, basic, earnings) select staff_id, '2020-01-01', paid_on, method, 1, '[{"label":"x","amount":-5}]' from payslips where no = 1`, /payslip_bad_lines/);
 ok("a payslip adds up, copies last month, keeps the staff details of the day, and can only be cancelled");
 
+// ------------------------------------------------------------ expected costs
+{
+  const figure = async () => Number((await page.getByText("Estimated profit", { exact: true }).last().locator("xpath=following-sibling::dd").innerText()).replace(/[^\d.−-]/g, "").replace("−", "-"));
+  await page.goto(one); const was = await figure();
+  await page.goto(`${one}/edit`); await page.getByLabel("Agent fees").fill("8,000"); await page.getByLabel("Lawyer fees for the S&P").fill("5,000"); await page.getByLabel("Lawyer fees for the mutual agreement and PA").fill("3,000"); await shot("kos-borang", true); await press("Save project"); await page.waitForURL(one);
+  // 6,800 of legal fees is already recorded, so 8,000 + 8,000 leaves 8,000 + 1,200 to pay.
+  await said("Less expected costs not paid yet"); await said("RM9,200"); assert.equal(await figure(), was - 9200); await shot("kos", true);
+  await page.goto(`${one}/edit`); for (const l of ["Agent fees", "Lawyer fees for the S&P", "Lawyer fees for the mutual agreement and PA"]) await page.getByLabel(l).fill(""); await press("Save project"); await page.waitForURL(one); assert.equal(await figure(), was);
+  ok("expected agent and lawyer fees lower the estimate, less what is already recorded in Expenses");
+}
+
 // ------------------------------------------------------------ renovation budget
 const setBudget = async (v) => { await page.goto(`${one}/edit`); await page.getByLabel("Renovation budget").fill(v); await press("Save project"); };
 await setBudget("0"); await said("The renovation budget must be more than 0");

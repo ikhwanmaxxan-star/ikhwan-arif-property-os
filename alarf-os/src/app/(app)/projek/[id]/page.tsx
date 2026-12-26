@@ -6,7 +6,7 @@ import { BackupButton } from "@/components/backup-button";
 import { SaleSteps } from "@/components/sale-steps";
 import { DeleteProject, Documents, Expenses, Photos, Videos } from "@/components/project-tabs";
 import { Vouchers } from "@/components/vouchers";
-import { OWNER_PAY, day, daysText, daysToSell, money, pct, rm, waLink } from "@/lib/calc";
+import { OWNER_PAY, costs, day, daysText, daysToSell, money, pct, rm, waLink } from "@/lib/calc";
 import { backupFiles } from "@/lib/backup";
 import { getProject } from "@/lib/data";
 import { en } from "@/lib/words";
@@ -17,7 +17,7 @@ const TABS = [["", "Summary"], ["belanja", "Expenses"], ["voucher", "Vouchers"],
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params, { tab = "" } = await searchParams, d = await getProject(id);
   if (!d) notFound();
-  const { project: p, expenses, media, docs, vouchers } = d, m = money(p), days = daysToSell(p), signedDays = daysToSell(p, "signed"), wa = waLink(p.owner_phone), cover = (media.find((x) => x.kind === "after" && x.src) ?? media.find((x) => x.kind === "before" && x.src))?.src;
+  const { project: p, expenses, media, docs, vouchers } = d, m = money(p), plan = costs(p), days = daysToSell(p), signedDays = daysToSell(p, "signed"), wa = waLink(p.owner_phone), cover = (media.find((x) => x.kind === "after" && x.src) ?? media.find((x) => x.kind === "before" && x.src))?.src;
   const key = (e: (typeof expenses)[number]) => (e.category === OWNER_PAY && !e.advance ? `${en(OWNER_PAY)} (extra cost)` : en(e.category));
   const cats = Object.entries(expenses.reduce<Record<string, number>>((a, e) => ({ ...a, [key(e)]: (a[key(e)] ?? 0) + e.amount }), {})).sort((a, b) => b[1] - a[1]);
   const row = (k: string, v: React.ReactNode, c = "") => <div className="flex items-baseline justify-between gap-4 py-2.5"><dt className="text-dim">{k}</dt><dd className={`num text-right ${c}`}>{v}</dd></div>;
@@ -44,11 +44,15 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       {tab === "belanja" ? <><BudgetBar p={p} /><Expenses projectId={p.id} list={expenses} total={p.spent} /></> : tab === "voucher" ? <Vouchers projectId={p.id} expenses={expenses} list={vouchers} /> : tab === "gambar" ? <Photos projectId={p.id} list={media.filter((x) => x.kind !== "video")} /> : tab === "video" ? <Videos projectId={p.id} list={media.filter((x) => x.kind === "video")} /> : tab === "dokumen" ? <Documents projectId={p.id} list={docs} /> : (
         <div className="grid gap-8 lg:grid-cols-2">
           <section><h2 className="mb-2 text-xl font-semibold">Profit calculation</h2>
-            <dl className="divide-y divide-line">{row(m.estimate ? "Target price" : "Sale price", rm(m.price))}{row("Less owner's net price", rm(p.deal_price))}{row("Less expenses", rm(m.cost))}{row(m.estimate ? "Estimated profit" : "Profit", rm(m.profit), "font-bold")}{p.advance > 0 && row("Net price still owed to the owner", rm(m.ownerDue))}</dl>
+            <dl className="divide-y divide-line">{row(m.estimate ? "Target price" : "Sale price", rm(m.price))}{row("Less owner's net price", rm(p.deal_price))}{row(m.toPay > 0 ? "Less expenses so far" : "Less expenses", rm(m.cost))}{m.estimate && m.toPay > 0 && row("Less expected costs not paid yet", rm(m.toPay))}{row(m.estimate ? "Estimated profit" : "Profit", rm(m.profit), "font-bold")}{p.advance > 0 && row("Net price still owed to the owner", rm(m.ownerDue))}</dl>
           </section>
           <section><h2 className="mb-2 text-xl font-semibold">Money you paid out</h2>
             <dl className="divide-y divide-line">{cats.map(([k, v]) => <div key={k}>{row(k, rm(Math.round(v * 100) / 100))}</div>)}{row("Total capital", rm(m.capital), "font-bold")}</dl>
             {!cats.length && <p className="mt-2 text-sm text-dim">No expenses yet. <Link href="?tab=belanja" className="text-ink underline underline-offset-4">Record the first expense</Link></p>}
+            {plan.length > 0 && <div className="mt-8"><h2 className="mb-2 text-xl font-semibold">Expected costs</h2>
+              <table className="num w-full text-right text-sm"><thead className="text-dim"><tr><th scope="col" className="py-2 text-left font-normal">Cost</th><th scope="col" className="py-2 font-normal">Expected</th><th scope="col" className="py-2 font-normal">Paid</th><th scope="col" className="py-2 font-normal">Left</th></tr></thead>
+                <tbody className="divide-y divide-line border-t border-line">{plan.map((x) => <tr key={x.label}><th scope="row" className="py-2.5 pr-2 text-left font-normal">{x.label}</th><td className="py-2.5 pl-2">{rm(x.plan)}</td><td className="py-2.5 pl-2">{rm(x.paid)}</td><td className="py-2.5 pl-2">{rm(x.left)}</td></tr>)}</tbody></table>
+              {!m.estimate && m.toPay > 0 && <p className="mt-3 text-sm text-lamp">{rm(m.toPay)} of expected costs is not recorded in Expenses, so the profit above does not include it. Record it once paid, or lower the expected cost if it will not be spent.</p>}</div>}
             {p.reno_budget && <div className="mt-6"><BudgetBar p={p} /></div>}
           </section>
           <section><h2 className="mb-2 text-xl font-semibold">Details</h2>

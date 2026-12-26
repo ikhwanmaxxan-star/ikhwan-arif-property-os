@@ -11,20 +11,29 @@ export const SALE_STEPS = [["sold_date", "Booking"], ["spa_date", "SPA"], ["loan
 export const DOCS = ["Mutual agreement", "Power of attorney", "Geran", "Lain-lain"];
 export const TYPES = ["Teres 1 tingkat", "Teres 2 tingkat", "Apartment", "Kondominium", "Flat", "Townhouse", "Semi-D", "Banglo", "Kedai", "Tanah", "Lain-lain"];
 export type Status = (typeof STATUSES)[number];
-export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number; advance: number };
+export type Money = { status: string; deal_price: number; target_price: number | null; sale_price: number | null; spent: number; advance: number } & Costs;
+/** What each kind of cost is expected to come to, and what has been paid of it so far. */
+export type Costs = { reno_budget: number | null; reno_spent: number; agent_fee: number | null; agent_spent: number; snp_fee: number | null; mutual_fee: number | null; legal_spent: number };
 export type Dates = { status: string; deal_date: string | null; listed_date: string | null; ready_date: string | null; agreement_signed: string | null; poa_signed: string | null; sold_date: string | null };
 
 const sen = (n: number) => Math.round(n * 100) / 100;
 
+/** Expected costs beside what is recorded in Expenses, so a cost is never counted twice. Both lawyers share one expense category, so they are compared together. */
+export function costs(p: Costs) {
+  const row = (label: string, plan: number, paid: number) => ({ label, plan, paid, left: sen(Math.max(0, plan - paid)) });
+  return [row("Renovation", p.reno_budget ?? 0, p.reno_spent), row("Agent fees", p.agent_fee ?? 0, p.agent_spent), row("Lawyer fees", sen((p.snp_fee ?? 0) + (p.mutual_fee ?? 0)), p.legal_spent)].filter((x) => x.plan > 0);
+}
+
 /**
  * The owner is paid a net price (deal_price) out of the sale, so capital is only the money paid out along the way.
  * Payments to the owner that come off the net price (advance) are capital, but not an extra cost.
- * floor is the lowest sale price without a loss. Until the sale, the target price stands in and the result is an estimate.
+ * floor is the lowest sale price without a loss. Until the sale, the target price stands in, expected costs not paid yet (toPay) count as well, and the result is an estimate.
  */
 export function money(p: Money) {
   const isSold = p.status === "Terjual", price = isSold ? p.sale_price : p.target_price;
-  const capital = sen(p.spent), cost = sen(p.spent - p.advance), floor = sen(Math.max(p.deal_price, p.advance) + cost), profit = price === null ? null : sen(price - floor);
-  return { capital, cost, floor, ownerDue: sen(Math.max(0, p.deal_price - p.advance)), price, profit, roi: profit === null || capital <= 0 ? null : (profit * 100) / capital, estimate: !isSold };
+  const toPay = sen(costs(p).reduce((n, x) => n + x.left, 0)), ahead = isSold ? 0 : toPay;
+  const capital = sen(p.spent), cost = sen(p.spent - p.advance), floor = sen(Math.max(p.deal_price, p.advance) + cost + ahead), all = capital + ahead, profit = price === null ? null : sen(price - floor);
+  return { capital, cost, toPay, floor, ownerDue: sen(Math.max(0, p.deal_price - p.advance)), price, profit, roi: profit === null || all <= 0 ? null : (profit * 100) / all, estimate: !isSold };
 }
 
 /** Renovation spending against its budget: "near" from 80%, "over" once it is passed. Null when no budget is set. */
