@@ -14,11 +14,14 @@ const form = z.object({
 });
 
 /** Public: filled in by someone who tapped the ad. The database checks the link and the daily limit. */
-export async function sendAdLead(token: string, input: unknown): Promise<Result> {
+export async function sendAdLead(token: string, input: unknown, seller = false): Promise<Result> {
   const p = form.safeParse(input);
   if (!p.success) return fail("Sila semak semula.", Object.fromEntries(p.error.issues.map((i) => [String(i.path[0]), i.message])));
   if (typeof token !== "string") return fail("Halaman ini sudah ditutup.");
   if (p.data.website) return { ok: true, data: undefined }; // people never see this field, only programs fill it in
+  if (seller && p.data.about.length < 3) {
+    return fail("Sila isi kawasan rumah.", { about: "Sila isi nama taman dan bandar" });
+  }
   const { error } = await (await createClient()).rpc("ad_lead", { p_token: token, p_name: p.data.name, p_phone: p.data.phone, p_about: p.data.about });
   if (!error) return { ok: true, data: undefined };
   if (error.code === "P0002") return fail("Halaman ini sudah ditutup.");

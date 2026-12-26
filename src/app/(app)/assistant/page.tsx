@@ -40,7 +40,7 @@ export default async function AssistantPage({ searchParams }: { searchParams: Pr
     <>
       <KeepFresh />
       <PageHeader title="Owner Assistant" description="Leads from your Facebook ads. Personal chats never appear here."><AddOwnerLead /></PageHeader>
-      <AdPageLink active={link.data?.active ?? false} phone={Boolean(profile.phone)} url={link.data && `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}/w/${link.data.token}`} />
+      <AdPageLink klOwner={profile.ren_number?.replace(/\D/g, "") === "35921"} active={link.data?.active ?? false} phone={Boolean(profile.phone)} url={link.data && `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}/w/${link.data.token}`} />
       <nav aria-label="Categories" className="mb-5 grid grid-cols-3 gap-2.5 lg:grid-cols-6">
         {OWNER_STAGES.map((s, i) => (
           <Link key={s} href={stage === s ? "/assistant" : `/assistant?stage=${encodeURIComponent(s)}`} aria-current={stage === s ? "true" : undefined} className={cn("rounded-2xl p-3 font-semibold transition hover:brightness-97", TONE[s], stage === s && "ring-2 ring-ring ring-offset-2 ring-offset-background")}>
