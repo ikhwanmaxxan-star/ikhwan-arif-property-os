@@ -243,11 +243,20 @@ const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.
 // ------------------------------------------------------------ phone
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
 const desk = page; page = watch(await phone.newPage());
+// Long names and many photos, as real houses have, must not push anything off the screen.
+const LONG = "2.5 Storey Cluster Terrace House With A Very Long Name, Taman Contoh Setiawangsa Heights Phase Three", names = sql("select id || '|' || name from projects").split("\n").map((x) => x.split("|"));
+sql(`update projects set name = '${LONG}'; update owners set name = '${LONG}'`);
+const photo = sql("select path from media where kind = 'after' and path is not null limit 1");
+sql(`insert into media (user_id, project_id, kind, path) select u.id, '${one.split("/").pop()}', k, '${photo}' from auth.users u, unnest(array['before', 'after']) k, generate_series(1, 30)`);
+const cut = () => page.evaluate(() => [...document.querySelectorAll(".field, .btn, .chip, .panel, .tab, canvas, h1, h2, p, img")].filter((e) => { const b = e.getBoundingClientRect(); if (!b.width || (b.right <= innerWidth + 1 && b.left >= -1)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return false; return true; }).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 40)}`).slice(0, 4));
 for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
   await page.goto(path); const malay = (await page.locator("body").innerText()).match(/\b(tak|belum|dah|untuk|yang|daripada|harga|tarikh|belanja|untung|gambar|simpan|tambah|padam|jumlah|bayaran|terjual|projek|hari|gaji|voucher ini|kau|Renovasi|Guaman|Bahan|Tunai)\b.{0,30}/gi)?.filter((t) => !/^(yang|untuk) (sangat|semak|Panjang)/i.test(t)); assert.deepEqual(malay ?? [], [], `Malay left on ${path}`);
-  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); await shot(name, name === "hp-voucher");
+  if (name === "hp-video-studio") { const clip = `${tmp}/${"klip-panjang-".repeat(8)}.mp4`; writeFileSync(clip, readFileSync(`${tmp}/tall.mp4`)); await page.getByLabel("Attach clips").setInputFiles(clip); await page.getByLabel(/^Remove clip/).waitFor(); await page.getByLabel("Attach a song").setInputFiles(`${tmp}/song.mp3`); await page.getByLabel("Music volume").waitFor(); }
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); assert.deepEqual(await cut(), [], `cut off on ${path}`); await shot(name, /voucher|poster|studio/.test(name));
 }
-page = desk; ok("nothing is wider than a phone screen");
+for (const [id, name] of names) sql(`update projects set name = '${name.replaceAll("'", "''")}' where id = '${id}'`);
+sql("delete from media where id not in (select distinct on (path, kind) id from media order by path, kind, created_at)");
+page = desk; ok("nothing is wider than a phone screen, even with long names and 30 photos a side");
 
 // ------------------------------------------------------------ privacy and deleting
 for (const t of ["projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }

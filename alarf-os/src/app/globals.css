@@ -16,6 +16,9 @@
   --color-bad: #ff8f7d;
 }
 
+/* A grid without its own columns gets one that stops at the screen, so a long row of photos or a long name scrolls or wraps instead of widening the page. */
+@layer base { .grid { grid-template-columns: minmax(0, 1fr); } fieldset { min-width: 0; } }
+
 :root { color-scheme: dark; }
 html { scrollbar-gutter: stable; }
 html:has(.street) { scrollbar-gutter: auto; }
