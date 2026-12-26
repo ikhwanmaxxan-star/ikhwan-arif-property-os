@@ -24,10 +24,11 @@ const YEARS = "8+", AREAS = "Kuala Lumpur, Selangor dan Negeri Sembilan";
 const AGENCY = { name: "Esprit Estate Agent Sdn Bhd", company: "1036697-P", licence: "E(1) 1448/8", address: "A-2-8, Jalan Vita 1, Plaza Crystalville, Lingkaran Cyberpoint Timur, Cyber 12, 63000 Cyberjaya", phone: "03-8320 4013" };
 const STEPS = [["Isi nama dan nombor", "Tak sampai seminit."], ["WhatsApp terbuka", "Terus bercakap dengan saya, bukan orang lain."], ["Kita bincang", "Cerita apa yang anda cari atau nak jual."]];
 
-export default async function AdPage({ params }: Props) {
+export default async function AdPage({ params, searchParams }: Props & { searchParams: Promise<{ owner?: string | string[] }> }) {
   const { token, owner } = await ownerOf(params);
   if (!owner) return <main lang="ms" className="dark grid min-h-dvh place-items-center bg-background p-6 text-foreground"><h1 className="text-center text-xl font-bold">Halaman ini sudah ditutup</h1></main>;
   const ren = owner.ren?.replace(/^\s*REN\s*/i, "");
+  const seller = (await searchParams).owner === "kl" && ren?.replace(/\D/g, "") === "35921";
   const proof: [React.ComponentType<{ className?: string }>, string, string][] = [
     [Award, `Lebih ${parseInt(YEARS)} tahun pengalaman`, "Dalam jual, beli dan sewa hartanah."],
     ...(ren ? [[ShieldCheck, `Perunding hartanah berdaftar, REN ${ren}`, "Nombor ini boleh disemak dengan LPPEH, badan yang mengawal ejen hartanah di Malaysia."] as [typeof Award, string, string]] : []),
@@ -45,9 +46,9 @@ export default async function AdPage({ params }: Props) {
           {ren && <p className="mx-auto mt-4 flex w-fit items-center gap-1.5 rounded-full border border-ok/30 bg-ok/10 px-3 py-1 text-[13px] font-semibold text-ok lg:mx-0"><BadgeCheck className="size-4" />REN berdaftar {ren}</p>}
           <h1 className="mt-3 text-[1.7rem] leading-tight font-extrabold tracking-tight text-balance lg:text-4xl">{owner.name}</h1>
           <p className="mt-1.5 text-sm text-muted-foreground lg:text-base">Senior Negotiator · {AGENCY.name}</p>
-          <p className="mt-4 text-[15px] leading-relaxed lg:text-lg"><b className="text-gold">{YEARS} tahun</b> bantu orang jual, beli dan sewa hartanah di {AREAS}.</p>
+          <p className="mt-4 text-[15px] leading-relaxed lg:text-lg">{seller ? "Untuk pemilik rumah teres, semi-D dan banglo sekitar KL, dari Bandar Sri Permaisuri hingga Kepong." : <><b className="text-gold">{YEARS} tahun</b> bantu orang jual, beli dan sewa hartanah di {AREAS}.</>}</p>
         </header>
-        <div className="lg:row-span-2"><AdForm token={token} owner={owner.name} phone={owner.phone} /></div>
+        <div className="lg:row-span-2"><AdForm seller={seller} token={token} owner={owner.name} phone={owner.phone} /></div>
         <section aria-label="Tentang saya" className="grid content-start gap-2.5">
           {proof.map(([Icon, title, text]) => (
             <div key={title} className="flex gap-3.5 rounded-2xl border border-white/10 bg-white/4 p-4"><span className="grid size-10 shrink-0 place-items-center rounded-xl bg-brand/15 text-brand"><Icon className="size-5" /></span>
@@ -56,7 +57,7 @@ export default async function AdPage({ params }: Props) {
         </section>
         <section className="lg:col-span-2 lg:mt-6">
           <h2 className="text-lg font-bold">Apa jadi lepas ini?</h2>
-          <ol className="mt-3 grid gap-4 sm:grid-cols-3">{STEPS.map(([title, text], i) => (
+          <ol className="mt-3 grid gap-4 sm:grid-cols-3">{(seller ? [["Isi maklumat", "Nama, nombor dan lokasi rumah."], ["Buka WhatsApp", "Tekan Hantar jika ingin memulakan perbualan."], ["Bincang harga", "Kita semak harga dan rancangan jualan anda."]] : STEPS).map(([title, text], i) => (
             <li key={title} className="flex gap-3"><span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-full border border-gold/50 text-sm font-bold text-gold">{i + 1}</span><span><b className="block text-[15px]">{title}</b><span className="text-[13px] text-muted-foreground">{text}</span></span></li>))}</ol>
         </section>
         <footer className="border-t border-white/10 pt-6 text-xs leading-relaxed text-muted-foreground lg:col-span-2">
