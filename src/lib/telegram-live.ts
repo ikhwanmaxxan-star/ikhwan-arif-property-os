@@ -7,7 +7,9 @@ import { AREAS, PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-te
 
 export type LiveMessage = { id: number; date: number; text: string; chat: { id: number; title: string; username?: string; group: boolean; linkable: boolean } };
 export type Hit = {
-  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; kind: ReturnType<typeof saleKind>; ask: AdFacts | null;
+  key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; kind: ReturnType<typeof saleKind>; ask: AdFacts | null; category: string;
+  /** Set when it is offered both ways and shown for sale: the rent, or null when that is not stated. */
+  alsoRent?: number | null;
 };
 /** What a price is compared on. */
 export type AdFacts = { title: string; project_name: string | null; area: string | null; city: string | null; state: string; category: string | null; storeys: number | null; tenure: string | null; built_up_sqft: number | null; land_sqft: number | null; asking_price: number };
@@ -146,7 +148,7 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       if (f.category && !v.category && !(block && land === null)) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
       const hit: Hit = {
-        key: `${id}#${n}`, title: v.title, price, rent, area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
+        key: `${id}#${n}`, title: v.title, price, rent, category: v.category ?? "", ...(!rent && v.transaction_type === "For Sale / Rent" && { alsoRent: num("rental_price") }), area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
         ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
         facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],
       };
