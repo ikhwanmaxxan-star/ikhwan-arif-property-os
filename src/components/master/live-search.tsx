@@ -3,12 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, ExternalLink, Loader2, Search, SearchX, Unplug } from "lucide-react";
 import { toast } from "sonner";
+import { LiveFilters } from "@/components/master/live-filters";
 import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
 import { EmptyState, Panel } from "@/components/shared/display";
 import { TextField } from "@/components/shared/form";
 import { StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
+import { ALL, narrow } from "@/lib/live-filter";
 import { askCode, changeKeys, type Cursor, disconnect, enterCode, enterPassword, forAccount, readKeys, search, whoAmI } from "@/lib/telegram-client";
 import { type Hit, type LiveMessage, type LiveResults, planSearch, priceText, readHits } from "@/lib/telegram-live";
 
@@ -135,6 +137,7 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [results, setResults] = useState<(LiveResults & { understood: string[]; more: boolean; read: number }) | null>(null);
+  const [picked, setPicked] = useState(ALL);
   const kept = useRef<{ messages: LiveMessage[]; lanes: Lane[]; plan: ReturnType<typeof planSearch>; since: number } | null>(null);
 
   const load = async () => {
@@ -158,9 +161,11 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
     const plan = planSearch(q);
     if (!plan.queries.length) { setError("Add a place, for example Setiawangsa bawah 1 juta."); return; }
     kept.current = { messages: [], plan, since: Math.floor(Date.now() / 1000) - Number(age) * 86400, lanes: plan.queries.flatMap((x) => (["channels", "groups"] as const).map((where) => ({ q: x, where, next: null }))) };
-    setResults(null);
+    setResults(null); setPicked(ALL);
     void load();
   };
+
+  const every = results ? [...results.good, ...results.check] : [], good = narrow(results?.good ?? [], picked), check = narrow(results?.check ?? [], picked);
 
   return (
     <div className="space-y-5">
@@ -187,12 +192,14 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
       {results && (
         <>
           <div>
-            <p role="status" className="text-sm font-semibold">{results.good.length} {results.good.length === 1 ? "listing fits" : "listings fit"}{results.check.length > 0 && `, ${results.check.length} to check`}</p>
+            <p role="status" className="text-sm font-semibold">{good.length} {good.length === 1 ? "listing fits" : "listings fit"}{check.length > 0 && `, ${check.length} to check`}</p>
             <p className="mt-0.5 text-[13px] text-muted-foreground">Searched for: {results.understood.join(" · ")}. {results.read.toLocaleString()} messages read{results.gone > 0 && `, ${results.gone} already booked or sold left out`}.</p>
           </div>
           {!results.good.length && !results.check.length && <EmptyState icon={SearchX} title="Nothing fits in Telegram" description="Try a wider budget, a nearby area or a longer time." />}
-          <Cards hits={results.good} />
-          {results.check.length > 0 && <><h2 className="pt-2 text-base font-bold tracking-tight">Check these yourself</h2><Cards hits={results.check} /></>}
+          {every.length > 0 && <LiveFilters hits={every} picked={picked} pick={setPicked} />}
+          {every.length > 0 && !good.length && !check.length && <EmptyState icon={SearchX} title="None of the results match these filters"><Button variant="outline" className="mt-3 bg-card" onClick={() => setPicked(ALL)}>Clear filters</Button></EmptyState>}
+          <Cards hits={good} />
+          {check.length > 0 && <><h2 className="pt-2 text-base font-bold tracking-tight">Check these yourself</h2><Cards hits={check} /></>}
           {results.more && <Button variant="outline" className="bg-card" disabled={busy} onClick={() => void load()}>{busy && <Loader2 className="animate-spin" />}Search older posts</Button>}
         </>
       )}

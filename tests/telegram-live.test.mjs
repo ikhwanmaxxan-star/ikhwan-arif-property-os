@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { ALL, countIf, narrow, typeOf } from "../src/lib/live-filter.ts";
 import { planSearch, readHits } from "../src/lib/telegram-live.ts";
 
 // Every advertisement here is invented
@@ -148,4 +149,26 @@ test("live search: a named block brings only that block, whatever type the agent
     for (const t of mine) assert.deepEqual([find(q, ad(t)).good.length, find(q, ad(t)).check.length], [1, 0], `${q}: ${t}`);
     for (const t of others) assert.deepEqual([find(q, ad(t)).good.length, find(q, ad(t)).check.length], [0, 0], `${q}: ${t}`);
   }
+});
+
+test("live search: results narrow by sale or rent, how it is sold and type", () => {
+  const r = find("Setiawangsa",
+    post("FOR SALE\nSubsale\nCondo Seri Contoh, Setiawangsa\nRM 620,000\n3 bilik 2 bilik air\n1,100 sqft"),
+    post("FOR SALE\nDouble storey terrace Setiawangsa\nRM 1,450,000\n4 bilik"),
+    post("LELONG\nApartment Contoh, Setiawangsa\nReserve price RM 218,700\nAuction date 5 Jan 2027\n3 bilik 854 sqft"),
+    post("FOR RENT\nApartment Contoh, Setiawangsa\nRM 1,400 sebulan\n3 bilik"),
+    post("FOR SALE / RENT\nFlat Contoh Dua, Setiawangsa\nSale RM 250,000\nRent RM 1,100\n3 bilik"));
+  const hits = [...r.good, ...r.check], prices = (p) => narrow(hits, { ...ALL, ...p }).map((h) => h.price).sort((a, b) => a - b);
+  assert.equal(hits.length, 5);
+  assert.deepEqual(prices({}), [1400, 218700, 250000, 620000, 1450000]);
+  assert.deepEqual(prices({ deal: "sale" }), [218700, 250000, 620000, 1450000]);
+  assert.deepEqual(prices({ deal: "rent" }), [1100, 1400]); // offered both ways: shows its rent
+  assert.ok(narrow(hits, { ...ALL, deal: "rent" }).every((h) => h.rent));
+  assert.deepEqual(prices({ kind: "Auction" }), [218700]);
+  assert.deepEqual(prices({ kind: "Subsale" }), [250000, 620000, 1450000]); // a rental is not a subsale
+  assert.deepEqual(prices({ type: "landed" }), [1450000]);
+  assert.deepEqual(prices({ type: "apartment" }), [1400, 218700, 250000]);
+  assert.deepEqual(prices({ type: "apartment", kind: "Auction" }), [218700]);
+  assert.equal(countIf(hits, { ...ALL, type: "apartment" }, { deal: "rent" }), 2);
+  assert.deepEqual(["Semi-Detached", "Flat", "Studio", "Residential Land", "Shoplot", ""].map((category) => typeOf({ category })), ["landed", "apartment", "condo", "land", "business", "unknown"]);
 });
