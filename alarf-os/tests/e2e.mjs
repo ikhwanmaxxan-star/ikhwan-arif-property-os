@@ -192,7 +192,7 @@ await press("Malay"); assert.match(await page.getByTestId("caption").innerText()
 await press("Copy"); assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Al-Arf Sdn\. Bhd\./); assert.doesNotMatch(await page.evaluate(() => navigator.clipboard.readText()), /0000000001|0000000-X|Kondominium/); ok("nine posters download at the right size; dragging, days and price choices work");
 
 // ------------------------------------------------------------ videos
-await page.getByRole("link", { name: "Video", exact: true }).click(); const film = page.locator("canvas[data-ready=true]"); await film.waitFor(); await page.getByLabel("Position in the video").fill("3.2"); await page.waitForTimeout(200); await shot("video");
+await page.getByRole("link", { name: "Video", exact: true }).click(); const film = page.locator("canvas[data-ready=true]"); await film.waitFor(); await page.locator('input[aria-label="Position in the video"]:not([max="1"]):enabled').waitFor(); await page.getByLabel("Position in the video").fill("3.2"); await page.waitForTimeout(200); await shot("video");
 await page.getByLabel("Attach after photos").setInputFiles(`${tmp}/before.png`); await film.waitFor(); assert.equal(await page.getByRole("button", { name: "Use this after photo", pressed: true }).count(), 2);
 await page.getByRole("button", { name: "Use this after photo" }).last().click(); await page.getByLabel("Opening words").fill("From this…");
 await press("Make video"); await press("Cancel"); await page.getByRole("button", { name: "Make video" }).waitFor();
@@ -251,6 +251,34 @@ const xml = (f) => execFileSync("unzip", ["-p", book, `xl/worksheets/${f}.xml`],
 assert.equal((xml("sheet3").match(/<row /g) ?? []).length, 1204); assert.equal((xml("sheet2").match(/<row /g) ?? []).length, 5);
 const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.ok(!signedOut.ok && !signedOut.headers.get("content-type")?.includes("spreadsheet")); ok("the Excel file holds every project and all 1,203 expenses, and needs a login");
 
+// ------------------------------------------------------------ sale page
+const pid = one.split("/").pop(), visitor = await browser.newContext({ baseURL: APP, viewport: { width: 1360, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1 });
+sql(`update projects set address = 'ALAMAT RAHSIA 7', notes = 'NOTA RAHSIA' where id = '${pid}'`);
+await page.goto(`${one}?tab=jualan`); await page.getByLabel("Price shown to buyers").fill("438,000"); await page.getByLabel("Bedrooms").fill("4"); await page.getByLabel("Bathrooms").fill("tiga"); await page.getByLabel("Open this page to anyone").check(); await press("Save sale page"); await said("Bathrooms is not valid");
+await page.getByLabel("Bathrooms").fill("3"); await page.getByLabel("Size (sq ft)").fill("1,650"); await page.getByLabel("About this house").fill("Dapur dan bilik air baru.\nFreehold, dekat LRT."); await page.getByLabel("Open this page to anyone").uncheck(); await press("Save sale page"); await said("This page is closed");
+const slug = sql("select slug from listings"), rpc = async () => (await fetch(`${API}/rest/v1/rpc/open_listing`, { method: "POST", headers: { apikey: KEY, "content-type": "application/json" }, body: JSON.stringify({ p_slug: slug }) })).text();
+const afterPath = sql(`select path from media where project_id = '${pid}' and kind = 'after' order by created_at limit 1`), asVisitor = (path) => fetch(`${API}/storage/v1/object/authenticated/files/${path}`, { headers: { apikey: KEY } });
+assert.equal(await rpc(), "null"); assert.equal((await fetch(`${APP}/unit/${slug}`)).status, 404); assert.ok(!(await asVisitor(afterPath)).ok);
+await page.getByLabel("Open this page to anyone").check(); await press("Save sale page"); await said("Anyone with the link can see this page"); await shot("jualan-borang", true);
+await press("Copy link"); assert.equal(await page.evaluate(() => navigator.clipboard.readText()), `${APP}/unit/${slug}`);
+{
+  const v = watch(await visitor.newPage()), was = sql(`select concat_ws(', ', 'status = ' || quote_literal(status), 'spa_date = ' || quote_nullable(spa_date), 'loan_date = ' || quote_nullable(loan_date), 'paid_date = ' || quote_nullable(paid_date)) from projects where id = '${pid}'`);
+  // For sale while the page is checked; the sale itself is put back afterwards.
+  sql(`update projects set status = 'Untuk Dijual', spa_date = null, loan_date = null, paid_date = null where id = '${pid}'`);
+  await v.goto(`/unit/${slug}`); await v.getByRole("heading", { level: 1, name: "Teres Taman Seri Bangi" }).waitFor(); await v.getByText("RM438,000").first().waitFor(); await v.getByText("1,650 sq ft").waitFor(); await v.getByText("Freehold, dekat LRT.").waitFor();
+  assert.ok((await v.locator("header img").evaluate((i) => i.decode().then(() => i.naturalWidth))) > 100);
+  const wa = decodeURIComponent(await v.getByRole("link", { name: "WhatsApp us" }).first().getAttribute("href")); assert.match(wa, /wa\.me\/60120000000\?text=Hi, I am interested in Teres Taman Seri Bangi/); assert.ok(wa.includes(`/unit/${slug}`));
+  if (SHOTS) await v.screenshot({ path: `${SHOTS}/unit.png`, fullPage: true });
+  const html = (await v.content()) + (await rpc()); for (const secret of ["ALAMAT RAHSIA", "NOTA RAHSIA", "280000", "280,000", "deal_price", "Contoh Satu", "44,900", "44900"]) assert.ok(!html.includes(secret), `the sale page shows ${secret}`);
+  const cover = await fetch(`${APP}/unit/${slug}/cover`); assert.equal(cover.headers.get("content-type"), "image/jpeg"); assert.ok((await cover.arrayBuffer()).byteLength > 1000); assert.match(html, /og:image" content="[^"]+\/cover"/);
+  assert.ok((await asVisitor(afterPath)).ok); const kept = sql("select name from storage.objects where bucket_id = 'files' and name not in (select path from media where path is not null) and name not like '%/logo/%'").split("\n").filter(Boolean); assert.ok(kept.length > 0); for (const k of kept) assert.ok(!(await asVisitor(k)).ok, "a receipt or document can be opened by a visitor");
+  // A photo taken off the page closes too.
+  sql(`update listings set media = array_remove(media, (select id from media where path = '${afterPath}'))`); assert.ok(!(await asVisitor(afterPath)).ok);
+  sql(`update listings set media = (select array_agg(id order by created_at) from media where project_id = '${pid}'), lang = 'ms'`); sql(`update projects set ${was} where id = '${pid}'`);
+  await v.goto(`/unit/${slug}`); await v.getByText("Terjual").first().waitFor(); assert.ok(!(await v.content()).includes("438,000")); await v.goto("/"); await v.waitForURL(/\/login/); await v.close();
+}
+ok("a sale page opens to visitors with only the chosen details and photos, and closes again");
+
 // ------------------------------------------------------------ phone
 const phone = await browser.newContext({ ...devices["iPhone 13"], defaultBrowserType: undefined, baseURL: APP, storageState: await ctx.storageState() });
 const desk = page; page = watch(await phone.newPage());
@@ -259,9 +287,14 @@ const LONG = "2.5 Storey Cluster Terrace House With A Very Long Name, Taman Cont
 sql(`update projects set name = '${LONG}'; update owners set name = '${LONG}'`);
 const photo = sql("select path from media where kind = 'after' and path is not null limit 1");
 sql(`insert into media (user_id, project_id, kind, path) select u.id, '${one.split("/").pop()}', k, '${photo}' from auth.users u, unnest(array['before', 'after']) k, generate_series(1, 30)`);
+sql(`update listings set title = '${LONG}', lang = 'en', about = 'New kitchen and bathrooms. Freehold, near the LRT.', media = (select (array_agg(id order by created_at))[1:40] from media where project_id = '${pid}')`);
 const cut = () => page.evaluate(() => [...document.querySelectorAll(".field, .btn, .chip, .panel, .tab, canvas, h1, h2, p, img")].filter((e) => { const b = e.getBoundingClientRect(); if (!b.width || (b.right <= innerWidth + 1 && b.left >= -1)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return false; return true; }).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 40)}`).slice(0, 4));
-for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
+for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [`${one}?tab=jualan`, "hp-jualan"], [`/unit/${slug}`, "hp-unit"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
   await page.goto(path); const malay = (await page.locator("body").innerText()).match(/\b(tak|belum|dah|untuk|yang|daripada|harga|tarikh|belanja|untung|gambar|simpan|tambah|padam|jumlah|bayaran|terjual|projek|hari|gaji|voucher ini|kau|Renovasi|Guaman|Bahan|Tunai)\b.{0,30}/gi)?.filter((t) => !/^(yang|untuk) (sangat|semak|Panjang)/i.test(t)); assert.deepEqual(malay ?? [], [], `Malay left on ${path}`);
+  if (name === "hp-unit") {
+    await page.getByRole("button", { name: "Open photo 1", exact: true }).first().click(); const box = page.getByRole("dialog"); await box.getByText(/^1 \/ \d+$/).waitFor(); await box.getByRole("button", { name: "Next photo" }).click(); await box.getByText(/^2 \//).waitFor(); await shot("hp-unit-gambar");
+    await page.keyboard.press("ArrowLeft"); await box.getByText(/^1 \//).waitFor(); await press("Close", box); await box.waitFor({ state: "hidden" });
+  }
   if (name === "hp-video-studio") { const clip = `${tmp}/${"klip-panjang-".repeat(8)}.mp4`; writeFileSync(clip, readFileSync(`${tmp}/tall.mp4`)); await page.getByLabel("Attach clips").setInputFiles(clip); await page.getByLabel(/^Remove clip/).waitFor(); await page.getByLabel("Attach a song").setInputFiles(`${tmp}/song.mp3`); await page.getByLabel("Music volume").waitFor(); }
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${path} is wider than the phone`); assert.deepEqual(await cut(), [], `cut off on ${path}`); await shot(name, /voucher|poster|studio/.test(name));
 }
@@ -270,7 +303,7 @@ sql("delete from media where id not in (select distinct on (path, kind) id from 
 page = desk; ok("nothing is wider than a phone screen, even with long names and 30 photos a side");
 
 // ------------------------------------------------------------ privacy and deleting
-for (const t of ["projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
+for (const t of ["listings", "projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
 assert.equal(sql("select count(*) from storage.objects"), "8");
 await page.goto(one); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);

@@ -21,7 +21,7 @@ export function SettingsForm({ s }: { s: Settings }) {
           if (logo) await removeFiles([s.logo_path]);
         }, "Settings saved");
       }}>
-        <p className="text-dim">The name, phone, social media and logo appear on posters. The SSM number and address appear only on the Dashboard, vouchers and payslips. The bank account appears only on the Dashboard and vouchers.</p>
+        <p className="text-dim">The name, phone, social media and logo appear on posters and sale pages. The SSM number and address appear only on the Dashboard, vouchers and payslips. The bank account appears only on the Dashboard and vouchers.</p>
         <Field label="Company name"><input name="company" required maxLength={80} defaultValue={s.company} className="field" /></Field>
         <Field label="Phone"><input name="phone" type="tel" maxLength={30} defaultValue={s.phone ?? ""} className="field" /></Field>
         <Field label="Social media account" hint="Example: @alarfproperty"><input name="handle" maxLength={60} defaultValue={s.handle ?? ""} className="field" /></Field>

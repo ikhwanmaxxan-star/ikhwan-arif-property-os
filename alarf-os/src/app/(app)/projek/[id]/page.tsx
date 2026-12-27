@@ -2,17 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Clapperboard, ImageIcon, Pencil } from "lucide-react";
 import { Amount, BudgetBar, Expiries, Progress, Waiting, tone } from "@/components/display";
+import { ListingForm } from "@/components/listing-form";
 import { BackupButton } from "@/components/backup-button";
 import { SaleSteps } from "@/components/sale-steps";
 import { DeleteProject, Documents, Expenses, Photos, Videos } from "@/components/project-tabs";
 import { Vouchers } from "@/components/vouchers";
 import { OWNER_PAY, costs, day, daysText, daysToSell, money, pct, rm, waLink } from "@/lib/calc";
 import { backupFiles } from "@/lib/backup";
-import { getProject } from "@/lib/data";
+import { getProject, getSettings } from "@/lib/data";
 import { en } from "@/lib/words";
 
 export const metadata = { title: "Project" };
-const TABS = [["", "Summary"], ["belanja", "Expenses"], ["voucher", "Vouchers"], ["gambar", "Photos"], ["video", "Videos"], ["dokumen", "Documents"]] as const;
+const TABS = [["", "Summary"], ["belanja", "Expenses"], ["voucher", "Vouchers"], ["gambar", "Photos"], ["video", "Videos"], ["dokumen", "Documents"], ["jualan", "Sale page"]] as const;
 
 export default async function Page({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const { id } = await params, { tab = "" } = await searchParams, d = await getProject(id);
@@ -41,7 +42,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
       </dl>
       <Waiting p={p} /><SaleSteps p={p} />
       <nav aria-label="Project sections" className="mt-6 mb-8 flex justify-between gap-3 overflow-x-auto sm:justify-start sm:gap-7 border-b border-line">{TABS.map(([k, l]) => <Link key={k} href={k ? `?tab=${k}` : `/projek/${p.id}`} scroll={false} aria-current={tab === k ? "page" : undefined} className="tab shrink-0">{l}</Link>)}</nav>
-      {tab === "belanja" ? <><BudgetBar p={p} /><Expenses projectId={p.id} list={expenses} total={p.spent} /></> : tab === "voucher" ? <Vouchers projectId={p.id} expenses={expenses} list={vouchers} /> : tab === "gambar" ? <Photos projectId={p.id} list={media.filter((x) => x.kind !== "video")} /> : tab === "video" ? <Videos projectId={p.id} list={media.filter((x) => x.kind === "video")} /> : tab === "dokumen" ? <Documents projectId={p.id} list={docs} /> : (
+      {tab === "belanja" ? <><BudgetBar p={p} /><Expenses projectId={p.id} list={expenses} total={p.spent} /></> : tab === "voucher" ? <Vouchers projectId={p.id} expenses={expenses} list={vouchers} /> : tab === "gambar" ? <Photos projectId={p.id} list={media.filter((x) => x.kind !== "video")} /> : tab === "video" ? <Videos projectId={p.id} list={media.filter((x) => x.kind === "video")} /> : tab === "dokumen" ? <Documents projectId={p.id} list={docs} /> : tab === "jualan" ? <ListingForm p={p} l={d.listing} media={media} phone={(await getSettings()).phone} /> : (
         <div className="grid gap-8 lg:grid-cols-2">
           <section><h2 className="mb-2 text-xl font-semibold">Profit calculation</h2>
             <dl className="divide-y divide-line">{row(m.estimate ? "Target price" : "Sale price", rm(m.price))}{row("Less owner's net price", rm(p.deal_price))}{row(m.toPay > 0 ? "Less expenses so far" : "Less expenses", rm(m.cost))}{m.estimate && m.toPay > 0 && row("Less expected costs not paid yet", rm(m.toPay))}{row(m.estimate ? "Estimated profit" : "Profit", rm(m.profit), "font-bold")}{p.advance > 0 && row("Net price still owed to the owner", rm(m.ownerDue))}</dl>

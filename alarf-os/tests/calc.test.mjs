@@ -8,6 +8,7 @@ import { backupFiles, clean } from "../src/lib/backup.ts";
 import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { askLink, makeSlug } from "../src/lib/listing.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
@@ -59,6 +60,11 @@ test("expected costs lower the estimate until they are paid, and are never count
   assert.deepEqual(costs(p({ ...plan, legal_spent: 5000 })).at(-1), { label: "Lawyer fees", plan: 4500, paid: 5000, left: 0 }); assert.deepEqual(costs(p({ agent_fee: 0 })), []);
   // Once sold, only money really paid counts.
   const done = money(sold({ agent_fee: 6000 })); assert.equal(done.profit, 70000); assert.equal(done.toPay, 6000);
+});
+test("sale page links are readable and unique, and WhatsApp says which house", () => {
+  assert.equal(makeSlug("Teres 2 Tingkat, Bangi!", "ab12cd34"), "teres-2-tingkat-bangi-ab12cd34"); assert.equal(makeSlug("屋", "ab12cd34"), "house-ab12cd34"); assert.match(makeSlug("x".repeat(120)), /^[a-z0-9-]{6,70}$/);
+  const u = { phone: "012-000 0000", title: "Rumah A & B", sold: false, lang: "ms" }, a = askLink(u, "https://x.test/unit/a"); assert.ok(a.startsWith("https://wa.me/60120000000?text=")); assert.match(decodeURIComponent(a), /berminat dengan Rumah A & B[^]*x\.test\/unit\/a$/);
+  assert.equal(askLink({ ...u, phone: null }, ""), null);
 });
 test("renovation budget: near from 80%, over only when passed", () => {
   const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });

@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ExternalLink, FileText, ImagePlus, Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { Compare } from "./compare";
 import { CATEGORIES, DOCS, OWNER_PAY, day, readRM, rm, today, videoEmbed } from "@/lib/calc";
 import { removeFiles, upload } from "@/lib/files";
 import { createClient } from "@/lib/supabase/client";
@@ -59,22 +60,6 @@ export function Expenses({ projectId, list, total }: { projectId: string; list: 
 }
 
 /* ------------------------------------------------------------------ photos */
-/** Drag anywhere on the picture, or use the arrow keys, to move the line between before and after. */
-function Compare({ before, after }: { before: string; after: string }) {
-  const [x, setX] = useState(50);
-  return (
-    <div className="relative aspect-[4/3] w-full touch-pan-y overflow-hidden rounded-[20px] bg-panel select-none">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={after} alt="After" draggable={false} className="absolute inset-0 size-full object-cover" />
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src={before} alt="Before" draggable={false} className="absolute inset-0 size-full object-cover" style={{ clipPath: `inset(0 ${100 - x}% 0 0)` }} />
-      <span className="absolute bottom-3 left-3 rounded-lg bg-bg px-2.5 py-1 text-sm font-semibold">Before</span><span className="absolute right-3 bottom-3 rounded-lg bg-lamp px-2.5 py-1 text-sm font-semibold text-lampink">After</span>
-      <span className="pointer-events-none absolute inset-y-0 w-[3px] -translate-x-1/2 bg-lamp" style={{ left: `${x}%` }}><span className="absolute top-1/2 left-1/2 flex size-10 -translate-1/2 items-center justify-center rounded-full bg-lamp font-bold text-lampink">↔</span></span>
-      <input type="range" min={0} max={100} value={x} onChange={(e) => setX(Number(e.target.value))} aria-label="Compare before and after" className="absolute inset-0 size-full cursor-ew-resize opacity-0" />
-    </div>
-  );
-}
-
 export function Photos({ projectId, list }: { projectId: string; list: Media[] }) {
   const { busy, run } = useSave(), [pick, setPick] = useState<Record<string, string>>({}), [left, setLeft] = useState(0);
   const side = (kind: "before" | "after") => list.filter((m) => m.kind === kind && m.src);

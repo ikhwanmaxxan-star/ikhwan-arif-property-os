@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
+import type { Listing } from "./listing";
 import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
 
 const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
@@ -31,17 +32,18 @@ export const getProjects = cache(async () => {
 export async function getProject(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { supabase } = await requireUser();
-  const [p, expenses, m, f, vouchers] = await Promise.all([
+  const [p, expenses, m, f, vouchers, sale] = await Promise.all([
     supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
     all<Expense>((a, b) => supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     supabase.from("media").select("*").eq("project_id", id).order("created_at"),
     supabase.from("documents").select("*").eq("project_id", id).order("created_at"),
     all<Voucher>((a, b) => supabase.from("vouchers").select("*").eq("project_id", id).order("no").range(a, b)),
+    supabase.from("listings").select("project_id,slug,open,title,price,beds,baths,sqft,about,lang,media").eq("project_id", id).maybeSingle(),
   ]);
   const project = must<Project | null>(p), media = must<Media[]>(m), docs = must<Doc[]>(f);
   if (!project) return null;
   const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((x) => x.slip_path)]);
-  return { project, expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
+  return { project, listing: must<Listing | null>(sale), expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
 }
 
 /** Everything, for the Excel file. */
