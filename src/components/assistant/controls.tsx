@@ -28,11 +28,11 @@ export function ModeSwitch({ mode }: { mode: string }) {
   );
 }
 
-const TABS = [["/assistant", "Conversations"], ["/assistant/practice", "Practice"], ["/assistant/settings", "Settings"]] as const;
+const TABS = [["/assistant", "Conversations"], ["/assistant/leads", "Owner Leads"], ["/assistant/practice", "Practice"], ["/assistant/settings", "Settings"]] as const;
 export function AssistantTabs() {
   const path = usePathname(), active = TABS.findLast(([h]) => path.startsWith(h))?.[0];
   return (
-    <nav aria-label="Owner Assistant" className="flex gap-1">
+    <nav aria-label="Owner Assistant" className="flex flex-wrap gap-1">
       {TABS.map(([href, label]) => <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={cn("rounded-lg px-3 py-1.5 text-sm font-medium text-muted-foreground hover:bg-accent", active === href && "bg-secondary text-foreground")}>{label}</Link>)}
     </nav>
   );
