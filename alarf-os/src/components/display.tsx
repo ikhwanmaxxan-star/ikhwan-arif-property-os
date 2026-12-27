@@ -14,7 +14,7 @@ export function Amount({ n, className = "" }: { n: number | null; className?: st
 
 /** The company mark, half before and half after. Stands in for a house that has no photo yet. */
 export function Mark({ className = "" }: { className?: string }) {
-  return <svg viewBox="0 0 64 64" className={className} aria-hidden><path d="M8 30 32 9v46H8z" fill="#3a4240" /><path d="m32 9 24 21v25H32z" fill="#f4b94a" /></svg>;
+  return <svg viewBox="0 0 64 64" className={className} aria-hidden><path d="M8 30 32 9v46H8z" fill="#7c8985" /><path d="m32 9 24 21v25H32z" fill="#f4b94a" /></svg>;
 }
 
 /** Four steps from deal to sold; the ones already passed are lit. */
