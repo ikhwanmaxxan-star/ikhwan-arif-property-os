@@ -3,13 +3,15 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { STATUSES, TYPES, readRM, today, type Status } from "@/lib/calc";
+import type { Draft } from "@/lib/deal";
 import { createClient } from "@/lib/supabase/client";
 import type { Owner, Project } from "@/lib/types";
 import { en } from "@/lib/words";
 import { Field, Money, ok, useSave } from "./ui";
 
-export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?: Project }) {
+export function ProjectForm({ owners, project: p, draft }: { owners: Owner[]; project?: Project; draft?: Draft }) {
   const router = useRouter(), { busy, run } = useSave(), [status, setStatus] = useState<Status>(p?.status ?? "Deal"), [owner, setOwner] = useState(p?.owner_id ?? "");
+  const start = p ?? draft; // figures from the deal calculator, on a new project
   const sold = status === "Terjual";
   const submit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -49,18 +51,18 @@ export function ProjectForm({ owners, project: p }: { owners: Owner[]; project?:
         <Field label="Full address" hint="For your records only" className="sm:col-span-2"><input name="address" maxLength={500} defaultValue={p?.address ?? ""} className="field" /></Field>
       </section>
       <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Prices and dates</h2>
-        <Field label="Owner's net price" hint="What the owner receives when the house is sold"><Money name="deal_price" required defaultValue={p?.deal_price} /></Field>
+        <Field label="Owner's net price" hint="What the owner receives when the house is sold"><Money name="deal_price" required defaultValue={start?.deal_price} /></Field>
         <Field label="Deal date"><input type="date" name="deal_date" defaultValue={p ? (p.deal_date ?? "") : today()} className="field" /></Field>
-        <Field label="Target price" hint="Used to estimate the profit before the sale"><Money name="target_price" defaultValue={p?.target_price ?? ""} /></Field>
+        <Field label="Target price" hint="Used to estimate the profit before the sale"><Money name="target_price" defaultValue={start?.target_price ?? ""} /></Field>
         <Field label="Renovation finished on" hint="Time to sell is counted from here to the booking"><input type="date" name="ready_date" defaultValue={p?.ready_date ?? ""} className="field" /></Field>
         <Field label="Advertised from" hint="If adverts start after the house is finished, the count starts here"><input type="date" name="listed_date" defaultValue={p?.listed_date ?? ""} className="field" /></Field>
         {sold && <><Field label="Sale price"><Money name="sale_price" required defaultValue={p?.sale_price ?? ""} /></Field><Field label="Sold on" hint="The day the buyer booked"><input type="date" name="sold_date" required defaultValue={p?.sold_date ?? today()} className="field" /></Field></>}
       </section>
       <section className="grid gap-4 sm:grid-cols-2"><div className="sm:col-span-2"><h2 className="text-xl font-semibold">Expected costs</h2><p className="mt-1 text-sm text-dim">Used to estimate the profit before the sale. When you pay one, record it in Expenses as well. It is not counted twice.</p></div>
-        <Field label="Renovation budget" hint="You are warned when renovation spending reaches 80%"><Money name="reno_budget" defaultValue={p?.reno_budget ?? ""} /></Field>
-        <Field label="Agent fees" hint="Recorded in Expenses as Agent commission"><Money name="agent_fee" defaultValue={p?.agent_fee ?? ""} /></Field>
-        <Field label="Lawyer fees for the S&P" hint="Recorded in Expenses as Legal fees"><Money name="snp_fee" defaultValue={p?.snp_fee ?? ""} /></Field>
-        <Field label="Lawyer fees for the mutual agreement and PA" hint="Recorded in Expenses as Legal fees"><Money name="mutual_fee" defaultValue={p?.mutual_fee ?? ""} /></Field>
+        <Field label="Renovation budget" hint="You are warned when renovation spending reaches 80%"><Money name="reno_budget" defaultValue={start?.reno_budget ?? ""} /></Field>
+        <Field label="Agent fees" hint="Recorded in Expenses as Agent commission"><Money name="agent_fee" defaultValue={start?.agent_fee ?? ""} /></Field>
+        <Field label="Lawyer fees for the S&P" hint="Recorded in Expenses as Legal fees"><Money name="snp_fee" defaultValue={start?.snp_fee ?? ""} /></Field>
+        <Field label="Lawyer fees for the mutual agreement and PA" hint="Recorded in Expenses as Legal fees"><Money name="mutual_fee" defaultValue={start?.mutual_fee ?? ""} /></Field>
       </section>
       <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Agreement and power of attorney</h2>
         <Field label="Mutual agreement signed on" hint="Used to count how long this unit has gone unsold"><input type="date" name="agreement_signed" defaultValue={p?.agreement_signed ?? ""} className="field" /></Field>

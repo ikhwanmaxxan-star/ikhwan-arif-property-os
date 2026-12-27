@@ -8,6 +8,7 @@ import { backupFiles, clean } from "../src/lib/backup.ts";
 import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { deal, draftLink, readDraft } from "../src/lib/deal.ts";
 import { askLink, makeSlug } from "../src/lib/listing.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
@@ -65,6 +66,14 @@ test("sale page links are readable and unique, and WhatsApp says which house", (
   assert.equal(makeSlug("Teres 2 Tingkat, Bangi!", "ab12cd34"), "teres-2-tingkat-bangi-ab12cd34"); assert.equal(makeSlug("屋", "ab12cd34"), "house-ab12cd34"); assert.match(makeSlug("x".repeat(120)), /^[a-z0-9-]{6,70}$/);
   const u = { phone: "012-000 0000", title: "Rumah A & B", sold: false, lang: "ms" }, a = askLink(u, "https://x.test/unit/a"); assert.ok(a.startsWith("https://wa.me/60120000000?text=")); assert.match(decodeURIComponent(a), /berminat dengan Rumah A & B[^]*x\.test\/unit\/a$/);
   assert.equal(askLink({ ...u, phone: null }, ""), null);
+});
+test("the deal calculator finds the highest net price that keeps the profit", () => {
+  const base = { sale: 300000, reno: 50000, buffer: 10, agent: 6000, snp: 3000, mutual: 1500, want: 60000, mode: "rm" }, a = deal(base);
+  assert.equal(a.spend, 65500); assert.equal(a.max, 174500); assert.equal(a.at(a.max).profit, 60000); assert.equal(a.at(190000).profit, 44500); assert.equal(a.at(a.max, 270000).profit, 30000); assert.equal(a.at(a.max).floor, 240000);
+  const b = deal({ ...base, want: 100, mode: "roi" }); assert.equal(b.want, 65500); assert.equal(b.at(b.max).roi, 100);
+  assert.ok(deal({ ...base, sale: 100000 }).max < 0); const c = deal({ ...base, reno: 333.33 }); assert.ok(c.at(c.max).profit >= 60000);
+  const d = { deal_price: 174500, target_price: 300000, reno_budget: 55000.5 }, back = readDraft(Object.fromEntries(new URL(draftLink({ ...d, agent_fee: 0 }), "http://x").searchParams)); assert.deepEqual(back, d);
+  assert.deepEqual(readDraft({ bersih: "-5", sasaran: "abc", reno: ["1", "2"], ejen: "1e9" }), {});
 });
 test("renovation budget: near from 80%, over only when passed", () => {
   const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });
