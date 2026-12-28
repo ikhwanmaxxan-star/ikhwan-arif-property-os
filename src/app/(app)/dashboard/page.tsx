@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { Suspense } from "react";
-import { Building2, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
+import { Building2, CalendarCheck, KeyRound, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
 import { DemoButton } from "@/components/layout/top-bar";
 import { ListingCard, ListingRow, type CardRow } from "@/components/master/listing-card";
 import { ShareLink } from "@/components/layout/share-link";
@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 const greeting = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kuala_Lumpur" }).format(new Date())); return h < 12 ? "Selamat pagi" : h < 14 ? "Selamat tengah hari" : h < 19 ? "Selamat petang" : "Selamat malam"; };
 
 const tile = "group rounded-xl border bg-card p-5 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-brand/40";
-const STATUS = [["Available", "Available", "bg-ok-soft text-ok"], ["Reserved", "Booked", "bg-warn-soft text-warn"], ["Sold", "Sold", "bg-bad-soft text-bad"]] as const;
+const STATUS = [["Available", "Available", "bg-ok-soft text-ok", Building2], ["Reserved", "Booked", "bg-warn-soft text-warn", CalendarCheck], ["Sold", "Sold", "bg-bad-soft text-bad", KeyRound]] as const;
 const Tile = ({ href, label, value, note }: { href: string; label: string; value: number; note: string }) => (
   <Link href={href} className={tile}><span className="block text-sm text-muted-foreground">{label}</span><span className="mt-1.5 block text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString()}</span><span className="mt-1 block text-[13px] text-brand">{note}</span></Link>
 );
@@ -91,14 +91,17 @@ export default async function DashboardPage() {
   const first = callName(profile.full_name);
   return (
     <>
-      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] bg-sidebar px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
+      <header className="os-welcome">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`}</h1>
-        <p className="mt-1 text-white/80">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
+        <p className="mt-2">What is your buyer looking for? {due && <Link href="/tasks" className="mt-1 block font-semibold text-brand hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>
-      <div className="-mt-13 lg:mx-8"><DashboardHero /></div>
+      <div className="os-finder"><DashboardHero /></div>
       <DealRefresher />
       <div className="mb-3 grid grid-cols-3 gap-2.5 sm:gap-4">
-        {STATUS.map(([k, label, tone], i) => <Link key={k} href={`/master?availability=${k}`} className={cn("rounded-2xl p-3.5 font-semibold transition hover:brightness-97 sm:p-5", tone)}><span className="block text-[1.7rem] leading-tight font-extrabold tabular-nums sm:text-4xl">{((([available, booked, sold][i].data as { total: number } | null)?.total) ?? 0).toLocaleString()}</span><span className="text-sm sm:text-base">{label}</span></Link>)}
+        {STATUS.map(([k, label, tone, Icon], i) => <Link key={k} href={`/master?availability=${k}`} className={cn("os-total rounded-2xl p-3.5 font-semibold transition hover:brightness-97 sm:p-5", tone)}>
+          <Icon aria-hidden="true" strokeWidth={1.75} />
+          <span className="block text-[1.7rem] leading-tight font-extrabold tabular-nums sm:text-4xl">{((([available, booked, sold][i].data as { total: number } | null)?.total) ?? 0).toLocaleString()}</span><span className="text-sm sm:text-base">{label}</span>
+        </Link>)}
       </div>
       {board.data?.active ? <ShareLink url={`${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}/listings/${board.data.token}`} /> : <div className="mb-8" />}
       {drops.length > 0 && (

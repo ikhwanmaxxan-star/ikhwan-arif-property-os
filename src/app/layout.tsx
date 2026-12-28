@@ -3,6 +3,7 @@ import { cookies } from "next/headers";
 import { GeistMono } from "geist/font/mono";
 import { Toaster } from "sonner";
 import "./globals.css";
+import "./os-glass.css";
 
 export const metadata: Metadata = {
   title: { default: "HartaOS", template: "%s · HartaOS" },
