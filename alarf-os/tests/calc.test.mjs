@@ -9,6 +9,7 @@ import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-pl
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 import { deal, draftLink, readDraft } from "../src/lib/deal.ts";
+import { axis, goal, short } from "../src/lib/goal.ts";
 import { askLink, makeSlug } from "../src/lib/listing.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
@@ -66,6 +67,13 @@ test("sale page links are readable and unique, and WhatsApp says which house", (
   assert.equal(makeSlug("Teres 2 Tingkat, Bangi!", "ab12cd34"), "teres-2-tingkat-bangi-ab12cd34"); assert.equal(makeSlug("屋", "ab12cd34"), "house-ab12cd34"); assert.match(makeSlug("x".repeat(120)), /^[a-z0-9-]{6,70}$/);
   const u = { phone: "012-000 0000", title: "Rumah A & B", sold: false, lang: "ms" }, a = askLink(u, "https://x.test/unit/a"); assert.ok(a.startsWith("https://wa.me/60120000000?text=")); assert.match(decodeURIComponent(a), /berminat dengan Rumah A & B[^]*x\.test\/unit\/a$/);
   assert.equal(askLink({ ...u, phone: null }, ""), null);
+});
+test("the yearly target counts sales in the month they were booked", () => {
+  const list = [sold({ sold_date: "2026-12-31", listed_date: null }), sold({ sold_date: "2027-01-01", paid_date: "2027-02-01" }), sold({ sold_date: "2027-03-02", sale_price: 240000 }), sold({ sold_date: "2027-03-09" }), p({ target_price: 300000 })], g = goal(list, 2027, 200000, "2027-04-01");
+  assert.equal(g.total, 130000); assert.deepEqual(g.months.slice(0, 4).map((m) => [m.profit, m.homes.length]), [[70000, 1], [0, 0], [60000, 2], [0, 0]]); assert.equal(g.pending, 60000); assert.equal(g.percent, 65); assert.equal(g.left, 70000); assert.equal(g.average, 50000); assert.equal(g.need, 2); assert.equal(g.ahead, 50000); assert.deepEqual([g.first, g.last, g.over], [2026, 2028, false]);
+  const none = goal(list, 2026, null, "2027-04-01"); assert.equal(none.total, 70000); assert.equal(none.percent, null); assert.equal(none.need, null); assert.equal(none.over, true);
+  assert.equal(goal([], 2027, 500000, "2027-01-01").need, null); assert.equal(goal(list, 2027, 100000, "2027-04-01").left, 0);
+  assert.deepEqual(axis([0, 288000]), [0, 100000, 200000, 300000]); assert.deepEqual(axis([-6000, 90100]), [-50000, 0, 50000, 100000]); assert.deepEqual(axis([0]), [0]); assert.equal(short(-50000), "−50K"); assert.equal(short(1500000), "1.5M");
 });
 test("the deal calculator finds the highest net price that keeps the profit", () => {
   const base = { sale: 300000, reno: 50000, buffer: 10, agent: 6000, snp: 3000, mutual: 1500, want: 60000, mode: "rm" }, a = deal(base);

@@ -18,7 +18,7 @@ const watch = (page) => { page.on("pageerror", (e) => problems.push(`${page.url(
 const ctx = await browser.newContext({ baseURL: APP, viewport: { width: 1360, height: 900 }, deviceScaleFactor: SHOTS ? 2 : 1, permissions: ["clipboard-read", "clipboard-write"] });
 let page = watch(await ctx.newPage());
 const shot = async (name, full = false) => { if (SHOTS) { await page.waitForLoadState("networkidle"); await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: full }); } };
-const said = (t) => page.getByText(t).first().waitFor();
+const said = (t) => page.getByText(t).filter({ visible: true }).first().waitFor();
 const press = (name, scope = page) => scope.getByRole("button", { name, exact: true }).click();
 
 // Drawn sample rooms, so the test needs no outside files.
@@ -251,6 +251,13 @@ const xml = (f) => execFileSync("unzip", ["-p", book, `xl/worksheets/${f}.xml`],
 assert.equal((xml("sheet3").match(/<row /g) ?? []).length, 1204); assert.equal((xml("sheet2").match(/<row /g) ?? []).length, 5);
 const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.ok(!signedOut.ok && !signedOut.headers.get("content-type")?.includes("spreadsheet")); ok("the Excel file holds every project and all 1,203 expenses, and needs a login");
 
+// ------------------------------------------------------------ yearly target
+await page.goto("/?tahun=2026"); const year = page.getByRole("region", { name: "Profit in 2026" }); assert.match(await year.getByTestId("year-total").innerText(), /84,100/); await year.getByRole("button", { name: "Set a target" }).click(); await page.getByLabel("Profit you want this year").fill("lots"); await press("Save target"); await said("The target is not valid");
+await page.getByLabel("Profit you want this year").fill("200,000"); await press("Save target"); await said("Target saved"); await year.getByText("42%").waitFor(); await year.getByText("RM115,900 to go", { exact: false }).or(year.getByText("RM115,900 short", { exact: false })).waitFor();
+const april = year.getByRole("img", { name: /^April/ }); await april.focus(); await april.getByText("Flat Contoh").waitFor(); await year.scrollIntoViewIfNeeded(); await shot("sasaran"); await year.getByText("Show as a table").click(); await year.getByRole("row", { name: /Flat Contoh/ }).waitFor();
+await year.getByRole("link", { name: "Next year" }).click(); await page.getByRole("region", { name: "Profit in 2027" }).waitFor(); assert.equal(await page.getByRole("meter").count(), 0); assert.equal(sql("select targets->>'2026' || company from settings"), "200000" + sql("select company from settings"));
+ok("a yearly target is saved for its own year and shows how far there is to go");
+
 // ------------------------------------------------------------ deal calculator
 await page.goto("/projek"); await page.getByRole("link", { name: "Deal calculator" }).click(); await said("Enter the expected sale price to begin");
 await page.getByLabel("Expected sale price").fill("300,000"); await page.getByLabel("Profit you want").fill("60,000"); await page.getByLabel(/^Renovation/).fill("50,000"); await page.getByLabel("Agent fees").fill("6,000"); await page.getByLabel("Lawyer fees for the S&P").fill("3,000"); await page.getByLabel("Lawyer fees for the mutual agreement and PA").fill("1,500");
@@ -297,8 +304,9 @@ const photo = sql("select path from media where kind = 'after' and path is not n
 sql(`insert into media (user_id, project_id, kind, path) select u.id, '${one.split("/").pop()}', k, '${photo}' from auth.users u, unnest(array['before', 'after']) k, generate_series(1, 30)`);
 sql(`update listings set title = '${LONG}', lang = 'en', about = 'New kitchen and bathrooms. Freehold, near the LRT.', media = (select (array_agg(id order by created_at))[1:40] from media where project_id = '${pid}')`);
 const cut = () => page.evaluate(() => [...document.querySelectorAll(".field, .btn, .chip, .panel, .tab, canvas, h1, h2, p, img")].filter((e) => { const b = e.getBoundingClientRect(); if (!b.width || (b.right <= innerWidth + 1 && b.left >= -1)) return false; for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX)) return false; return true; }).map((e) => `${e.tagName}.${e.className} ${e.textContent.slice(0, 40)}`).slice(0, 4));
-for (const [path, name] of [["/", "hp-dashboard"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [`${one}?tab=jualan`, "hp-jualan"], [`/unit/${slug}`, "hp-unit"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/projek/kira", "hp-kira"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
+for (const [path, name] of [["/", "hp-dashboard"], ["/?tahun=2026", "hp-sasaran"], ["/projek", "hp-projek"], [`${one}?tab=belanja`, "hp-belanja"], [`${one}?tab=voucher`, "hp-voucher"], [`${one}?tab=gambar`, "hp-gambar"], [`${one}?tab=video`, "hp-video"], [`${one}?tab=dokumen`, "hp-dokumen"], [`${one}?tab=jualan`, "hp-jualan"], [`/unit/${slug}`, "hp-unit"], [one, "hp-ringkasan"], ["/projek/baru", "hp-borang"], ["/projek/kira", "hp-kira"], ["/owner", "hp-owner"], ["/staf", "hp-staf"], [`/poster?projek=${one.split("/").pop()}`, "hp-poster"], [`/poster?projek=${one.split("/").pop()}&jenis=video`, "hp-video-studio"], ["/tetapan", "hp-tetapan"]]) {
   await page.goto(path); const malay = (await page.locator("body").innerText()).match(/\b(tak|belum|dah|untuk|yang|daripada|harga|tarikh|belanja|untung|gambar|simpan|tambah|padam|jumlah|bayaran|terjual|projek|hari|gaji|voucher ini|kau|Renovasi|Guaman|Bahan|Tunai)\b.{0,30}/gi)?.filter((t) => !/^(yang|untuk) (sangat|semak|Panjang)/i.test(t)); assert.deepEqual(malay ?? [], [], `Malay left on ${path}`);
+  if (name === "hp-sasaran") await page.getByRole("region", { name: "Profit in 2026" }).evaluate((e) => e.scrollIntoView());
   if (name === "hp-kira") { await page.getByLabel("Expected sale price").fill("1,300,000"); await page.getByLabel("Profit you want").fill("260,000"); await page.getByLabel(/^Renovation/).fill("150,000"); await page.getByLabel("Net price the owner asks for").fill("1,150,000"); await page.getByTestId("max").scrollIntoViewIfNeeded(); }
   if (name === "hp-unit") {
     await page.getByRole("button", { name: "Open photo 1", exact: true }).first().click(); const box = page.getByRole("dialog"); await box.getByText(/^1 \/ \d+$/).waitFor(); await box.getByRole("button", { name: "Next photo" }).click(); await box.getByText(/^2 \//).waitFor(); await shot("hp-unit-gambar");
