@@ -9,14 +9,64 @@ import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
 import { useFormAction } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
-import { finishSync, newBoardLink, saveSync, setBoardLink, setOwnChannel, startSync } from "@/lib/actions/own-channel";
+import { addListingPhoto } from "@/lib/actions/ads";
+import { finishSync, newBoardLink, photoTodo, saveSync, setBoardLink, setOwnChannel, startSync } from "@/lib/actions/own-channel";
 import { formatDateTime } from "@/lib/format";
-import { changed, findOrigins, postIds, readOwnPost, type OwnPost, type OwnRow } from "@/lib/own-channel";
-import { findChannel, forAccount, history, readKeys, reread, whoAmI } from "@/lib/telegram-client";
+import { changed, findOrigins, PHOTO_SPAN, photoOf, postIds, readOwnPost, type OwnPost, type OwnRow } from "@/lib/own-channel";
+import { uploadPhotos } from "@/lib/photos";
+import { downloadPhoto, findChannel, forAccount, history, readKeys, reread, whoAmI, type OwnChannel as Peer, type Post } from "@/lib/telegram-client";
 
 type Channel = { id: string; title: string; own: boolean; read_at: string | null; read_to: number; read_from: number | null };
 const say = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
 const AGAIN = 30 * 60_000;
+
+/** Posts that turned out to have no photo, so that they are not asked for on every visit. */
+const without = (key: string) => { try { return new Set<number>(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { return new Set<number>(); } };
+
+/** One photo for each listing that has none. It can stop at any time and goes on at the next visit. Returns how many were added. */
+async function addPhotos(channel: string, c: Peer, say: (s: string) => void): Promise<number> {
+  const r = await photoTodo(channel);
+  if (!r.ok) throw new Error(r.error);
+  const key = `hartaos-no-photo-${channel}`, none = without(key), todo = r.data.filter((t) => !none.has(t.post));
+  let added = 0, looked = 0, failed = 0;
+  for (let i = 0; i < todo.length; i += 24) {
+    const part = todo.slice(i, i + 24), seen = new Map<number, Post | null>();
+    const get = async (ids: number[]) => {
+      const want = [...new Set(ids)].filter((id) => !seen.has(id));
+      for (let n = 0; n < want.length; n += 100) {
+        const ask = want.slice(n, n + 100), now = new Map((await reread(c, ask)).map((p) => [p.id, p]));
+        for (const id of ask) seen.set(id, now.get(id) ?? null);
+      }
+    };
+    say(`Adding photos: ${added.toLocaleString()} added, ${looked.toLocaleString()} of ${todo.length.toLocaleString()} listings checked. Keep this page open.`);
+    await get(part.map((t) => t.post));
+    // "PRICE REDUCE" and "REOPEN" are replies: the photos are below the original post
+    const first = new Map(part.map((t) => [t.post, t.post]));
+    for (let more = part.map((t) => t.post); more.length;) {
+      const up = more.flatMap((id) => { const p = seen.get(first.get(id)!); return p?.reply && !p.photo && p.reply < p.id ? [[id, p.reply] as const] : []; });
+      await get(up.map(([, at]) => at));
+      for (const [id, at] of up) first.set(id, at);
+      more = up.map(([id]) => id);
+    }
+    await get([...first.values()].filter((id) => seen.get(id) && !seen.get(id)!.photo).flatMap((id) => Array.from({ length: PHOTO_SPAN }, (_, n) => id + n + 1)));
+    const queue = [...part];
+    const work = async () => {
+      for (let t = queue.shift(); t; t = queue.shift()) {
+        const found = photoOf(first.get(t.post)!, (id) => seen.get(id));
+        looked++;
+        // Photos can follow a new post a little later
+        if (!found?.photo) { if (Date.now() / 1000 - (seen.get(t.post)?.date ?? 0) > 86400) none.add(t.post); continue; }
+        const bad = await downloadPhoto(found.photo).then((b) => uploadPhotos(t.listing, [new File([b as BlobPart], `${found.id}.jpg`, { type: "image/jpeg" })], undefined, (l, path) => addListingPhoto(l, path, true)), () => ["photo"]);
+        if (bad.length) failed++; else { added++; failed = 0; }
+        if (failed >= 6) throw new Error("The photos could not be saved just now. Those already added are kept. Try again later.");
+      }
+    };
+    try { await Promise.all([work(), work(), work()]); } finally { queue.length = 0; localStorage.setItem(key, JSON.stringify([...none])); }
+    // The first photos show early, the rest now and then
+    if (added && (i === 0 || i % 120 === 0)) await finishSync();
+  }
+  return added;
+}
 
 /** The owner's channel: read with the owner's own Telegram sign-in, in this browser. */
 export function OwnChannel({ channel, choices, scope }: { channel: Channel | null; choices: { id: string; title: string }[]; scope: string }) {
@@ -24,10 +74,10 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
   const [on, setOn] = useState<boolean | null>(null), [step, setStep] = useState(""), [error, setError] = useState(""), [done, setDone] = useState("");
   const busy = useRef(false);
 
-  const update = async (quiet: boolean) => {
+  const update = async (quiet: boolean, photosOnly = false) => {
     if (!channel || busy.current) return;
     busy.current = true; setError(""); setDone(""); setStep("Connecting to Telegram");
-    const sum = { added: 0, changed: 0, gone: 0 };
+    const sum = { added: 0, changed: 0, gone: 0 }; let pictures = 0;
     const save = async (rows: OwnRow[], gone: number[], to: number, from: number | null) => {
       for (let i = 0; i === 0 || i < rows.length; i += 50) {
         const last = i + 50 >= rows.length;
@@ -43,6 +93,11 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
       const s = await startSync(channel.id);
       if (!s.ok) throw new Error(s.error);
       const { username, title, readTo, readFrom, known } = s.data, c = await findChannel(username);
+      if (photosOnly) {
+        pictures = await addPhotos(channel.id, c, setStep);
+        if (pictures) { setDone(`${pictures.toLocaleString()} ${pictures === 1 ? "photo" : "photos"} added.`); await finishSync(); }
+        return;
+      }
       const seen = new Map<number, OwnPost | null>();
       const read = async (posts: OwnPost[]) => {
         const origins = await findOrigins(posts, (ids) => reread(c, ids), seen);
@@ -86,7 +141,9 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
           before = page.lowest;
         }
       }
-      const parts = [[sum.added, "new"], [sum.changed, "changed"], [sum.gone, "deleted from the channel"]].filter(([n]) => n).map(([n, w]) => `${n.toLocaleString()} ${w}`);
+      if (sum.added) await finishSync();
+      pictures = await addPhotos(channel.id, c, setStep);
+      const parts = [[sum.added, "new"], [sum.changed, "changed"], [sum.gone, "deleted from the channel"], [pictures, pictures === 1 ? "photo added" : "photos added"]].filter(([n]) => n).map(([n, w]) => `${n.toLocaleString()} ${w}`);
       setDone(parts.length ? `Up to date: ${parts.join(", ")}.` : "Up to date. Nothing new.");
       if (parts.length || !quiet) await finishSync();
     } catch (e) { setError(say(e)); if (sum.added) await finishSync().catch(() => {}); }
@@ -103,7 +160,7 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
       if (!live) return;
       const ready = Boolean(readKeys());
       setOn(ready);
-      if (ready && due && (half || !last || Date.now() - Date.parse(last) > AGAIN)) void auto.current(true);
+      if (ready && due) void auto.current(true, !half && Boolean(last) && Date.now() - Date.parse(last!) <= AGAIN);
     })();
     return () => { live = false; };
     // Once for each visit

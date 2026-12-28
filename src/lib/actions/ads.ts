@@ -59,8 +59,8 @@ export async function saveTemplate(platform: string, input: Record<string, unkno
   return error ? dbFail("saveTemplate", error) : done();
 }
 
-/** Registers a photo the browser has already uploaded to the owner's private folder. */
-export async function addListingPhoto(listingId: string, path: string): Promise<Result> {
+/** Registers a photo the browser has already uploaded to the owner's private folder. `first`: only when there is none yet, and the pages are refreshed later. */
+export async function addListingPhoto(listingId: string, path: string, first = false): Promise<Result> {
   const { supabase, user } = await requireUser();
   if (!uuid.safeParse(listingId).success || !new RegExp(`^${user.id}/${listingId}/[0-9a-f-]{36}\\.jpg$`).test(path)) return fail("Invalid photo.");
   const [{ count, error: e }, listing] = await Promise.all([
@@ -70,8 +70,9 @@ export async function addListingPhoto(listingId: string, path: string): Promise<
   if (e || listing.error) return dbFail("addListingPhoto", (e ?? listing.error)!);
   if (!listing.data) return fail("This listing no longer exists.");
   if ((count ?? 0) >= MAX_IMAGES) return fail(`A listing can hold up to ${MAX_IMAGES} photos.`);
+  if (first && count) return fail("This listing already has a photo.");
   const { error } = await supabase.from("master_photos").insert({ listing_id: listingId, storage_path: path });
-  return error ? dbFail("addListingPhoto", error) : done();
+  return error ? dbFail("addListingPhoto", error) : first ? { ok: true, data: undefined } : done();
 }
 
 export async function deleteListingPhoto(id: string): Promise<Result> {

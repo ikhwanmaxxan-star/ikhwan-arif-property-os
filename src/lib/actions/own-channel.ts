@@ -51,6 +51,28 @@ export async function saveSync(channel: string, input: z.input<typeof batch>): P
   const { data, error } = await supabase.rpc("sync_channel", { p_channel: channel, p_rows: good, p_gone: b.data.gone, p_to: b.data.to, p_from: b.data.from as number });
   return error ? dbFail("saveSync", error) : { ok: true, data: data as SyncSaved };
 }
+export type PhotoTodo = { listing: string; post: number };
+/** Listings of the channel that are still on offer and have no photo yet: available ones first, then the newest. */
+export async function photoTodo(id: string): Promise<Result<PhotoTodo[]>> {
+  if (!uuid.safeParse(id).success) return fail("Channel not found.");
+  if ((await getProfile()).demo_mode) return { ok: true, data: [] };
+  const { supabase } = await requireUser();
+  const { data: c, error } = await supabase.from("telegram_channels").select("username").eq("id", id).eq("own", true).single();
+  if (error) return dbFail("photoTodo", error);
+  if (!c.username) return fail("Your channel needs a public link.");
+  const prefix = `u:https://t.me/${c.username.toLowerCase().replace(/[%_\\]/g, "\\$&")}/%`, all = [];
+  for (let from = 0; ; from += 1000) {
+    const { data, error: e } = await supabase.from("master_listings").select("id, source_key, availability, archived, property_id, master_photos(id)").like("source_key", prefix).order("id").range(from, from + 999);
+    if (e) return dbFail("photoTodo", e);
+    all.push(...data);
+    if (data.length < 1000) break;
+  }
+  const rows = all.map((r) => ({ ...r, post: Number(/\/(\d+)(?:#\d+)?$/.exec(r.source_key!)?.[1]) })), times = new Map<number, number>();
+  for (const r of rows) times.set(r.post, (times.get(r.post) ?? 0) + 1);
+  // One post with several homes does not say which photo is whose
+  return { ok: true, data: rows.filter((r) => r.post > 0 && times.get(r.post) === 1 && !r.archived && !r.property_id && !r.master_photos.length && !["Sold", "Rented", "Withdrawn"].includes(r.availability))
+    .sort((a, b) => Number(b.availability === "Available") - Number(a.availability === "Available") || b.post - a.post).map((r) => ({ listing: r.id, post: r.post })) };
+}
 export async function finishSync(): Promise<Result> { await requireUser(); return refresh(); }
 
 /** A new address makes the old one stop working. */
