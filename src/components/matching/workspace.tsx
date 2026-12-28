@@ -131,7 +131,7 @@ export function MatchWorkspace({ lead, message: saved = "", criteria: start = nu
       </div>
 
       {chosen.length > 0 && (
-        <div className="fixed inset-x-3 bottom-17 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border bg-card p-2 pl-4 shadow-lg lg:bottom-5">
+        <div className="fixed inset-x-3 bottom-17 z-30 mx-auto flex w-fit max-w-full flex-wrap items-center justify-center gap-2 rounded-2xl border glass-bar p-2 pl-4 shadow-lg lg:bottom-5">
           <span className="text-sm font-medium" role="status">{chosen.length} selected</span>
           <Button size="sm" variant="ghost" disabled={chosen.length < 2 || chosen.length > 5} title={chosen.length > 5 ? "Compare up to 5" : undefined} onClick={() => setDialog("compare")}><Columns3 />Compare</Button>
           <Button size="sm" variant="ghost" onClick={async () => { try { await navigator.clipboard.writeText(text()); toast.success("Copied. Agent details are left out."); } catch { toast.error("Your browser did not allow copying."); } }}><Copy />Copy for buyer</Button>

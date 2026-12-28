@@ -25,7 +25,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="min-h-dvh transition-[padding] lg:pl-(--nav) print:pl-0">
       <Sidebar {...nav} />
-      <div className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b bg-background/90 px-4 backdrop-blur max-lg:border-transparent max-lg:bg-sidebar max-lg:text-white sm:gap-2 sm:px-6 lg:px-8 print:hidden">
+      <div className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b px-4 max-lg:border-transparent max-lg:glass-navy lg:glass-bar max-lg:text-white sm:gap-2 sm:px-6 lg:px-8 print:hidden">
         <MobileNav {...nav} />
         <Link href="/dashboard" className="text-base font-bold tracking-tight lg:hidden">Harta<span className="text-gold">OS</span></Link>
         <QuickSearch />

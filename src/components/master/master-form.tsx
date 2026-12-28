@@ -119,7 +119,7 @@ export function MasterForm({ listing: p, areas, sources }: { listing?: MasterRow
             </div>
           </Panel>
         </FormErrors>
-        <div className="fixed inset-x-0 bottom-14 z-20 border-t bg-card/95 backdrop-blur lg:bottom-0 lg:left-(--nav)">
+        <div className="fixed inset-x-0 bottom-14 z-20 border-t glass-bar lg:bottom-0 lg:left-(--nav)">
           <div className="mx-auto flex max-w-7xl items-center justify-end gap-2 px-4 max-[359px]:*:px-2.5 py-3 sm:px-6 lg:px-8">
             <Button type="button" variant="outline" asChild><Link href={p ? `/master/${p.id}` : "/master"}>Cancel</Link></Button>
             {!p && <SubmitButton pending={pending} variant="outline" onClick={() => { again.current = true; }}>Save and add next</SubmitButton>}
