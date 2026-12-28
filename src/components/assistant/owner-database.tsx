@@ -1,9 +1,10 @@
 "use client";
 
+import "./owner-glass.css";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState, useTransition } from "react";
-import { ArrowUpRight, CalendarClock, Check, Download, MessageCircle, RefreshCw, Search, Users, X } from "lucide-react";
+import { ArrowUpRight, BadgeCheck, CalendarClock, Check, ChevronDown, Clock3, Download, LockKeyhole, MapPin, MessageCircle, RefreshCw, Search, SlidersHorizontal, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { StagePicker } from "@/components/assistant/stages";
 import { Button } from "@/components/ui/button";
@@ -23,10 +24,14 @@ function AdCost({ rows, today }: { rows: OwnerLead[]; today: string }) {
   const valid = !!from && !!to && from <= to;
   const cost = websiteCost(rows, from, to, spend);
   return (
-    <details className="group mb-4 rounded-2xl bg-[#10234a] p-4 text-white shadow-soft">
-      <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-1.5">
-        <span className="font-bold"><span className="mr-2 inline-block text-gold group-open:rotate-90">▸</span>Website lead costs</span>
-        <span className="text-xs text-blue-100">{valid ? `${cost.count} website leads · ${cost.good} qualified` : "Check the date range"}</span>
+    <details className="og-cost group mb-4 p-4 text-white">
+      <summary className="flex cursor-pointer list-none items-center gap-3">
+        <span className="og-wallet"><Wallet size={19} /></span>
+        <span className="flex flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+          <span className="font-bold">Website lead costs</span>
+          <span className="text-xs text-blue-100">{valid ? `${cost.count} website leads · ${cost.good} qualified` : "Check the date range"}</span>
+        </span>
+        <ChevronDown className="size-5 transition-transform group-open:rotate-180" />
       </summary>
       <div className="mt-3 grid grid-cols-2 items-end gap-3 sm:grid-cols-6 xl:grid-cols-5">
         <label className={label + " !text-blue-100 sm:col-span-2 xl:col-span-1"}>From
@@ -113,36 +118,40 @@ export function OwnerDatabase({ rows, today }: { rows: OwnerLead[]; today: strin
   const due = rows.filter(r => r.dueDay === today).length;
   const reset = () => { setFilters(emptyFilters); setPage(0); showAdvanced(false); };
   return (
-    <div className="min-w-0 pb-10">
-      <header className="mb-5 flex flex-wrap items-center justify-between gap-3">
-        <div><h1 className="text-2xl font-extrabold tracking-tight">Owner Leads</h1>
-          <p className="mt-1 text-sm text-muted-foreground">Private database · Malaysia time</p></div>
-        <div className="flex gap-2">
-          <Button variant="outline" aria-label="Refresh leads" onClick={() => router.refresh()}><RefreshCw /></Button>
-          <Button onClick={exportRows} disabled={!filtered.length || busy}><Download />{busy ? "Exporting…" : `Export Excel (${filtered.length})`}</Button>
+    <div className="owner-glass min-w-0 pb-10">
+      <header className="og-hero">
+        <p className="flex items-center gap-1.5 text-xs font-semibold"><LockKeyhole size={13} />Private database · MYT</p>
+        <h1>Owner Leads</h1>
+        <div className="mt-4 flex gap-2">
+          <Button className="og-export" onClick={exportRows} disabled={!filtered.length || busy}><Download />{busy ? "Exporting…" : `Export Excel (${filtered.length})`}</Button>
+          <Button className="og-refresh" variant="outline" aria-label="Refresh leads" onClick={() => router.refresh()}><RefreshCw /></Button>
         </div>
       </header>
-      <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {([["All owners", rows.length, "", "bg-card"], ["Qualified", rows.filter(qualified).length, "qualified", "bg-ok-soft text-ok"],
-          ["Due today", due, "today", "bg-info-soft text-info"], ["Overdue", late, "late", "bg-warn-soft text-warn"]] as const).map(([title, count, key, style]) =>
+      <div className="og-metrics grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-4">
+        {([["All owners", rows.length, "", Users], ["Qualified", rows.filter(qualified).length, "qualified", BadgeCheck],
+          ["Due today", due, "today", CalendarClock], ["Overdue", late, "late", Clock3]] as const).map(([title, count, key, Icon]) =>
           <button key={title} type="button" onClick={() => { setFilters({ ...emptyFilters, ...(key === "qualified" ? {stage: key} : {due: key}) }); setPage(0); showAdvanced(false); }}
-            className={`rounded-2xl px-4 py-3 text-left shadow-soft hover:ring-2 hover:ring-brand ${style}`}>
-            <span className="block text-sm font-semibold">{title}</span><b className="mt-1 block text-2xl tabular-nums">{count}</b>
+            aria-pressed={key === "" ? !active : key === "qualified" ? filters.stage === key : filters.due === key}
+            className="og-stat" data-kind={key}>
+            <span className="og-icon"><Icon strokeWidth={1.9} /></span>
+            <span className="og-label">{title}</span>
+            <b className="og-value">{count}</b>
           </button>)}
       </div>
       <AdCost rows={rows} today={today} />
-      <section className="rounded-2xl border bg-card shadow-soft" aria-label="Lead directory">
+      <section className="og-directory" aria-label="Lead directory">
         <div className="grid grid-cols-2 gap-3 border-b p-4 md:grid-cols-4">
           <label className={label + " col-span-2"}>Search owners
             <span className="relative"><Search className="absolute top-3 left-3 size-4" />
               <input type="search" className={field + " !pl-9"} placeholder="Name or phone" value={filters.search} onChange={e => change("search", e.target.value)} /></span>
           </label>
           <label className={label + " col-span-2"}>Area / notes
-            <input type="search" className={field} placeholder="e.g. Cheras" value={filters.area} onChange={e => change("area", e.target.value)} />
+            <span className="relative"><MapPin className="absolute top-3 left-3 size-4" />
+              <input type="search" className={field + " !pl-9"} placeholder="e.g. Cheras" value={filters.area} onChange={e => change("area", e.target.value)} /></span>
           </label>
           <div className="col-span-full flex flex-wrap items-center justify-between gap-2">
             <Button variant="outline" size="sm" aria-expanded={advanced} onClick={() => showAdvanced(!advanced)}>
-              {advanced ? "Hide filters" : "More filters"}
+              <SlidersHorizontal />{advanced ? "Hide filters" : "More filters"}
             </Button>
             <div className="flex flex-wrap items-center gap-2">
               <span role="status" className="text-sm text-muted-foreground">{filters.from && filters.to && filters.from > filters.to ? "Check the date range" : `${filtered.length} of ${rows.length} owners`}</span>
@@ -167,15 +176,18 @@ export function OwnerDatabase({ rows, today }: { rows: OwnerLead[]; today: strin
           {rows.length ? "No matching owners. Clear filters to see all records." : "New owner submissions will appear here."}</div>}
         <ul className="divide-y">
           {filtered.slice(index * size, (index + 1) * size).map(row => (
-            <li key={row.id} className="grid items-center gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_12rem_16rem]">
-              <div>
+            <li key={row.id} className="og-row grid items-center gap-3 p-4 sm:grid-cols-2 xl:grid-cols-[1fr_1fr_12rem_16rem]">
+              <div className="og-contact">
+                <span aria-hidden="true" className="og-avatar">{row.name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0]).join("").toUpperCase()}</span>
+                <div className="min-w-0">
                 <Link href={`/assistant/${row.id}`} className="font-bold wrap-anywhere hover:text-brand">{row.name} <ArrowUpRight className="inline size-4 text-brand" /></Link>
                 {row.phone && !row.optedOut ? <a className="mt-1 flex items-center gap-1.5 text-sm text-ok hover:underline" href={whatsappUrl(row.phone)} rel="noreferrer" target="_blank"><MessageCircle className="size-4" />{row.phone}</a> :
                   <div className="mt-1 text-sm text-muted-foreground">{row.phone || "No phone"}</div>}
+                </div>
               </div>
-              <div><p className="line-clamp-2 text-sm wrap-anywhere">{row.area || "Area not recorded"}</p>
+              <div className="og-area"><p className="line-clamp-2 text-sm font-semibold wrap-anywhere">{row.area || "Area not recorded"}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{row.source} · {formatDateTime(row.created)}</p></div>
-              <StagePicker id={row.id} name={row.name} stage={row.stage} className="w-46" />
+              <div className="og-stage" data-stage={row.stage}><StagePicker id={row.id} name={row.name} stage={row.stage} className="w-46" /></div>
               <Reminder row={row} today={today} />
             </li>
           ))}
