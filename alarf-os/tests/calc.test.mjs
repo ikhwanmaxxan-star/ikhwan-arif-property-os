@@ -10,6 +10,7 @@ import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
 import { deal, draftLink, readDraft } from "../src/lib/deal.ts";
 import { axis, goal, short } from "../src/lib/goal.ts";
+import { INTEREST, LEDGERS, LOAN, REPAY, book, ledger, loans, range, yearOf } from "../src/lib/finance.ts";
 import { askLink, makeSlug } from "../src/lib/listing.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
@@ -68,6 +69,17 @@ test("sale page links are readable and unique, and WhatsApp says which house", (
   const u = { phone: "012-000 0000", title: "Rumah A & B", sold: false, lang: "ms" }, a = askLink(u, "https://x.test/unit/a"); assert.ok(a.startsWith("https://wa.me/60120000000?text=")); assert.match(decodeURIComponent(a), /berminat dengan Rumah A & B[^]*x\.test\/unit\/a$/);
   assert.equal(askLink({ ...u, phone: null }, ""), null);
 });
+test("finance: a year adds up, and only what may be deducted lowers the profit", () => {
+  assert.deepEqual(range(2027, 1), { from: "2027-01-01", to: "2027-12-31" }); assert.deepEqual(range(2027, 10), { from: "2026-10-01", to: "2027-09-30" }); assert.deepEqual(range(2028, 3), { from: "2027-03-01", to: "2028-02-29" });
+  assert.equal(yearOf("2026-10-01", 10), 2027); assert.equal(yearOf("2026-09-30", 10), 2026); assert.equal(yearOf("2026-12-31", 1), 2026);
+  const names = LEDGERS.flatMap(([, l]) => l.map((x) => x.name)); assert.equal(new Set(names).size, names.length); assert.ok(names.every((n) => n.length <= 60));
+  const e = (name, amount, o = {}) => ({ on_date: "2026-05-01", ledger: name, amount, tax: ledger(name).tax, account: "Bank", party: null, ...o });
+  const list = [e("Commission income", 5000), e("Rental for premises", 1200.1), e("Entertainment", 301), e("Zakat", 500), e("Vehicle", 60000), e("Fine or penalty", 100), e(LOAN, 100000, { party: "Bank A" }), e(REPAY, 2000, { party: " bank  a" }), e(INTEREST, 400, { party: "Bank A" }), e("Other expense", 50, { tax: "full" }), e("Bank charges", 9, { on_date: "2027-01-01" })];
+  const slips = [{ month: "2026-05-01", gross: 3000, employer: [{ amount: 390 }], voided_at: null }, { month: "2026-05-01", gross: 9999, employer: [], voided_at: "x" }], b = book(list, [sold(), sold({ sold_date: "2027-02-01" }), p({ spent: 777 })], slips, 2026, 1);
+  assert.equal(b.in, 105000); assert.equal(b.out, 64551.1); assert.equal(b.profit, 70000); assert.equal(b.salaries, 3390); assert.equal(b.deduct, 1800.6); assert.equal(b.taxable, 69809.4); assert.equal(b.waiting, 777); assert.equal(b.list.length, 10);
+  const capped = book([e("Secretary & tax filing fees", 18000), e("Accounting & audit", 4000)], [], [], 2026, 1); assert.equal(capped.deduct, 19000); assert.equal(capped.out, 22000);
+  const [l, ...rest] = loans(list); assert.equal(rest.length, 0); assert.deepEqual([l.name, l.borrowed, l.repaid, l.interest, l.left], ["Bank A", 100000, 2000, 400, 98000]);
+});
 test("the yearly target counts sales in the month they were booked", () => {
   const list = [sold({ sold_date: "2026-12-31", listed_date: null }), sold({ sold_date: "2027-01-01", paid_date: "2027-02-01" }), sold({ sold_date: "2027-03-02", sale_price: 240000 }), sold({ sold_date: "2027-03-09" }), p({ target_price: 300000 })], g = goal(list, 2027, 200000, "2027-04-01");
   assert.equal(g.total, 130000); assert.deepEqual(g.months.slice(0, 4).map((m) => [m.profit, m.homes.length]), [[70000, 1], [0, 0], [60000, 2], [0, 0]]); assert.equal(g.pending, 60000); assert.equal(g.percent, 65); assert.equal(g.left, 70000); assert.equal(g.average, 50000); assert.equal(g.need, 2); assert.equal(g.ahead, 50000); assert.deepEqual([g.first, g.last, g.over], [2026, 2028, false]);
@@ -90,7 +102,7 @@ test("renovation budget: near from 80%, over only when passed", () => {
 });
 test("the Excel file keeps text as text and leaves estimates out of real profit", async () => {
   const row = (o) => ({ ...sold(o), id: "a", reno_budget: null, reno_spent: 0, owner_id: "o" });
-  const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], staff: [], payslips: [], on: "2026-12-23" }), [, projects, , , owners] = book;
+  const book = workbook({ entries: [{ on_date: "2026-05-01", ledger: "Zakat", amount: 5, tax: "check", account: "Bank", party: "=1+1", reference: null, notes: null, receipt_path: null }], settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], staff: [], payslips: [], on: "2026-12-23" }), [, projects, , , owners] = book;
   assert.ok((await writeExcelFile(book).toArrayBuffer()).byteLength > 5000);
   const col = (t) => projects.data[0].findIndex((c) => c.value === t);
   assert.equal(projects.data[1][col("Actual profit (RM)")].value, 70000); assert.equal(projects.data[2][col("Actual profit (RM)")], null); assert.equal(projects.data[2][col("Estimated profit (RM)")].value, 50000);

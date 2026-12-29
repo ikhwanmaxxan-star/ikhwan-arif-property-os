@@ -1,4 +1,5 @@
 import type { Doc, Expense, Media, Project, Voucher } from "./types";
+import type { Entry } from "./finance";
 import { en } from "./words.ts";
 import { pv } from "./voucher.ts";
 
@@ -21,3 +22,6 @@ export function backupFiles(d: { project: Project; expenses: Expense[]; media: M
   if (d.vouchers.length) add("Vouchers/All vouchers.pdf", `/voucher?projek=${d.project.id}`);
   return out;
 }
+
+/** The receipts of one financial year, named so they can be matched to the Excel file. */
+export const financeFiles = (list: Entry[], year: number): BackupFile[] => list.filter((e) => e.receipt_path).sort((a, b) => a.on_date.localeCompare(b.on_date)).map((e, i) => ({ name: `Finance ${year}/${String(i + 1).padStart(3, "0")} ${clean(`${e.on_date} ${e.ledger} RM${e.amount.toFixed(2)} ${e.party ?? ""}`)}.${ext(e.receipt_path!)}`, url: e.receipt ?? "" }));

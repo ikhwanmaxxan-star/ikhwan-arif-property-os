@@ -61,7 +61,7 @@ export default async function Page({ params, searchParams }: { params: Promise<{
               {row("Owner", p.owner_name ? <>{p.owner_name}{wa && <> · <a href={wa} target="_blank" rel="noreferrer" className="underline underline-offset-4">WhatsApp</a></>}</> : "–")}{p.address && row("Address", p.address)}</dl>
             {p.notes && <p className="mt-3 whitespace-pre-wrap text-dim">{p.notes}</p>}
           </section>
-          <section><h2 className="mb-2 text-xl font-semibold">Back up files</h2><p className="mb-4 text-sm text-dim">Every photo, video, receipt, document, voucher and slip of this project, sorted into folders.</p><BackupButton no={p.no} files={backupFiles(d)} /></section>
+          <section><h2 className="mb-2 text-xl font-semibold">Back up files</h2><p className="mb-4 text-sm text-dim">Every photo, video, receipt, document, voucher and slip of this project, sorted into folders.</p><BackupButton name={`project-${p.no}`} files={backupFiles(d)} /></section>
           <div><DeleteProject id={p.id} name={`Project ${p.no}, ${p.name}`} files={[...expenses.map((e) => e.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((v) => v.slip_path)]} /></div>
         </div>
       )}

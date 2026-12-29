@@ -3,13 +3,13 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect } from "react";
-import { Home, ImageIcon, LayoutDashboard, IdCard, Settings, Users } from "lucide-react";
+import { Home, ImageIcon, LayoutDashboard, IdCard, Settings, Users, Wallet } from "lucide-react";
 import { Mark } from "./display";
 import { Terrace, wordmark } from "./masthead";
 import { OWNER } from "@/lib/company";
 
-const NAV = [
-  { href: "/", label: "Dashboard", icon: LayoutDashboard }, { href: "/projek", label: "Projects", icon: Home }, { href: "/owner", label: "Owners", icon: Users }, { href: "/staf", label: "Staff", icon: IdCard },
+const NAV: { href: string; label: string; short?: string; icon: typeof Home }[] = [
+  { href: "/", label: "Dashboard", short: "Home", icon: LayoutDashboard }, { href: "/projek", label: "Projects", icon: Home }, { href: "/owner", label: "Owners", icon: Users }, { href: "/staf", label: "Staff", icon: IdCard }, { href: "/kewangan", label: "Finance", icon: Wallet },
   { href: "/poster", label: "Posters", icon: ImageIcon }, { href: "/tetapan", label: "Settings", icon: Settings },
 ];
 
@@ -37,8 +37,8 @@ export function Shell({ children, company }: { children: React.ReactNode; compan
         {path !== "/" && <p className="mb-6 flex flex-wrap items-baseline gap-x-3 border-b border-line pb-4 text-sm text-dim"><span className="wordmark text-base text-ink">{wordmark(company)}</span>Fully owned by {OWNER}</p>}
         {children}
       </main>
-      <nav aria-label="Menu" className="glass dock fixed! inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-20 grid grid-cols-6 rounded-[26px] p-1.5 lg:hidden">
-        {items.map(({ href, label, icon: Icon, on }) => <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 rounded-[20px] text-[11px] font-medium tracking-tight ${on ? "bg-raised text-ink [&>svg]:text-lamp" : "text-dim"}`}><Icon className="size-5" strokeWidth={1.75} />{label}</Link>)}
+      <nav aria-label="Menu" className="glass dock fixed! inset-x-3 bottom-[max(12px,env(safe-area-inset-bottom))] z-20 grid grid-cols-7 rounded-[26px] p-1.5 lg:hidden">
+        {items.map(({ href, label, short, icon: Icon, on }) => <Link key={href} href={href} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-1 rounded-[20px] text-[11px] font-medium tracking-tight ${on ? "bg-raised text-ink [&>svg]:text-lamp" : "text-dim"}`}><Icon className="size-5" strokeWidth={1.75} />{short ?? label}</Link>)}
       </nav>
     </div>
   );

@@ -2,6 +2,7 @@ import type { SheetData } from "write-excel-file/universal-single-thread";
 import { budget, daysToSell, money, totals } from "./calc.ts";
 import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
 import { monthName, ps, type Line } from "./payslip.ts";
+import { TAX, ledger, yearOf, type Entry } from "./finance.ts";
 import { en } from "./words.ts";
 import { pv } from "./voucher.ts";
 
@@ -25,11 +26,11 @@ function table<T>(sheet: string, cols: Col<T>[], rows: T[]) {
   };
 }
 
-export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; on: string };
+export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; on: string };
 const lines = (list: Line[]) => list.map((l) => `${en(l.label)}: ${l.amount.toFixed(2)}`).join("; ");
 
 /** Every record in the app, one sheet for each kind. Photos and files themselves are not in it. */
-export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, on }: Records) {
+export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, on }: Records) {
   const t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
   const no = (x: { project_id: string }) => of.get(x.project_id)?.no, name = (x: { project_id: string }) => of.get(x.project_id)?.name;
   const facts: [string, string | number | null, Kind][] = [
@@ -61,5 +62,9 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
       ["Payslip no.", 12, "text", (x) => ps(x.no)], ["Pay month", 16, "text", (x) => monthName(x.month)], ["Payment date", 13, "date", (x) => x.paid_on], ["Name", 30, "text", (x) => x.name], ["Status", 10, "text", (x) => (x.voided_at ? "Cancelled" : "Valid")], ["Basic salary (RM)", 14, "rm", (x) => (x.voided_at ? null : x.basic)], ["Gross pay (RM)", 14, "rm", (x) => (x.voided_at ? null : x.gross)], ["Deductions (RM)", 14, "rm", (x) => (x.voided_at ? null : x.deducted)], ["Net pay (RM)", 14, "rm", (x) => (x.voided_at ? null : x.net)],
       ["Other earnings", 36, "text", (x) => lines(x.earnings)], ["Deduction details", 44, "text", (x) => lines(x.deductions)], ["Employer contributions", 44, "text", (x) => lines(x.employer)], ["Payment method", 15, "text", (x) => en(x.method)], ["Reference no.", 20, "text", (x) => x.reference], ["Reason for cancelling", 28, "text", (x) => x.void_reason],
     ], [...payslips].sort((a, b) => a.no - b.no)),
+    table<Entry>("Finance", [
+      ["Date", 12, "date", (e) => e.on_date], ["Financial year", 11, "count", (e) => yearOf(e.on_date, s.fy_start)], ["Group", 18, "text", (e) => ledger(e.ledger).group], ["Ledger", 34, "text", (e) => e.ledger], ["Money in (RM)", 16, "rm", (e) => (ledger(e.ledger).flow === "in" ? e.amount : null)], ["Money out (RM)", 16, "rm", (e) => (ledger(e.ledger).flow === "out" ? e.amount : null)], ["For tax", 24, "text", (e) => e.tax && TAX[e.tax].name],
+      ["Received from or paid to", 28, "text", (e) => e.party], ["Bank or cash", 10, "text", (e) => e.account], ["Reference no.", 20, "text", (e) => e.reference], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Details", 40, "text", (e) => e.notes],
+    ], [...entries].sort((a, b) => a.on_date.localeCompare(b.on_date))),
   ];
 }

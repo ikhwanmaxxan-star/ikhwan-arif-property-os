@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
+import type { Entry } from "./finance";
 import type { Listing } from "./listing";
 import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
 
@@ -50,14 +51,26 @@ export async function getProject(id: string) {
 export async function getRecords() {
   const { supabase } = await requireUser();
   const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
-  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips")]);
-  return { settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
+  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips"), table<Entry>("entries")]);
+  return { entries, settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
 }
 
 export async function getStaff() {
   const { supabase } = await requireUser();
   const [staff, payslips] = await Promise.all([all<Staff>((a, b) => supabase.from("staff").select("*").order("active", { ascending: false }).order("name").order("id").range(a, b)), all<Payslip>((a, b) => supabase.from("payslips").select("*").order("month", { ascending: false }).order("no", { ascending: false }).range(a, b))]);
   return staff.map((s) => ({ ...s, slips: payslips.filter((p) => p.staff_id === s.id) }));
+}
+
+export async function getEntries() {
+  const { supabase } = await requireUser();
+  const list = await all<Entry>((a, b) => supabase.from("entries").select("*").order("on_date", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b));
+  const l = await links(list.map((e) => e.receipt_path));
+  return list.map((e) => ({ ...e, receipt: l.get(e.receipt_path ?? "") }));
+}
+
+export async function getPayslips() {
+  const { supabase } = await requireUser();
+  return all<Payslip>((a, b) => supabase.from("payslips").select("*").order("no").range(a, b));
 }
 
 export async function getOwners() {
@@ -67,6 +80,6 @@ export async function getOwners() {
 
 export const getSettings = cache(async (): Promise<Settings> => {
   const { supabase } = await requireUser();
-  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path,targets").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null, targets: {} };
+  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path,targets,fy_start").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null, targets: {}, fy_start: 1 };
   return { ...s, logo: (await links([s.logo_path])).get(s.logo_path ?? "") };
 });
