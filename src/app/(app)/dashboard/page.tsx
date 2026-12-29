@@ -51,7 +51,7 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
     <Panel title={title} action={<PanelLink href={href}>View all</PanelLink>} bodyClass="p-0">
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-border sm:grid-cols-3">
         {items.map((s) => (
-          <Link key={s.label} href={s.href} className="bg-card px-5 py-4 hover:bg-accent">
+          <Link key={s.label} href={s.href} className="bg-popover/85 px-5 py-4 hover:bg-accent">
             <span className="block text-[13px] text-muted-foreground">{s.label}</span>
             <span className={cn("mt-1 block text-2xl font-semibold", s.alert && s.value > 0 && "text-destructive")}>{s.value.toLocaleString()}</span>
           </Link>
@@ -91,7 +91,7 @@ export default async function DashboardPage() {
   const first = callName(profile.full_name);
   return (
     <>
-      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] bg-sidebar px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
+      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] glass-navy px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`}</h1>
         <p className="mt-1 text-white/80">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>

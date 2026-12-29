@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { narrow, statusOf } from "../src/lib/board.ts";
-import { changed, findOrigins, mark, postIds, readOwnPost } from "../src/lib/own-channel.ts";
+import { changed, findOrigins, mark, photoOf, postIds, readOwnPost } from "../src/lib/own-channel.ts";
 
 // Every advertisement here is invented
 const now = Date.UTC(2026, 11, 24) / 1000, ad = "FOR SALE :\n\nPangsapuri Contoh Indah, Cheras\n\nASKING PRICE : RM 210,000 NEGO\n\n750 sqft\n3 bilik 2 bilik air\nFreehold";
@@ -70,4 +70,17 @@ test("agents' page: by status, type, price, area and words", () => {
   const n = narrow(rows, { type: "flat" });
   assert.deepEqual([n.types.apartment, n.anyType, n.statuses[""], n.statuses.all], [1, 5, 1, 1]);
   assert.equal(statusOf(rows[3]), "Booked");
+});
+
+test("own channel: a listing gets the photo below it, never one of another home", () => {
+  const at = 1_700_000_000, p = (id, text, more = {}) => ({ id, date: at + id, text, forwarded: false, ...more });
+  const pick = (id, ...list) => photoOf(id, (n) => list.find((x) => x.id === n))?.id ?? null;
+  assert.equal(pick(1, p(1, "FOR SALE"), p(2, "", { photo: {}, album: "a" }), p(3, "", { photo: {}, album: "a" })), 2);
+  assert.equal(pick(1, p(1, "FOR SALE", { photo: {} }), p(2, "", { photo: {} })), 1, "its own photo first");
+  assert.equal(pick(1, p(1, "FOR SALE"), p(3, ""), p(4, "", { photo: {} })), 4, "a deleted post and a video in between");
+  assert.equal(pick(1, p(1, "FOR SALE"), p(2, "FOR SALE 2"), p(3, "", { photo: {} })), null, "the photo belongs to the next listing");
+  assert.equal(pick(1, p(1, "FOR SALE"), p(2, "", { photo: {}, album: "a" }), p(3, "FOR SALE 2", { photo: {}, album: "a" })), null, "an album with its own words");
+  assert.equal(pick(1, p(1, "FOR SALE"), p(2, "", { photo: {}, forwarded: true })), null);
+  assert.equal(pick(1, p(1, "FOR SALE"), { ...p(2, "", { photo: {} }), date: at + 9000 }), null, "hours later");
+  assert.equal(pick(1, p(2, "", { photo: {} })), null, "the post was deleted");
 });

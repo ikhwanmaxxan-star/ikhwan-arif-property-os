@@ -70,3 +70,22 @@ export type Known = Record<string, string>;
 export const postIds = (known: Known) => [...new Set(Object.keys(known).map((k) => Number(/\/(\d+)(?:#\d+)?$/.exec(k)?.[1])).filter((n) => n > 0))].sort((a, b) => b - a);
 export const mark = (text: string, status: string | null, price: number | string | null | undefined) => `${sameText(text)} ${status ?? ""} ${price ? Number(price) : ""}`;
 export const changed = (rows: OwnRow[], known: Known) => rows.filter((r) => known[r.fields.source_key] !== undefined && known[r.fields.source_key] !== mark(r.fields.description ?? "", r.fields.availability, r.fields.asking_price || r.fields.rental_price));
+
+/** Photos follow their listing. This many posts after it are looked at. */
+export const PHOTO_SPAN = 12;
+/**
+ * The first photo of a listing: on the post itself, or right below it. Any other writing in between starts something else,
+ * so then there is none: a photo of another home is never used. `get` gives a post by its number.
+ */
+export function photoOf<T extends OwnPost & { photo?: unknown }>(id: number, get: (id: number) => T | null | undefined): T | null {
+  const top = get(id);
+  if (!top) return null;
+  if (top.photo) return top;
+  const next = Array.from({ length: PHOTO_SPAN }, (_, n) => get(id + n + 1)).filter((p): p is T => Boolean(p));
+  for (const p of next) {
+    const words = p.text.trim() || (p.album && next.some((x) => x.album === p.album && x.text.trim()));
+    if (words || p.forwarded || p.date - top.date > 3600 || (p.reply && p.reply !== id)) return null;
+    if (p.photo) return p;
+  }
+  return null;
+}

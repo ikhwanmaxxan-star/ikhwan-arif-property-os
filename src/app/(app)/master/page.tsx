@@ -57,7 +57,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
           </section>}
           <dl className="mt-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border sm:grid-cols-4 xl:grid-cols-8">
             {cards.map(([label, value, to]) => (
-              <Link key={label} href={`/master?${to}`} className="flex flex-col justify-between gap-1 bg-card px-4 py-3 hover:bg-accent">
+              <Link key={label} href={`/master?${to}`} className="flex flex-col justify-between gap-1 bg-popover/85 px-4 py-3 hover:bg-accent">
                 <dt className="text-xs text-muted-foreground">{label}</dt><dd className="text-xl font-semibold tabular-nums">{value.toLocaleString()}</dd>
               </Link>
             ))}

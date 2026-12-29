@@ -115,7 +115,10 @@ export const search = (q: string, where: "channels" | "groups", since: number, f
   return { messages, next };
 });
 
-export type Post = { id: number; date: number; text: string; forwarded: boolean; reply?: number; album?: string };
+type Size = { _: string; type?: string; w?: number; h?: number; size?: number; sizes?: number[] };
+/** Where Telegram keeps a photo. It works for a short while after the post was read. */
+export type PhotoRef = { id: unknown; accessHash: unknown; fileReference: Uint8Array; dcId: number; sizes: Size[] };
+export type Post = { id: number; date: number; text: string; forwarded: boolean; reply?: number; album?: string; photo?: PhotoRef };
 export type OwnChannel = { title: string; peer: { channelId: number; accessHash: unknown } };
 /** Telegram asks for a short pause now and then while a long history is read. */
 async function patient<T>(work: () => Promise<T>): Promise<T> {
@@ -128,9 +131,10 @@ async function patient<T>(work: () => Promise<T>): Promise<T> {
     }
   }
 }
-type Raw = { _: string; id: number; date?: number; message?: string; fwdFrom?: { fromId?: { _: string; channelId?: number }; fromName?: string }; replyTo?: { _: string; replyToMsgId?: number; replyToPeerId?: { channelId?: number } }; groupedId?: { toString(): string } };
+type Raw = { _: string; id: number; date?: number; message?: string; fwdFrom?: { fromId?: { _: string; channelId?: number }; fromName?: string }; replyTo?: { _: string; replyToMsgId?: number; replyToPeerId?: { channelId?: number } }; groupedId?: { toString(): string }; media?: { _: string; photo?: { _: string } & PhotoRef } };
 const posts = (list: unknown[], channel: number): Post[] => (list as Raw[]).flatMap((m) => (m._ === "message" ? [{ id: m.id, date: m.date ?? 0, text: m.message ?? "", forwarded: Boolean(m.fwdFrom) && m.fwdFrom?.fromId?.channelId !== channel,
-  reply: m.replyTo?._ === "messageReplyHeader" && (!m.replyTo.replyToPeerId || m.replyTo.replyToPeerId.channelId === channel) ? m.replyTo.replyToMsgId : undefined, album: m.groupedId?.toString() }] : []));
+  reply: m.replyTo?._ === "messageReplyHeader" && (!m.replyTo.replyToPeerId || m.replyTo.replyToPeerId.channelId === channel) ? m.replyTo.replyToMsgId : undefined, album: m.groupedId?.toString(),
+  photo: m.media?._ === "messageMediaPhoto" && m.media.photo?._ === "photo" ? m.media.photo : undefined }] : []));
 
 export const findChannel = (username: string): Promise<OwnChannel> => patient(async () => {
   const r = await (await open()).call({ _: "contacts.resolveUsername", username });
@@ -148,4 +152,13 @@ export const history = (c: OwnChannel, before: number, after: number): Promise<{
 export const reread = (c: OwnChannel, ids: number[]): Promise<Post[]> => patient(async () => {
   const r = await (await open()).call({ _: "channels.getMessages", channel: { _: "inputChannel", ...c.peer } as never, id: ids.map((id) => ({ _: "inputMessageID" as const, id })) });
   return r._ === "messages.messagesNotModified" ? ids.map((id) => ({ id, date: 0, text: "", forwarded: false })) : posts(r.messages, c.peer.channelId);
+});
+
+/** Downloads one photo, about 800 pixels wide: enough for a card and a listing page. */
+export const downloadPhoto = (p: PhotoRef): Promise<Uint8Array> => patient(async () => {
+  const side = (s: Size) => Math.max(s.w ?? 0, s.h ?? 0);
+  const sizes = p.sizes.filter((s) => s._ === "photoSize" || s._ === "photoSizeProgressive").sort((a, b) => side(a) - side(b));
+  const s = sizes.find((x) => side(x) >= 800) ?? sizes.at(-1);
+  if (!s?.type) throw new Error("PHOTO_EMPTY");
+  return (await auth()).downloadAsBuffer(await open(), { _: "inputPhotoFileLocation", id: p.id, accessHash: p.accessHash, fileReference: p.fileReference, thumbSize: s.type } as never, { dcId: p.dcId, fileSize: s.size ?? s.sizes?.at(-1) });
 });

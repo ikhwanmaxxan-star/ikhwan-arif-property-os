@@ -11,7 +11,7 @@ export const HANDOVER = "hartaos-wtb";
 
 export function RequirementBox({ value, onChange, onFind, pending, rows = 3, children }: { value: string; onChange: (v: string) => void; onFind: () => void; pending: boolean; rows?: number; children?: React.ReactNode }) {
   return (
-    <form className="rounded-2xl border bg-card p-2 shadow-lg shadow-black/5 transition focus-within:border-ring focus-within:ring-4 focus-within:ring-ring/15" onSubmit={(e) => { e.preventDefault(); onFind(); }}>
+    <form className="rounded-2xl border glass-bar p-2 shadow-lg shadow-black/5 transition focus-within:border-ring focus-within:ring-4 focus-within:ring-ring/15" onSubmit={(e) => { e.preventDefault(); onFind(); }}>
       <textarea value={value} onChange={(e) => onChange(e.target.value)} rows={rows} maxLength={4000} aria-label="Buyer requirements" placeholder="Paste your buyer requirements or search for a property..."
         onKeyDown={(e) => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); onFind(); } }}
         className="block w-full resize-y bg-transparent px-3 pt-2.5 pb-1 text-base leading-relaxed outline-none placeholder:text-muted-foreground" />

@@ -6,9 +6,9 @@
 
 :root {
   --radius: 0.875rem;
-  --background: #f3f5f9;
+  --background: #eaf0fb;
   --foreground: #0f1b33;
-  --card: #ffffff;
+  --card: rgb(255 255 255 / 0.66);
   --card-foreground: #0f1b33;
   --popover: #ffffff;
   --popover-foreground: #0f1b33;
@@ -17,13 +17,13 @@
   --secondary: #e9edf5;
   --secondary-foreground: #16357f;
   --muted: #e9edf5;
-  --muted-foreground: #525e78;
+  --muted-foreground: #434f6b;
   --accent: #eaf0ff;
   --accent-foreground: #16357f;
   --brand: #1d4fd7;
   --brand-soft: #e4ecff;
   --destructive: #b42318;
-  --border: #e0e6f0;
+  --border: rgb(32 66 140 / 0.13);
   --input: #cbd4e4;
   --ring: #1d4fd7;
   --sidebar: #10234a;
@@ -39,13 +39,15 @@
   --bad-soft: #ffe5e1;
   --info: #1f4fa8;
   --info-soft: #e4edfd;
-  --soft: 0 1px 2px rgb(16 35 74 / 0.04), 0 8px 24px -12px rgb(16 35 74 / 0.12);
+  --soft: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(16 35 74 / 0.04), 0 14px 32px -16px rgb(16 35 74 / 0.22);
+  --scene: radial-gradient(60rem 42rem at 8% -8%, #b9d0ff 0%, transparent 65%), radial-gradient(52rem 40rem at 100% 12%, #d9ccff 0%, transparent 62%), radial-gradient(48rem 36rem at 78% 100%, #ffe3b0 0%, transparent 60%), radial-gradient(50rem 40rem at 12% 100%, #b5e8f2 0%, transparent 60%);
+  --skyline: 0.1;
 }
 
 .dark {
-  --background: #0a1120;
+  --background: #0b1430;
   --foreground: #e9eefa;
-  --card: #131d33;
+  --card: rgb(30 45 82 / 0.55);
   --card-foreground: #e9eefa;
   --popover: #1a2642;
   --popover-foreground: #e9eefa;
@@ -60,7 +62,7 @@
   --brand: #8fb2ff;
   --brand-soft: #1a2d5a;
   --destructive: #f87b70;
-  --border: #25324f;
+  --border: rgb(160 188 255 / 0.16);
   --input: #364668;
   --ring: #8fb2ff;
   --sidebar: #10234a;
@@ -74,7 +76,9 @@
   --bad-soft: #43201c;
   --info: #a9c6ff;
   --info-soft: #1b2d4e;
-  --soft: 0 1px 2px rgb(0 0 0 / 0.3);
+  --soft: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 32px -16px rgb(0 0 0 / 0.6);
+  --scene: radial-gradient(60rem 42rem at 8% -8%, #1f3f94 0%, transparent 65%), radial-gradient(52rem 40rem at 100% 12%, #3b2a78 0%, transparent 62%), radial-gradient(48rem 36rem at 78% 100%, #4a3417 0%, transparent 60%), radial-gradient(50rem 40rem at 12% 100%, #0e4558 0%, transparent 60%);
+  --skyline: 0.28;
 }
 
 @theme inline {
@@ -141,6 +145,28 @@
   body {
     @apply bg-background font-sans text-foreground antialiased;
   }
+  /* The coloured scene that shows through the glass. One fixed layer, so long lists stay quick to scroll. */
+  body::before,
+  body::after {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+  }
+  body::before {
+    background: var(--scene);
+  }
+  body::after {
+    top: auto;
+    height: min(38vh, 20rem);
+    background: url("/skyline.svg") center bottom / cover no-repeat;
+    opacity: var(--skyline);
+    mask-image: linear-gradient(transparent, black 70%);
+  }
+  option {
+    background: var(--popover);
+  }
   button:not(:disabled),
   [role="button"]:not(:disabled),
   select,
@@ -154,6 +180,28 @@
     textarea {
       font-size: 16px !important;
     }
+  }
+}
+
+@layer components {
+  .rounded-xl.border.bg-card {
+    box-shadow: var(--soft);
+  }
+}
+
+/* Bars and pop-ups that slide over other content: frosted, and solid enough to read on. */
+@utility glass-bar {
+  background-color: color-mix(in srgb, var(--popover) 86%, transparent);
+  backdrop-filter: blur(20px) saturate(1.6);
+}
+@utility glass-navy {
+  background: linear-gradient(165deg, rgb(43 84 180 / 0.94), rgb(16 35 74 / 0.95) 42%, rgb(22 34 84 / 0.95));
+  backdrop-filter: blur(20px) saturate(1.5);
+}
+@media print {
+  body::before,
+  body::after {
+    display: none;
   }
 }
 
