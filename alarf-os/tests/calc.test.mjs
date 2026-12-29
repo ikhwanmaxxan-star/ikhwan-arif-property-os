@@ -11,6 +11,7 @@ import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, ex
 import { deal, draftLink, readDraft } from "../src/lib/deal.ts";
 import { axis, goal, short } from "../src/lib/goal.ts";
 import { INTEREST, LEDGERS, LOAN, REPAY, book, ledger, loans, range, yearOf } from "../src/lib/finance.ts";
+import { message, reminders } from "../src/lib/reminders.ts";
 import { askLink, makeSlug } from "../src/lib/listing.ts";
 
 const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
@@ -79,6 +80,13 @@ test("finance: a year adds up, and only what may be deducted lowers the profit",
   assert.equal(b.in, 105000); assert.equal(b.out, 64551.1); assert.equal(b.profit, 70000); assert.equal(b.salaries, 3390); assert.equal(b.deduct, 1800.6); assert.equal(b.taxable, 69809.4); assert.equal(b.waiting, 777); assert.equal(b.list.length, 10);
   const capped = book([e("Secretary & tax filing fees", 18000), e("Accounting & audit", 4000)], [], [], 2026, 1); assert.equal(capped.deduct, 19000); assert.equal(capped.out, 22000);
   const [l, ...rest] = loans(list); assert.equal(rest.length, 0); assert.deepEqual([l.name, l.borrowed, l.repaid, l.interest, l.left], ["Bank A", 100000, 2000, 400, 98000]);
+});
+test("reminders list what is missing and stay quiet when nothing is", () => {
+  const none = { phone: "01", today: true, projects: [], expenses: [], entries: [], loans: [], staff: [] }; assert.deepEqual(reminders(none, "2026-12-29"), []); assert.equal(message(none, "2026-12-29"), null); assert.match(message({ ...none, today: false }, "2026-12-29").title, /Nothing recorded/);
+  const names = (d, now) => reminders({ ...none, ...d }, now).flatMap((g) => g.items.map((x) => `${x.title}|${x.note}`));
+  const staff = [{ name: "Ali", since: "2026-11-20", months: ["2026-11-01"] }]; assert.deepEqual(names({ staff }, "2026-12-24"), []); assert.deepEqual(names({ staff }, "2026-12-25"), ["Ali|December 2026"]); assert.deepEqual(names({ staff }, "2027-01-02"), ["Ali|December 2026"]);
+  const loan = (l, on_date, amount, party = "Bank A") => ({ ledger: l, on_date, amount, party }), lent = [loan(LOAN, "2026-01-01", 1000), loan(REPAY, "2026-11-28", 100, "bank  a")]; assert.deepEqual(names({ loans: lent }, "2026-12-29"), []); assert.equal(names({ loans: lent }, "2026-12-30").length, 1); assert.deepEqual(names({ loans: [...lent, loan(REPAY, "2026-11-29", 900)] }, "2027-05-01"), []);
+  const m = message({ ...none, phone: null, entries: [{ id: "e", ledger: "Zakat", on_date: "2026-05-01", amount: 5 }] }, "2026-12-29"); assert.equal(m.body, "Still to key in: 1 receipt, 1 detail."); assert.equal(m.count, 2);
 });
 test("the yearly target counts sales in the month they were booked", () => {
   const list = [sold({ sold_date: "2026-12-31", listed_date: null }), sold({ sold_date: "2027-01-01", paid_date: "2027-02-01" }), sold({ sold_date: "2027-03-02", sale_price: 240000 }), sold({ sold_date: "2027-03-09" }), p({ target_price: 300000 })], g = goal(list, 2027, 200000, "2027-04-01");

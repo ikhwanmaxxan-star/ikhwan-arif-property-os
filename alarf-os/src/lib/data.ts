@@ -2,6 +2,7 @@ import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
 import type { Entry } from "./finance";
+import type { ReminderData } from "./reminders";
 import type { Listing } from "./listing";
 import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
 
@@ -72,6 +73,11 @@ export async function getPayslips() {
   const { supabase } = await requireUser();
   return all<Payslip>((a, b) => supabase.from("payslips").select("*").order("no").range(a, b));
 }
+
+export const getReminderData = cache(async () => {
+  const { supabase } = await requireUser();
+  return must<ReminderData>(await supabase.rpc("reminder_data"));
+});
 
 export async function getOwners() {
   const { supabase } = await requireUser();
