@@ -297,6 +297,12 @@ ok("finance entries are sorted for tax, a loan instalment is split, and the bala
   }
 }
 
+// ------------------------------------------------------------ the renovating street
+await page.goto("/"); await page.getByRole("button", { name: "Pause the renovation animation" }).click(); await page.getByRole("button", { name: "Play the renovation animation" }).waitFor();
+const street = await page.evaluate(() => { const all = document.getAnimations().filter((a) => a instanceof CSSAnimation && a.effect.target.closest(".renovation")), box = document.querySelector(".renovation").getBoundingClientRect(), at = (t, q) => { all.forEach((a) => { a.currentTime = t; }); const r = document.querySelector(q).getBoundingClientRect(); return [Math.round(r.left - box.left), Math.round(r.right - box.right)]; };
+  return { still: all.every((a) => a.playState === "paused"), start: at(1000, ".old .side"), half: at(9000, ".arrive-2 svg"), end: at(13000, ".arrive-2"), step: getComputedStyle(document.querySelector(".step-3")).opacity }; });
+assert.deepEqual(street, { still: true, start: [0, 0], half: [0, 0], end: [0, 0], step: "1" }); ok("the street goes from run-down to finished, fills the card, and can be paused");
+
 // ------------------------------------------------------------ yearly target
 await page.goto("/?tahun=2026"); const year = page.getByRole("region", { name: "Profit in 2026" }); assert.match(await year.getByTestId("year-total").innerText(), /84,100/); await year.getByRole("button", { name: "Set a target" }).click(); await page.getByLabel("Profit you want this year").fill("lots"); await press("Save target"); await said("The target is not valid");
 await page.getByLabel("Profit you want this year").fill("200,000"); await press("Save target"); await said("Target saved"); await year.getByText("42%").waitFor(); await year.getByText("RM115,900 to go", { exact: false }).or(year.getByText("RM115,900 short", { exact: false })).waitFor();

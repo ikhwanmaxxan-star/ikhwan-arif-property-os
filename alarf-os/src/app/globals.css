@@ -47,6 +47,22 @@ button:disabled { cursor: default; opacity: 0.5; }
   .street { transition-duration: 1s; background: radial-gradient(60vw 46vh at calc(50% + var(--scan) / 2) 100%, rgb(244 185 74 / 0.16), transparent), var(--color-bg); }
   .scan-lit { clip-path: inset(0 0 0 var(--scan)); }
   .scan-line { position: absolute; inset: -14px auto 0 var(--scan); width: 2px; margin-left: -1px; background: linear-gradient(transparent, #ffe2a3 22%); filter: drop-shadow(0 0 5px #f4b94a) drop-shadow(0 0 12px #f4b94a); }
+  /* The street on the dashboard: 16 seconds from run-down to lit. Line 1 brings the builders, line 2 the finished homes. */
+  .renovation { --t: 16s; }
+  .side, .side > div, .edge { position: absolute; inset: 0; }
+  .side { overflow: hidden; }
+  .renovation :where(.side, .side > div, .edge, .edge span, .old, .new, .lamps, .step) { animation: var(--t) cubic-bezier(0.45, 0, 0.3, 1) infinite; }
+  .renovation.is-paused * { animation-play-state: paused !important; }
+  .leave-1 { animation-name: leave-1; } .leave-1 > div { animation-name: leave-1-back; }
+  .arrive-1, .edge-1 { animation-name: arrive-1; } .arrive-1 > div { animation-name: arrive-1-back; }
+  .leave-2 { animation-name: leave-2; } .leave-2 > div { animation-name: leave-2-back; }
+  .arrive-2, .edge-2 { animation-name: arrive-2; } .arrive-2 > div { animation-name: arrive-2-back; }
+  .renovation .old { animation-name: old; } .renovation .new { animation-name: new; }
+  .renovation .lamps { animation-name: lamps; } .renovation .lamps-1 { animation-delay: 0.35s; } .renovation .lamps-2 { animation-delay: 0.7s; }
+  .step { position: absolute; inset: 0 auto auto 0; line-height: 24px; opacity: 0; }
+  .renovation .step-1 { animation-name: step-1; } .renovation .step-2 { animation-name: step-2; } .renovation .step-3 { animation-name: step-3; }
+  .edge span { position: absolute; inset: 0 auto 0 -1px; width: 2px; background: linear-gradient(transparent, #ffe2a3 22%); box-shadow: 0 0 14px 2px rgb(244 185 74 / 0.75); }
+  .edge-1 span { animation-name: glow-1; } .edge-2 span { animation-name: glow-2; }
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 20px; border-radius: 999px; font-weight: 600; font-size: 14px; white-space: nowrap; background: var(--color-raised); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); transition: background 0.2s, transform 0.2s; }
   .btn:active:not(:disabled) { transform: scale(0.97); }
   .btn:hover:not(:disabled) { background: rgb(255 255 255 / 0.2); }
@@ -73,6 +89,22 @@ button:disabled { cursor: default; opacity: 0.5; }
 }
 @property --scan { syntax: "<percentage>"; inherits: true; initial-value: 42%; }
 @keyframes scan { from { --scan: 100%; } }
+@keyframes leave-1 { 0%, 14% { transform: none; } 34%, 93% { transform: translateX(-100%); } 93.1%, 100% { transform: none; } }
+@keyframes leave-1-back { 0%, 14% { transform: none; } 34%, 93% { transform: translateX(100%); } 93.1%, 100% { transform: none; } }
+@keyframes arrive-1 { 0%, 14% { transform: translateX(100%); } 34%, 100% { transform: none; } }
+@keyframes arrive-1-back { 0%, 14% { transform: translateX(-100%); } 34%, 100% { transform: none; } }
+@keyframes leave-2 { 0%, 46% { transform: none; } 66%, 100% { transform: translateX(-100%); } }
+@keyframes leave-2-back { 0%, 46% { transform: none; } 66%, 100% { transform: translateX(100%); } }
+@keyframes arrive-2 { 0%, 46% { transform: translateX(100%); } 66%, 100% { transform: none; } }
+@keyframes arrive-2-back { 0%, 46% { transform: translateX(-100%); } 66%, 100% { transform: none; } }
+@keyframes glow-1 { 0%, 14% { opacity: 0; } 15.5%, 32% { opacity: 1; } 34%, 100% { opacity: 0; } }
+@keyframes glow-2 { 0%, 46% { opacity: 0; } 47.5%, 64% { opacity: 1; } 66%, 100% { opacity: 0; } }
+@keyframes old { 0%, 92% { opacity: 1; } 93%, 94% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes new { 0%, 91% { opacity: 1; } 97%, 100% { opacity: 0; } }
+@keyframes lamps { 0%, 66% { opacity: 0; } 68%, 100% { opacity: 1; } }
+@keyframes step-1 { 0%, 18% { opacity: 1; } 22%, 95% { opacity: 0; } 100% { opacity: 1; } }
+@keyframes step-2 { 0%, 21% { opacity: 0; } 25%, 52% { opacity: 1; } 56%, 100% { opacity: 0; } }
+@keyframes step-3 { 0%, 55% { opacity: 0; } 59%, 91% { opacity: 1; } 95%, 100% { opacity: 0; } }
 @keyframes settle { from { transform: translateY(12px); } }
 @keyframes rise { from { opacity: 0; transform: translateY(12px); } }
 @keyframes grow { from { transform: scaleX(0); } }
@@ -81,4 +113,6 @@ dialog::backdrop { background: rgb(5 7 6 / 0.55); }
 dialog[open] { animation: rise 0.3s cubic-bezier(0.2, 0.7, 0.2, 1); }
 /* Solid panels for people who ask their device for less transparency. */
 @media (prefers-reduced-transparency: reduce) { .panel, .glass, dialog { background: #1a1e1d; -webkit-backdrop-filter: none; backdrop-filter: none; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* On the home screen, iPhone blurs a strip just below the clock. */
+@media (display-mode: standalone) and (max-width: 1023px) { main { padding-top: 44px !important; } }
+@media (prefers-reduced-motion: reduce) { .leave-1, .arrive-2 { transform: translateX(var(--x, 42%)); } .leave-1 { --x: -58%; } .leave-1 > div { transform: translateX(58%); } .arrive-2 > div { transform: translateX(-42%); } .arrive-1 { display: none; } .edge { transform: translateX(42%); } * { transition: none !important; animation: none !important; } }
