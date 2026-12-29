@@ -292,7 +292,7 @@ ok("finance entries are sorted for tax, a loan instalment is split, and the bala
     const cdp = await c2.newCDPSession(p2); let reg; cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { reg = e.registrations[0]?.registrationId ?? reg; }); await cdp.send("ServiceWorker.enable"); for (let i = 0; i < 50 && !reg; i++) await p2.waitForTimeout(50);
     await cdp.send("ServiceWorker.deliverPushMessage", { origin: APP, registrationId: reg, data: JSON.stringify(text) }); let shown = []; for (let i = 0; i < 50 && !shown.length; i++) { await p2.waitForTimeout(50); shown = await p2.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title}|${n.body}|${n.data.url}`)); } assert.deepEqual(shown, [`${text.title}|${text.body}|/peringatan`]);
     if (SHOTS) await p2.screenshot({ path: `${SHOTS}/peringatan.png`, fullPage: true });
-    answer = 410; assert.deepEqual(await send(true), { sent: 0, failed: 0, gone: 1 }); assert.equal(sql("select count(*) from push_devices"), "0"); assert.equal(sql("select schedule from cron.job where jobname = 'nightly reminder'"), "0 13 * * *");
+    answer = 410; assert.deepEqual(await send(true), { sent: 0, failed: 0, gone: 1 }); assert.equal(sql("select count(*) from push_devices"), "0"); assert.equal(sql("select schedule from cron.job where jobname = 'nightly reminder'"), "0 14 * * *");
     await full.close(); server.close(); ok("the nightly message reaches a phone encrypted, shows there, and a phone that left is forgotten");
   }
 }

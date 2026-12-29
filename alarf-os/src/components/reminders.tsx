@@ -43,7 +43,7 @@ export function PhoneReminders() {
     setState("off");
   }, "Reminders are off for this device");
   const text: Record<State, string> = {
-    checking: "Checking this device…", off: "Get a message at 9 pm on days when nothing was recorded or something is still missing.", on: "On for this device. You get a message at 9 pm when nothing was recorded that day or something is still missing.",
+    checking: "Checking this device…", off: "Get a message at 10 pm on days when nothing was recorded or something is still missing.", on: "On for this device. You get a message at 10 pm when nothing was recorded that day or something is still missing.",
     blocked: "Notifications are blocked for this app. Allow them in your phone or browser settings, then open this page again.", none: "This browser cannot show notifications. Open the app in Chrome, Edge or Safari.",
     install: "On iPhone, the app must be on your Home Screen first. Follow these steps in Safari:",
   };
