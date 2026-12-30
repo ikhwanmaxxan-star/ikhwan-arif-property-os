@@ -12,7 +12,7 @@ import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/
 import { dealHistory, gradeByHand, type HistoryRow } from "@/lib/actions/grades";
 import type { Deal, DealTrack } from "@/lib/deal";
 import { formatDate, formatDateTime, formatRM } from "@/lib/format";
-import { explain, negotiate, pct, type Rules } from "@/lib/grading";
+import { cheaperThanAds, explain, negotiate, pct, type Rules } from "@/lib/grading";
 import { FREE_SITES } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
@@ -33,6 +33,7 @@ export function AnalysisPanel({ d, rules, step, again, onTrack, close }: { d: De
     if (id) void dealHistory(id).then((r) => { if (live && r.ok) setPast(r.data); }).catch(() => {});
     return () => { live = false; };
   }, [id, at]);
+  const cheap = cheaperThanAds(h, a, rules);
   const say = explain(h, a, rules, t), n = negotiate(price, sale?.value ?? null, ask?.median ?? null, rules);
   const [now] = useState(() => Date.now()), days = t ? Math.max(0, Math.floor((now - Date.parse(t.first_posted)) / 864e5)) : null, fell = t ? t.first_price - price : 0;
   const portals = FREE_SITES.filter((s) => s.kind === "asking"), have = (name: string) => ask?.sources.find((s) => s.name.toLowerCase().includes(name.toLowerCase()));
@@ -48,6 +49,7 @@ export function AnalysisPanel({ d, rules, step, again, onTrack, close }: { d: De
           <section className="space-y-3 rounded-xl border bg-card p-4" lang="ms">
             <h3 className="font-semibold">Ringkasan analisis</h3>
             <p className="text-sm leading-relaxed">{say.summary.join(" ")}</p>
+            {cheap && <p className="rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok"><strong>Murah dari iklan lain.</strong> {pct(cheap.pct)} lebih murah dari median {cheap.n} iklan lain dalam projek yang sama. Ini harga iklan sahaja, bukan harga jualan sebenar.</p>}
             {a.missing.length > 0 && <div className="text-sm" lang="en"><p className="font-medium">Data that is missing</p><ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{a.missing.map((m) => <li key={m}>{m}</li>)}</ul></div>}
             {say.risks.length > 0 && <div className="text-sm"><p className="font-medium">Perlu disemak</p><ul className="mt-1 list-disc space-y-0.5 pl-5 text-muted-foreground">{say.risks.map((m) => <li key={m}>{m}</li>)}</ul></div>}
             <p className="text-xs text-muted-foreground">{a.labels.join(" · ")}. Dikira daripada angka di bawah dengan peraturan tetap. Bukan laporan penilai berdaftar.</p>

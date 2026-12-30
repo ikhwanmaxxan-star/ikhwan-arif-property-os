@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bookmark, BookmarkCheck, Copy, ExternalLink, Flame, TrendingDown, TrendingUp } from "lucide-react";
+import { Bookmark, BookmarkCheck, Copy, ExternalLink, Flame, Tag, TrendingDown, TrendingUp } from "lucide-react";
 import { toast } from "sonner";
 import { AnalysisPanel } from "@/components/grades/analysis-panel";
 import { GradeBadge } from "@/components/grades/grade-badge";
@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { keepDeal } from "@/lib/actions/grades";
 import type { Deal, DealTrack } from "@/lib/deal";
 import { formatRM } from "@/lib/format";
-import { pct, type Rules } from "@/lib/grading";
+import { cheaperThanAds, pct, type Rules } from "@/lib/grading";
 import { priceText } from "@/lib/telegram-live";
 import { cn } from "@/lib/utils";
 
@@ -32,8 +32,8 @@ export function DealCards({ deals, ...rest }: { deals: Deal[] } & Props) {
   );
 }
 
-function Card({ d, busy, view, onTrack }: { d: Deal; view: () => void } & Props) {
-  const { hit: h, a, track: t } = d, { pending, run } = useFormAction(), up = upgraded(t), graded = Boolean(h.ask && !h.rent);
+function Card({ d, rules, busy, view, onTrack }: { d: Deal; view: () => void } & Props) {
+  const { hit: h, a, track: t } = d, { pending, run } = useFormAction(), up = upgraded(t), graded = Boolean(h.ask && !h.rent), cheap = graded ? cheaperThanAds(h, a, rules) : null;
   const facts: [string, React.ReactNode, string?][] = a ? ([
     ["Asking PSF", a.psf ? `RM${Math.round(a.psf).toLocaleString("en-MY")}` : null], ["Transaction value", rm(a.sale?.value)], ["Average asking", rm(a.ask?.average)], ["Median asking", rm(a.ask?.median)], ["Lowest competitor", rm(a.ask?.low)],
     [(a.sale?.discount ?? 0) < 0 ? "Above transactions" : "Below transactions", a.sale ? pct(a.sale.discount) : null, a.sale && a.sale.discount > 0 ? "text-ok" : a.sale && a.sale.discount < 0 ? "text-bad" : ""],
@@ -49,6 +49,7 @@ function Card({ d, busy, view, onTrack }: { d: Deal; view: () => void } & Props)
       </div>
       <p className="mt-0.5 font-medium break-words">{h.title}{h.kind !== "Subsale" && <StatusBadge value={h.kind} className="ml-2 align-middle" />}</p>
       <p className="mt-1 text-[13px] text-muted-foreground">{[h.area, ...h.facts].filter(Boolean).join(" · ")}</p>
+      {cheap && <p lang="ms" data-cheaper className="mt-2 rounded-lg bg-ok-soft px-2.5 py-1.5 text-[13px] text-ok"><span className="flex items-center gap-1.5 font-semibold"><Tag className="size-4 shrink-0" />Murah dari iklan lain</span>{pct(cheap.pct)} lebih murah dari {cheap.n} iklan lain. Bukan gred, harga jualan belum disahkan.</p>}
       {(a?.cheapest || drop > 0 || up) && <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[13px] font-medium">
         {a?.cheapest && <span className="inline-flex items-center gap-1"><Flame className="size-4 text-gold" />Cheapest among {a.ask!.n + 1} units</span>}
         {drop > 0 && <span className="inline-flex items-center gap-1"><TrendingDown className="size-4 text-ok" />{formatRM(drop)} lower than first posted</span>}

@@ -4,14 +4,14 @@ import { SlidersHorizontal } from "lucide-react";
 import { DOT } from "@/components/grades/grade-badge";
 import { Input } from "@/components/ui/input";
 import type { Deal } from "@/lib/deal";
-import { GRADE_ALL, type GradePick, letterOf, pickGrades, type Sort, SORTS } from "@/lib/grading";
+import { GRADE_ALL, type GradePick, letterOf, pickGrades, type Rules, type Sort, SORTS } from "@/lib/grading";
 import { cn } from "@/lib/utils";
 
 const TABS = [["", "All grades"], ["A", "Grade A"], ["B", "Grade B"], ["C", "Grade C"], ["U", "Ungraded"]] as const;
-const TICKS = [["cheapest", "Cheapest in the development"], ["belowSale", "Below transaction value"], ["belowAsk", "Below average asking price"], ["dropped", "Price reduced"], ["fresh", "Grade A posted in the last 7 days"]] as const;
+const TICKS = [["cheapest", "Cheapest in the development"], ["belowSale", "Below transaction value"], ["belowAsk", "Below average asking price"], ["cheaper", "Murah dari iklan lain (ungraded)"], ["dropped", "Price reduced"], ["fresh", "Grade A posted in the last 7 days"]] as const;
 
-export function GradeFilters({ deals, pick, set, sort, setSort }: { deals: Deal[]; pick: GradePick; set: (p: GradePick) => void; sort: Sort; setSort: (s: Sort) => void }) {
-  const rest = pickGrades(deals, { ...pick, grade: "" }), used = (["bmv", "ask", "max", "confidence", ...TICKS.map(([k]) => k)] as const).filter((k) => pick[k]).length;
+export function GradeFilters({ deals, rules, pick, set, sort, setSort }: { deals: Deal[]; rules: Rules; pick: GradePick; set: (p: GradePick) => void; sort: Sort; setSort: (s: Sort) => void }) {
+  const rest = pickGrades(deals, { ...pick, grade: "" }, rules), used = (["bmv", "ask", "max", "confidence", ...TICKS.map(([k]) => k)] as const).filter((k) => pick[k]).length;
   const number = (label: string, k: "bmv" | "ask" | "max", unit: string) => (
     <label className="text-[13px] font-medium">{label}<span className="relative mt-1.5 block"><Input inputMode="decimal" autoComplete="off" value={pick[k] ? pick[k].toLocaleString("en-MY") : ""} placeholder="Any" onChange={(e) => { const n = Number(e.target.value.replace(/[^\d.]/g, "")); set({ ...pick, [k]: Number.isFinite(n) ? Math.min(n, 1e9) : 0 }); }} className={cn("bg-card font-normal", unit === "RM" ? "pl-10" : "pr-8")} /><span className={cn("pointer-events-none absolute inset-y-0 flex items-center text-xs text-muted-foreground", unit === "RM" ? "left-3" : "right-3")}>{unit}</span></span></label>
   );

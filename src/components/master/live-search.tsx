@@ -204,10 +204,10 @@ function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: {
   useEffect(() => {
     if (placed.current.settled === settled && marked.size && order.size) return;
     placed.current = { settled, marks: marked };
-    setOrder(new Map(sortGrades([...deals.good, ...deals.check], sort).map((d, i) => [d.hit.key, i])));
+    setOrder(new Map(sortGrades([...deals.good, ...deals.check], sort, rules).map((d, i) => [d.hit.key, i])));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a round ends or the person asks
   }, [settled, results, sort, picked]);
-  const every = results ? [...results.good, ...results.check].filter((h) => !older.has(h.key)) : [], all = [...deals.good, ...deals.check], line = (x: Deal[]) => pickGrades(x, grade).sort((a, b) => (order.get(a.hit.key) ?? 0) - (order.get(b.hit.key) ?? 0)), good = line(deals.good), check = line(deals.check), sales = all.filter((d) => gradable(d.hit)).length;
+  const every = results ? [...results.good, ...results.check].filter((h) => !older.has(h.key)) : [], all = [...deals.good, ...deals.check], line = (x: Deal[]) => pickGrades(x, grade, rules).sort((a, b) => (order.get(a.hit.key) ?? 0) - (order.get(b.hit.key) ?? 0)), good = line(deals.good), check = line(deals.check), sales = all.filter((d) => gradable(d.hit)).length;
 
   const cards = { rules, busy: Boolean(market.step), step: market.step, again: (d: Deal) => void market.again([d], true, 1), onTrack: (key: string, change: object) => { const r = marked.get(key); if (r?.track) market.put([[key, { ...r, track: { ...r.track, ...change } }]]); } };
   return (
@@ -240,7 +240,7 @@ function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: {
           </div>
           {!results.good.length && !results.check.length && <EmptyState icon={SearchX} title="Nothing fits in Telegram" description="Try a wider budget, a nearby area or a longer time." />}
           {every.length > 0 && <LiveFilters hits={every} picked={picked} pick={setPicked} />}
-          {sales > 0 && <GradeFilters deals={all} pick={grade} set={setGrade} sort={sort} setSort={setSort} />}
+          {sales > 0 && <GradeFilters rules={rules} deals={all} pick={grade} set={setGrade} sort={sort} setSort={setSort} />}
           {sales > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground">
             <span role="status" className="flex items-center gap-2">{market.step ? <><Loader2 className="size-4 animate-spin" />{market.step}</> : market.updated ? `Prices compared at ${new Date(market.updated).toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" })}` : ""}</span>
             {!market.step && !busy && <Button size="sm" variant="ghost" onClick={() => void market.run([...results.good, ...results.check], kept.current!.messages, true)}><RefreshCw />Reanalyse</Button>}

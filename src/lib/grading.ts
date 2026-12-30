@@ -245,6 +245,13 @@ export function analyse(h: Hit, market: Market, pool: Hit[], units: Map<string, 
   };
 }
 
+/** Too few sales for a grade, yet clearly cheaper than other homes in the same development. This compares asking prices only, so it is never a grade. */
+export function cheaperThanAds(h: Hit, a: Analysis | null | undefined, r: Rules = RULES): { pct: number; n: number } | null {
+  const k = a?.ask;
+  if (!a || !k || a.grade !== "U" || h.kind !== "Subsale" || h.rent || h.more.teaser || k.scope !== "Project" || k.n < 3 || k.discount < r.bAsk || (a.sale && a.sale.discount < 0) || a.missing.some((m) => /somewhere else/.test(m))) return null;
+  return { pct: k.discount, n: k.n };
+}
+
 /** What to offer, from the same two figures the grade uses. */
 export function negotiate(price: number, value: number | null, mid: number | null, r: Rules = RULES) {
   const top = value !== null && mid !== null ? Math.min((value * (100 - r.aSale)) / 100, (mid * (100 - r.aAsk)) / 100) : null;
@@ -292,22 +299,22 @@ export function explain(h: Hit, a: Analysis, r: Rules = RULES, track?: Track | n
 
 const ORDER: Record<Letter, number> = { A: 0, B: 1, C: 2, U: 3 }, SURE: Record<Confidence, number> = { High: 0, Medium: 1, Low: 2 };
 export type Graded = { hit: Hit; a: Analysis | null; own?: Letter | null; track?: Track | null };
-export type GradePick = { grade: "" | Letter; bmv: number; ask: number; confidence: "" | "High" | "Medium"; cheapest: boolean; belowSale: boolean; belowAsk: boolean; dropped: boolean; fresh: boolean; max: number };
-export const GRADE_ALL: GradePick = { grade: "", bmv: 0, ask: 0, confidence: "", cheapest: false, belowSale: false, belowAsk: false, dropped: false, fresh: false, max: 0 };
+export type GradePick = { grade: "" | Letter; bmv: number; ask: number; confidence: "" | "High" | "Medium"; cheapest: boolean; belowSale: boolean; belowAsk: boolean; dropped: boolean; fresh: boolean; max: number; cheaper: boolean };
+export const GRADE_ALL: GradePick = { grade: "", bmv: 0, ask: 0, confidence: "", cheapest: false, belowSale: false, belowAsk: false, dropped: false, fresh: false, max: 0, cheaper: false };
 export const letterOf = (x: Graded): Letter => (x.a && x.a.grade !== "U" ? x.a.grade : x.own ?? "U");
-export function pickGrades<T extends Graded>(rows: T[], p: GradePick, now = Date.now()): T[] {
+export function pickGrades<T extends Graded>(rows: T[], p: GradePick, r: Rules = RULES, now = Date.now()): T[] {
   return rows.filter((x) => {
     const { a, hit, track } = x, g = letterOf(x);
     return (!p.grade || g === p.grade) && (!p.bmv || (a?.sale?.discount ?? -Infinity) >= p.bmv) && (!p.ask || (a?.ask?.discount ?? -Infinity) >= p.ask) && (!p.confidence || (a && SURE[a.confidence] <= SURE[p.confidence]))
-      && (!p.cheapest || a?.cheapest) && (!p.belowSale || (a?.sale?.discount ?? 0) > 0) && (!p.belowAsk || Boolean(a?.ask && hit.price! < a.ask.average)) && (!p.dropped || (track?.drops ?? 0) > 0)
+      && (!p.cheapest || a?.cheapest) && (!p.belowSale || (a?.sale?.discount ?? 0) > 0) && (!p.belowAsk || Boolean(a?.ask && hit.price! < a.ask.average)) && (!p.cheaper || cheaperThanAds(hit, a, r)) && (!p.dropped || (track?.drops ?? 0) > 0)
       && (!p.fresh || (g === "A" && now / 1000 - hit.date < 7 * 86400)) && (!p.max || (hit.price ?? Infinity) <= p.max);
   });
 }
 export const SORTS = [["best", "Best deals first"], ["bmv", "Most below transaction value"], ["ask", "Most below other ads"], ["gap", "Largest price gap"], ["psf", "Lowest price per sqft"], ["new", "Newest"], ["sure", "Highest confidence"]] as const;
 export type Sort = (typeof SORTS)[number][0];
-export function sortGrades<T extends Graded>(rows: T[], by: Sort): T[] {
+export function sortGrades<T extends Graded>(rows: T[], by: Sort, r: Rules = RULES): T[] {
   const down = (f: (x: Graded) => number | null | undefined) => (x: Graded, y: Graded) => { const a = f(x) ?? -Infinity, b = f(y) ?? -Infinity; return a === b ? 0 : b - a; };
-  const newest = down((x) => x.hit.date), bmv = down((x) => x.a?.sale?.discount), rank = (x: Graded, y: Graded) => ORDER[letterOf(x)] - ORDER[letterOf(y)], sure = (x: Graded, y: Graded) => SURE[x.a?.confidence ?? "Low"] - SURE[y.a?.confidence ?? "Low"];
+  const newest = down((x) => x.hit.date), bmv = down((x) => x.a?.sale?.discount), place = (x: Graded) => ORDER[letterOf(x)] - (cheaperThanAds(x.hit, x.a, r) && letterOf(x) === "U" ? 0.5 : 0), rank = (x: Graded, y: Graded) => place(x) - place(y), sure = (x: Graded, y: Graded) => SURE[x.a?.confidence ?? "Low"] - SURE[y.a?.confidence ?? "Low"];
   const first = { best: rank, bmv, ask: down((x) => x.a?.ask?.discount), gap: down((x) => x.a?.sale?.gap), psf: down((x) => (x.a?.psf ? -x.a.psf : null)), new: newest, sure }[by];
   return [...rows].sort((x, y) => first(x, y) || rank(x, y) || sure(x, y) || bmv(x, y) || newest(x, y));
 }

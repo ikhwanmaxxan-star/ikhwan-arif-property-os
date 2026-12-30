@@ -18,7 +18,7 @@ export function GradedListings({ deals, rules, open, market }: { deals: Deal[]; 
   const [changed, setChanged] = useState<Record<string, Partial<DealTrack>>>({});
   if (!deals.length) return null;
   const now = deals.map((d): Deal => { const r = market?.results.get(d.hit.key), track = { ...(r?.track ?? d.track!), ...changed[d.hit.key] }; return { hit: r ? { ...r.hit, key: d.hit.key } : d.hit, a: r?.a ?? d.a, track, own: track.own_grade }; });
-  const list = saved ? now.filter((d) => d.track?.saved) : now, shown = sortGrades(pickGrades(list, pick), sort), n = now.filter((d) => d.track?.saved).length;
+  const list = saved ? now.filter((d) => d.track?.saved) : now, shown = sortGrades(pickGrades(list, pick, rules), sort, rules), n = now.filter((d) => d.track?.saved).length;
   const one = first ? now.find((d) => d.track?.id === first) : undefined;
   const shared = { rules, busy: false, step: market?.step, again: market && ((d: Deal) => void market.again([d], true, 1)), onTrack: (key: string, c: Partial<DealTrack>) => setChanged((x) => ({ ...x, [key]: { ...x[key], ...c } })) };
   return (
@@ -29,7 +29,7 @@ export function GradedListings({ deals, rules, open, market }: { deals: Deal[]; 
       </div>
       {market?.step && <p role="status" className="flex items-center gap-2 text-[13px] text-muted-foreground"><Loader2 className="size-4 animate-spin" />{market.step}</p>}
       {market?.problem && <p role="alert" className="rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">{market.problem}</p>}
-      <GradeFilters deals={list} pick={pick} set={setPick} sort={sort} setSort={setSort} />
+      <GradeFilters rules={rules} deals={list} pick={pick} set={setPick} sort={sort} setSort={setSort} />
       {shown.length ? <DealCards deals={shown.slice(0, size)} {...shared} /> : <p className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">{saved && !n ? "Nothing saved yet. Press Save on a listing." : "No listing matches these filters."}</p>}
       {shown.length > size && <Button variant="outline" className="bg-card" onClick={() => setSize(size + PAGE)}>Show more</Button>}
       {one?.a && <AnalysisPanel d={one} {...shared} close={() => setFirst(undefined)} />}
