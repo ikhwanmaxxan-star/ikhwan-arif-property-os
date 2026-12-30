@@ -49,10 +49,10 @@ export function useGrading(rules: Rules) {
 
   const compare = async (hits: Hit[], mine: number, say: (done: number) => void) => {
     const todo = hits.filter((h) => !markets.current.has(h.key));
-    for (let i = 0; i < todo.length; i += 25) {
+    for (let i = 0; i < todo.length; i += 10) { // small, to stay well inside the database time limit
       if (mine !== turn.current) throw new Stopped();
       say(hits.length - todo.length + i);
-      const part = todo.slice(i, i + 25), r = await marketFor(part.map((h) => ({ ...h.ask!, source_url: h.url })));
+      const part = todo.slice(i, i + 10), r = await marketFor(part.map((h) => ({ ...h.ask!, source_url: h.url })));
       if (!r.ok) throw new Error(r.error);
       part.forEach((h, n) => markets.current.set(h.key, r.data[n]));
     }
