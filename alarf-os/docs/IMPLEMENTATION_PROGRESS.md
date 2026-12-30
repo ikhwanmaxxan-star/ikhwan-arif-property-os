@@ -4,7 +4,7 @@
 |---|---|---|
 | 00 | System Audit | Complete, 30 December 2026 |
 | 01 | Financial Calculation Engine | Complete and live, 30 December 2026. Migrations 15 and 16 are applied |
-| 02 | Property 360 View | Built and tested on the working branch. Not live: migration 17 is not applied in production |
+| 02 | Property 360 View | Live since 31 December 2026. Migration 17 is applied in production |
 | 03 | Project Profitability | Not started |
 | 04 | Cash Flow Forecasting | Not started |
 | 05 | Deal Analyzer | Not started |
