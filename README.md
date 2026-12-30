@@ -125,6 +125,7 @@ The estimate from completed sales is also a search filter ("bmv 20%"), a buyer r
 ## Property grades
 
 Telegram Search grades every advertisement for sale A, B, C or Ungraded. `src/lib/grading.ts` holds all the rules and the sums, with tests in `tests/grading.test.mjs`;
+A home without enough completed sales stays Ungraded. When at least 3 other homes in the same development are advertised and it is cheaper than their median by the Grade B limit, its card says "Murah dari iklan lain". That compares asking prices only and is not a grade.
 the limits are in Settings (`users.grade_rules`). A grade needs two discounts: against completed sales of similar homes (`deal_market()`, 12 months, or 24 when there
 are too few) and against the median of other advertisements in the last 90 days (Telegram, plus imported portal prices). Percentages are not rounded before grading.
 Area-wide sales, too few records, auctions and teaser prices never give a grade. An asking price is never used as a sale.

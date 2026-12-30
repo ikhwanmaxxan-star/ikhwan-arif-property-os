@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { analyse, below, explain, GRADE_ALL, gradeOf, inProject, nameOf, negotiate, outliers, pct, pickGrades, readRules, RULES, sortGrades, unitsOf } from "../src/lib/grading.ts";
+import { analyse, below, cheaperThanAds, explain, GRADE_ALL, gradeOf, inProject, nameOf, negotiate, outliers, pct, pickGrades, readRules, RULES, sortGrades, unitsOf } from "../src/lib/grading.ts";
 import { dealRow } from "../src/lib/deal.ts";
 import { planSearch, readHits } from "../src/lib/telegram-live.ts";
 
@@ -140,7 +140,7 @@ test("grading: filters and order", () => {
   const rows = [mk("U", null, null, 1), mk("C", -2, -3, 420000), mk("B", 8, 5, 370000, { track: { drops: 1 } }), mk("A", 16, 11, 330000, { ago: 30 }), mk("A", 22, 15, 310000, { cheap: true })];
   assert.deepEqual(sortGrades(rows, "best").map((r) => r.a.sale?.discount), [22, 16, 8, -2, undefined]);
   assert.deepEqual(sortGrades(rows, "new")[4].hit.price, 330000);
-  const count = (p) => pickGrades(rows, { ...GRADE_ALL, ...p }, NOW).length;
+  const count = (p) => pickGrades(rows, { ...GRADE_ALL, ...p }, RULES, NOW).length;
   assert.deepEqual([count({}), count({ grade: "A" }), count({ grade: "U" }), count({ bmv: 10 }), count({ dropped: true }), count({ fresh: true }), count({ cheapest: true }), count({ max: 350000 })], [5, 2, 1, 2, 1, 1, 1, 3]);
 });
 
@@ -177,4 +177,19 @@ test("grading: a home in the next neighbourhood is graded, one with no known pla
 test("grading: a block without a stated type still compares with its own block", () => {
   const h = post("Pangsapuri PPR Contoh Semarak, Setapak, Kuala Lumpur\nHarga RM 200,000\n650 sqft\n3 bilik\nEjen 012-3000050");
   assert.equal(h.ask.category !== null, true);
+});
+
+test("grading: without sales a cheap home is marked against other ads, and never graded", () => {
+  const six = [370000, 380000, 385000, 390000, 395000, 400000], no = { sales: [] };
+  const cheap = run(ad({ price: 325000 }), rivals(six), no), mark = cheaperThanAds(cheap.h, cheap.a);
+  assert.equal(cheap.a.grade, "U"); assert.equal(mark.n, 6); assert.equal(mark.pct, below(387500, 325000));
+  const of = (subject, others, market = no, rules) => { const r = run(subject, others, market, rules); return cheaperThanAds(r.h, r.a, rules); };
+  assert.equal(of(ad({ price: 325000 }), rivals(six.slice(0, 2))), null, "two ads are too few");
+  assert.equal(of(ad({ price: 384000 }), rivals(six)), null, "about the same price");
+  assert.equal(of(ad({ price: 325000, head: "LELONG\nReserve price" }), rivals(six)), null, "an auction");
+  assert.equal(of(ad({ price: 325000 }), rivals(six), { sales: sales(300000, 2) }), null, "dearer than the sales that were found");
+  assert.equal(of(ad({ price: 325000 }), rivals(six), { sales: sales(400000) }), null, "it has a grade");
+  const other = run(ad({ price: 390500 }), rivals(six), no), rows = [other, cheap].map(({ h, a }) => ({ hit: h, a }));
+  assert.equal(sortGrades(rows, "best")[0].hit.price, 325000);
+  assert.equal(pickGrades(rows, { ...GRADE_ALL, cheaper: true }, RULES, NOW).length, 1);
 });
