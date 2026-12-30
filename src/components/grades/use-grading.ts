@@ -52,7 +52,7 @@ export function useGrading(rules: Rules) {
     for (let i = 0; i < todo.length; i += 10) { // small, to stay well inside the database time limit
       if (mine !== turn.current) throw new Stopped();
       say(hits.length - todo.length + i);
-      const part = todo.slice(i, i + 10), r = await marketFor(part.map((h) => ({ ...h.ask!, source_url: h.url })));
+      const part = todo.slice(i, i + 10), r = await marketFor(part.map((h) => ({ ...h.ask!, project_name: h.ask!.project_name ?? (/^bandar baru wangsa maju seksyen/.test(spokenName(h)) ? spokenName(h) : null), source_url: h.url })));
       if (!r.ok) throw new Error(r.error);
       part.forEach((h, n) => markets.current.set(h.key, r.data[n]));
     }
@@ -88,9 +88,10 @@ export function useGrading(rules: Rules) {
     let units = unitsOf([...pool.current.values()]), rows = grade(hits, units);
     setOlder(new Set([...units].filter(([k, u]) => u.hit.key !== k).map(([k]) => k)));
     put(rows); setSettled((n) => n + 1);
-    // More ads only help a home that has enough completed sales
+    // Homes with enough completed sales come first, as only those can be graded. The others still show how they compare with other ads
     const short = new Map<string, Hit>();
-    for (const [, { hit, a }] of [...rows].sort(([, x], [, y]) => (y.a.sale?.discount ?? -99) - (x.a.sale?.discount ?? -99))) if (hit.kind === "Subsale" && a.found.sales >= rules.salesMedium && a.found.ads < rules.adsHigh && nameOf(hit)) { const k = nameOf(hit); if (!short.has(k)) short.set(k, hit); }
+    const first = (a: Analysis) => (a.found.sales >= rules.salesMedium ? 1000 : 0) + (a.sale?.discount ?? -99);
+    for (const [, { hit, a }] of [...rows].sort(([, x], [, y]) => first(y.a) - first(x.a))) if (hit.kind === "Subsale" && a.found.ads < rules.adsHigh && nameOf(hit)) { const k = nameOf(hit); if (!short.has(k)) short.set(k, hit); }
     let flood: unknown = null;
     for (const [i, h] of [...short.values()].slice(0, PROJECTS).entries()) {
       setStep(`Finding competing ads: development ${i + 1} of ${Math.min(short.size, PROJECTS)}`);

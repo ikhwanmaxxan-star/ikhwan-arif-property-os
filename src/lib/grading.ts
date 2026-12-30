@@ -1,7 +1,8 @@
 // Grades an advertisement against completed sales and against what others ask for the same kind of home.
 // Fixed rules only. A figure that is not known stays unknown, and asking prices never stand in for sales.
 import { hash } from "./import.ts";
-import type { Hit } from "./telegram-live.ts";
+import { AREAS } from "./listing-text.ts";
+import type { AdFacts, Hit } from "./telegram-live.ts";
 
 export type Rules = {
   aSale: number; aAsk: number; bSale: number; bAsk: number; salesMedium: number; salesHigh: number; adsMedium: number; adsHigh: number;
@@ -73,16 +74,26 @@ const basisOf = (g: string | null, land: number | null) => (g && !["High-rise", 
 /** One spelling for a name: "Tmn Sri Muda" and "TAMAN SERI MUDA". Mirrors place_key and place_names in the database. */
 const words = (s: string | null) => (s ?? "").normalize("NFKC").toLowerCase().replace(/\btmn\b/g, "taman").replace(/\bsri\b/g, "seri").replace(/\bbdr\b/g, "bandar").replace(/\bbkt\b/g, "bukit").replace(/\b(?:section|seksen|sek)\b/g, "seksyen").replace(/[^a-z0-9]+/g, " ").trim();
 const squeeze = (s: string) => s.replace(/ /g, "").replace(/([a-z])\1+/g, "$1").replace(/^taman(?=.{4})/, "");
-const TALK = new RegExp(`\\b(?:${"condo|condos|condominium|condominiums|kondominium|kondo|apartment|apartments|apartmen|apt|pangsapuri|service|serviced|servis|residence|residences|residency|residensi|flat|flats|studio|soho|unit|units|for|sale|sell|selling|wts|untuk|di|jual|dijual|jualan|hot|deal|deals|below|under|market|value|bmv|cheap|cheapest|murah|termurah|urgent|freehold|leasehold|fully|partly|partially|basic|furnished|renovated|reno|corner|end|intermediate|inter|lot|low|high|floor|level|tingkat|bumi|bumiputera|non|open|new|good|condition|nice|view|full|loan|bilik|room|rooms|bed|beds|bedroom|bedrooms|bath|bathroom|bathrooms|air|parking|sqft|sf|rm|in|at|near|dekat|with|and|dan|the|a|brand|ready|move|vacant|tenanted|single|double|triple|storey|storeys|sty|tingkat|terrace|teres|terraced|link|house|rumah|town|townhouse|semi|semid|d|detached|bungalow|banglo|shop|shoplot|office|factory|kilang|warehouse|land|tanah|landed|subsale|sub|gated|guarded|big|spacious|extended|walk|up|lift|only|just|now|sahaja|kawasan|area|setengah|half|nego|negotiable|direct|owner|limited|rare|best|super|value|buy|price|harga|booking|ready|k"})\\b`, "g");
+const TALK = new RegExp(`\\b(?:${"condo|condos|condominium|condominiums|kondominium|kondo|apartment|apartments|apartmen|apt|pangsapuri|service|serviced|servis|residence|residences|residency|residensi|flat|flats|studio|soho|unit|units|for|sale|sell|selling|wts|untuk|di|jual|dijual|jualan|hot|deal|deals|below|under|market|value|bmv|cheap|cheapest|murah|termurah|urgent|freehold|leasehold|fully|partly|partially|basic|furnished|renovated|reno|corner|end|intermediate|inter|lot|low|high|floor|level|tingkat|bumi|bumiputera|non|open|new|good|condition|nice|view|full|loan|bilik|room|rooms|bed|beds|bedroom|bedrooms|bath|bathroom|bathrooms|air|parking|sqft|sf|rm|in|at|near|dekat|with|and|dan|the|a|brand|ready|move|vacant|tenanted|single|double|triple|storey|storeys|sty|tingkat|terrace|teres|terraced|link|house|rumah|town|townhouse|semi|semid|d|detached|bungalow|banglo|shop|shoplot|office|factory|kilang|warehouse|land|tanah|landed|subsale|sub|gated|guarded|big|spacious|extended|walk|up|lift|only|just|now|sahaja|kawasan|area|setengah|half|nego|negotiable|direct|owner|limited|rare|best|super|value|buy|price|harga|booking|ready|k|turun|reduced|reduce|revised|available|listing|cost|kos|rendah|strata|title|kl|dah|lawa"})\\b`, "g");
+/** Parts of a postal address: "Tower B", "Jalan Contoh". They are not a development. */
+const ADDRESS = /^(?:jalan|jln|lorong|persiaran|lebuh)\b|^(?:block|blok|tower|menara|wing|seksyen|phase|fasa|no|unit|taman|bandar|bandar baru|kampung|wilayah persekutuan)(?: [a-z])?$/;
+const TOWNS = new Set(Object.keys(AREAS).map((x) => squeeze(words(x))));
+/** Agents write "Ampang, KL" and "Ampang, Selangor" for the same place. */
+const BORDER = new Set(["ampang", "cheras", "damansara"]), HERE = new Set(["Kuala Lumpur", "Selangor"]);
+const sameState = (a: AdFacts, b: AdFacts) => a.state === b.state || (HERE.has(a.state) && HERE.has(b.state) && BORDER.has(words(a.area)) && words(a.area) === words(b.area));
 /** The development an ad names, in words: as labelled, or its heading without the area, the type and sales talk. Empty when nothing certain is left. */
 export function spokenName(h: Pick<Hit, "ask" | "title">): string {
   const a = h.ask, bare = (t: string) => t.replace(TALK, " ").replace(/\b\d\S*/g, " ").replace(/\s+/g, " ").trim();
   if (a?.project_name) return bare(words(a.project_name));
   const places = [a?.area, a?.city, a?.state].map((x) => words(x ?? null)).filter(Boolean);
-  for (const part of h.title.split(/\s[-–|@]\s|[,(|@]/)) {
-    const k = bare(places.reduce((t, p) => t.replace(` ${p} `, "  "), ` ${words(part)} `));
-    if (squeeze(k).length >= 5) return k;
+  for (const part of h.title.split(/\s[-–|@]\s|[,(|@)]/)) {
+    // "Menara Contoh Taman Setiawangsa" is Menara Contoh, in Taman Setiawangsa
+    const k = bare(places.reduce((t, p) => t.replace(` ${p} `, "  ").replace(/ taman {2}/, "  "), ` ${words(part)} `));
+    if (squeeze(k).length >= 5 && !ADDRESS.test(k) && !TOWNS.has(squeeze(k))) return k;
   }
+  // The flats of Wangsa Maju have no other name than their section, and NAPIC records them by it
+  const section = /\bwangsa maju\b/.test(words(h.title)) && /\bseksyen (\d{1,2})\b/.exec(words(h.title));
+  if (section && a && groupOf(a.category, a.storeys) === "High-rise") return `bandar baru wangsa maju seksyen ${section[1]}`;
   return "";
 }
 export const nameOf = (h: Pick<Hit, "ask" | "title">) => squeeze(spokenName(h));
@@ -159,7 +170,7 @@ export function analyse(h: Hit, market: Market, pool: Hit[], units: Map<string, 
   const me = units.get(h.key)?.key, seen = new Set<string>([me ?? h.key]), oldest = now / 1000 - r.days * 86400;
   const fits = (o: Hit, project: boolean) => {
     const b = o.ask!, z = sizeOf(o, basis);
-    if (b.state !== a.state || o.date < oldest || !usable(o) || groupOf(b.category, b.storeys) !== g || !agree(a.tenure, b.tenure) || !agree(h.more.bumi, o.more.bumi) || !agree(h.more.lot, o.more.lot) || !agree(h.more.renovation, o.more.renovation)) return false;
+    if (!sameState(a, b) || o.date < oldest || !usable(o) || groupOf(b.category, b.storeys) !== g || !agree(a.tenure, b.tenure) || !agree(h.more.bumi, o.more.bumi) || !agree(h.more.lot, o.more.lot) || !agree(h.more.renovation, o.more.renovation)) return false;
     if (!agree(h.more.bedrooms, o.more.bedrooms)) return false;
     if (!(project ? inProject(o, key) && (key.length >= 10 || agree(words(a.area), words(b.area))) : words(a.area) && words(a.area) === words(b.area))) return false;
     // Agents often leave the size of a flat out. The same block and the same number of bedrooms is close enough to count.
@@ -204,7 +215,9 @@ export function analyse(h: Hit, market: Market, pool: Hit[], units: Map<string, 
   if (h.kind === "Auction") missing.push("This is an auction. The reserve price is where bidding starts");
   if (h.kind === "New Project") missing.push("This is a new project. The developer's price is not a resale price");
   if (h.more.teaser) missing.push("The price looks like a starting price, not the price of this home");
-  if (h.missing.some((m) => /only mentioned/.test(m))) missing.push("The place is only mentioned, so the home may be somewhere else");
+  // The buyer's place does not matter here: only whether it is known where this home is
+  const lost = sale?.scope !== "Project" && h.missing.some((m) => /it may be nearby/.test(m));
+  if (lost) missing.push("The place is only mentioned, so the home may be somewhere else");
   if (!g && basis !== "None") missing.push("The property type is not clear");
   if (!size && basis === "None") missing.push("The size is not stated");
   else if (!size) missing.push(`The ${basis === "Land" ? "land" : "built-up"} size is not stated`);
@@ -212,7 +225,7 @@ export function analyse(h: Hit, market: Market, pool: Hit[], units: Map<string, 
   else if (sale!.scope === "Area") missing.push("The sales are from the same area, not the same development");
   else if (spread > 0.4) missing.push("The sales are too far apart to trust one value");
   if (n < r.adsMedium) missing.push(n ? `Only ${n} competing ${n === 1 ? "ad" : "ads"} in ${r.days} days, ${r.adsMedium} needed` : `No competing ads in ${r.days} days`);
-  const grade: Letter = h.kind !== "Subsale" || h.more.teaser || h.missing.some((m) => /only mentioned/.test(m)) ? "U" : gradeOf(sale?.discount ?? null, ask?.discount ?? null, confidence, r);
+  const grade: Letter = h.kind !== "Subsale" || h.more.teaser || lost ? "U" : gradeOf(sale?.discount ?? null, ask?.discount ?? null, confidence, r);
   const over = (sale?.discount ?? 0) < 0 && (ask?.discount ?? 0) < 0;
   const known = (label: string, mine: string | null) => [label, mine ? `${mine}. Compared with ads that say so. NAPIC does not publish it` : "Not stated in this ad"] as [string, string];
   const homes = (rows: number, of: number, what: string) => `${rows} of ${of} completed sales have ${what} within ${r.size}%`;

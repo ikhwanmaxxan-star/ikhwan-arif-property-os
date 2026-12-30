@@ -3,7 +3,7 @@
 import { readMessage, saleKind } from "./classify.ts";
 import { formatRM } from "./format.ts";
 import { hash, type Draft } from "./import.ts";
-import { AREAS, PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
+import { AREAS, lowestOfRevised, PLACE_NAMES, parseSearch, type SearchIntent } from "./listing-text.ts";
 
 export type LiveMessage = { id: number; date: number; text: string; chat: { id: number; title: string; username?: string; group: boolean; linkable: boolean } };
 export type Hit = {
@@ -155,11 +155,13 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       if (f.category && !v.category && !(block && land === null)) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
       const words = drafts.length > 1 ? v.description || v.title : m.text;
+      // "Pangsapuri PPR Contoh" or "Menara Contoh" with rooms and no land is a unit in a block, whatever its exact type
+      const inBlock = !v.category && land === null && !v.storeys && (size !== null || beds !== null) && (BLOCK.test(`${v.title} ${v.project_name ?? ""}`) || (beds !== null && /\bmenara\b/i.test(v.title)));
       const hit: Hit = {
-        more: { bedrooms: beds, bumi: v.bumi_status ?? null, lot: v.lot_position ?? null, renovation: v.renovation ?? null, floor: v.floor_level ?? null, size, land, single: drafts.length === 1, teaser: TEASER.test(words.normalize("NFKC")),
+        more: { bedrooms: beds, bumi: v.bumi_status ?? null, lot: v.lot_position ?? null, renovation: v.renovation ?? null, floor: v.floor_level ?? null, size, land, single: drafts.length === 1, teaser: TEASER.test(words.normalize("NFKC").split("\n").map(lowestOfRevised).join("\n")),
           seller: v.agent_phone ? hash(v.agent_phone.replace(/\D/g, "").replace(/^6/, "")) : "", wording: hash(plain(words.replace(/https?:\S+/g, " ")).replace(/[\d.,]+ ?(?:k|m|mil|million|juta|ribu)?\b/g, " ").replace(/\s+/g, " ")) },
         key: `${id}#${n}`, title: v.title, price, rent, category: v.category ?? "", ...(!rent && v.transaction_type === "For Sale / Rent" && { alsoRent: num("rental_price") }), area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
-        ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
+        ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? (inBlock ? "Apartment" : null), storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
         facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],
       };
       // Agents post one advertisement in many groups: the newest is shown, the others are counted

@@ -143,3 +143,38 @@ test("grading: filters and order", () => {
   const count = (p) => pickGrades(rows, { ...GRADE_ALL, ...p }, NOW).length;
   assert.deepEqual([count({}), count({ grade: "A" }), count({ grade: "U" }), count({ bmv: 10 }), count({ dropped: true }), count({ fresh: true }), count({ cheapest: true }), count({ max: 350000 })], [5, 2, 1, 2, 1, 1, 1, 3]);
 });
+
+const post = (text) => read({ id: ++n, date: day(2), chat: chat(50), text })[0];
+test("grading: a price cut on top is neither the name nor a starting price", () => {
+  const body = "Apartment Contoh Jati, Setiawangsa\n850 sqft\n3 bilik 2 bilik air\nEjen 012-3000050";
+  for (const [top, price] of [["PRICE REDUCED FROM RM330K TO RM320K", 320000], ["Turun harga 470k ke 425k", 425000], ["Turun harga dari RM 200,000 kepada RM 180,000", 180000], ["PRICE REDUCED FROM RM169K TO RM160K NEGO", 160000]]) {
+    const h = post(`${top}\n${body}`);
+    assert.equal(h.price, price, top); assert.equal(h.more.teaser, false, top); assert.equal(nameOf(h), "contohjati", top);
+  }
+  for (const top of ["LISTING BARU", "AVAILABLE", "WTS (For Sale)", "DAH RENO LAWA", "Turun harga RM 180000"]) assert.equal(nameOf(post(`${top}\n${body}\nHarga RM 180,000`)), "contohjati", top);
+  assert.equal(post(`${body}\nHarga dari RM 300,000`).more.teaser, true, "a real starting price is still one");
+});
+
+test("grading: one development has one name, however the heading is written", () => {
+  const name = (title, area = "Setiawangsa", category = "Apartment") => nameOf({ title, ask: { project_name: null, area, city: null, state: "Kuala Lumpur", category, storeys: null } });
+  for (const t of ["MENARA CONTOH JATI TAMAN SETIAWANGSA , KL", "Pangsapuri Menara Contoh Jati, Setiawangsa KL", "Menara Contoh Jati Apartment"]) assert.equal(name(t), "menaracontohjati", t);
+  assert.equal(name("Flat (Low Cost) Kelumpuk Contoh, Setiawangsa"), "kelumpukcontoh");
+  assert.equal(name("Condominium (Strata Title) Sri Contoh Condominium, Seksyen 10, Wangsa Maju, Kuala Lumpur", "Wangsa Maju"), "sericontoh");
+  assert.equal(name("No. B-37-03, Tingkat 37, Tower B, Residensi Contohria (The Lembah), No. 12, Jalan Taman Setiawangsa"), "contohria");
+  assert.equal(name("Flat Wangsa Maju Seksyen 10, Bandar Baru Wangsa Maju, Setapak, Kuala Lumpur", "Wangsa Maju", "Flat"), "bandarbaruwangsamajuseksyen10");
+  assert.equal(name("Listing Available"), "");
+});
+
+test("grading: a home in the next neighbourhood is graded, one with no known place is not", () => {
+  const others = rivals([380000, 385000, 390000, 395000, 400000]), subject = ad({ price: 325000 }), pool = read(subject, ...others), h = pool.find((x) => x.url.endsWith(`/${subject.id}`));
+  const g = (missing, market) => analyse({ ...h, missing: [missing] }, { asks: [], ...market }, pool, unitsOf(pool), RULES, NOW);
+  assert.equal(g("This one is in Shah Alam. The place you want is only mentioned", { sales: sales(400000) }).grade, "A");
+  assert.equal(g("Place is only mentioned, it may be nearby", { sales: sales(400000) }).grade, "A", "the development itself was found");
+  const lost = g("Place is only mentioned, it may be nearby", { sales: [] });
+  assert.equal(lost.grade, "U"); assert.match(lost.missing.join(), /may be somewhere else/);
+});
+
+test("grading: a block without a stated type still compares with its own block", () => {
+  const h = post("Pangsapuri PPR Contoh Semarak, Setapak, Kuala Lumpur\nHarga RM 200,000\n650 sqft\n3 bilik\nEjen 012-3000050");
+  assert.equal(h.ask.category !== null, true);
+});
