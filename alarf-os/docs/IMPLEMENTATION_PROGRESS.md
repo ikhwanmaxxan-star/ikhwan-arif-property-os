@@ -3,7 +3,7 @@
 | Phase | Name | Status |
 |---|---|---|
 | 00 | System Audit | Complete, 30 December 2026 |
-| 01 | Financial Calculation Engine | Complete on the working branch, 30 December 2026. **Not live**: migrations 15 and 16 are not applied to production |
+| 01 | Financial Calculation Engine | Complete and live, 30 December 2026. Migrations 15 and 16 are applied |
 | 02 | Property 360 View | Not started |
 | 03 | Project Profitability | Not started |
 | 04 | Cash Flow Forecasting | Not started |
@@ -31,8 +31,7 @@
 - Report: `PHASE_01_REPORT.md`.
 
 ## Decisions waiting for the owner
-1. When to put Phase 01 live. Make a full copy of the records first.
-2. Automatic backups: a paid database plan, or another arrangement.
-3. Whether other people will sign in, and when.
-4. Whether outside investors are used.
-5. Which date counts as income for tax: booking, SPA or money received. The accountant should confirm.
+1. Automatic backups: a paid database plan, or another arrangement.
+2. Whether other people will sign in, and when.
+3. Whether outside investors are used.
+4. Which date counts as income for tax: booking, SPA or money received. The accountant should confirm.

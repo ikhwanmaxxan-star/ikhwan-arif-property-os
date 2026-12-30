@@ -1,6 +1,6 @@
 # System audit (Phase 00)
 
-> Findings are as of Phase 00. Notes marked **Phase 01** are done on the working branch and not live yet.
+> Findings are as of Phase 00. Notes marked **Phase 01** are done and live.
 
 Done on 30 December 2026 from the code, the live database structure and a local load test. No feature and no database structure was changed. The repository is public, so company figures are left out.
 

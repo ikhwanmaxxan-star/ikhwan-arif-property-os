@@ -1,6 +1,6 @@
 # Laporan Fasa 01: Enjin Kiraan Kewangan
 
-30 Disember 2026. Semua angka dalam laporan ini ialah contoh rekaan. Kod berada pada branch kerja sahaja: **belum digabungkan ke `main`, belum dinaikkan, dan database sebenar tidak disentuh.**
+30 Disember 2026. Semua angka dalam laporan ini ialah contoh rekaan. **Dinaikkan ke production pada 30 Disember 2026 dengan kelulusan owner.** Rekod sedia ada dibandingkan sebelum dan selepas migrasi, dan semuanya sama.
 
 ## 1. Apa yang dibina
 | Bahagian | Hasil |
@@ -97,8 +97,7 @@ Tiga ujian lama diubah kerana peraturannya memang berubah: dua kerana nama medan
 **Mengundur:** buat Full backup, naikkan semula kod lama, kemudian jalankan `supabase/rollback/20261230000016_financial_engine.sql` dan selepas itu `20261230000015_full_backup.sql`. Rekod yang app lama tidak faham (dibatalkan, refund, duit jualan) dipindahkan ke schema `phase01_kept`, bukan dibuang. Selepas mengundur, refund tidak lagi ditolak daripada kos.
 
 ## 7. Keputusan yang masih menunggu owner
-1. Bila Fasa 01 hendak dinaikkan.
-2. Tarikh untung dikira untuk cukai: booking, SPA atau duit diterima. Perlu disahkan akauntan.
-3. Backup automatik: pelan berbayar, atau kekal dibuat sendiri setiap minggu.
-4. Deposit yang disimpan apabila pembeli tarik diri: buat masa ini direkod dalam Finance sebagai pendapatan lain.
-5. Tempoh biasa mutual agreement, pengguna lain, dan pelabur luar (untuk fasa kemudian).
+1. Tarikh untung dikira untuk cukai: booking, SPA atau duit diterima. Perlu disahkan akauntan.
+2. Backup automatik: pelan berbayar, atau kekal dibuat sendiri setiap minggu.
+3. Deposit yang disimpan apabila pembeli tarik diri: buat masa ini direkod dalam Finance sebagai pendapatan lain.
+4. Tempoh biasa mutual agreement, pengguna lain, dan pelabur luar (untuk fasa kemudian).
