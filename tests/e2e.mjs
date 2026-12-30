@@ -1403,7 +1403,18 @@ async function gradesFlow(p) {
   await p.goto("/alerts"); await p.getByText(/Upgraded to Grade A.*Residensi Gred Contoh/).waitFor(); await p.getByText(/RM.325,000, was RM.378,000, 18\.75% below transaction value/).waitFor();
   await p.goto("/radar"); await p.getByRole("region", { name: "Grade A from Telegram" }).getByRole("link", { name: /Residensi Gred Contoh/ }).click();
   const panel = p.getByRole("dialog"); await panel.getByText(/18\.75% lebih rendah daripada anggaran nilai/).waitFor(); await panel.getByText("RM 340,000", { exact: true }).first().waitFor(); await panel.getByRole("region", { name: "Price history" }).waitFor();
-  await panel.getByText("PropertyGuru").waitFor(); await panel.getByText(/Not connected\. Open the site/).first().waitFor();
+  // Prices read on a property site and typed in are saved, and the database then gives them back for this home
+  const seen = panel.getByRole("form", { name: "Add prices you see" }), add = seen.getByRole("button", { name: /^Add/ });
+  assert.match(await seen.getByLabel("Project").inputValue(), /Residensi Gred Contoh/i); assert.equal(await seen.getByLabel(/^Built-up size/).inputValue(), "850");
+  await seen.getByLabel(/asking prices/).fill("391k, 392,000 murah"); await seen.getByText("Not a price: murah").waitFor(); assert.ok(await add.isDisabled());
+  await seen.getByLabel(/asking prices/).fill("391k, 392,000 0.393m"); await seen.getByText("Open the site they come from first.").waitFor(); assert.ok(await add.isDisabled());
+  const site = seen.getByRole("link", { name: "PropertyGuru" }); assert.match(await site.getAttribute("href"), /site%3Apropertyguru\.com\.my/);
+  await site.evaluate((e) => { e.addEventListener("click", (x) => x.preventDefault(), { once: true }); e.click(); }); // the site itself is not opened in a test
+  await seen.getByRole("button", { name: /^Add 3 prices/ }).click(); await toast(p, "3 prices added");
+  const market = await (await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/deal_market`, { method: "POST", headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ p_ads_days: 90, p_tol: 0.15, p_rows: [{ title: "Apartment Residensi Gred Contoh, Shah Alam", project_name: null, area: "Shah Alam", city: null, state: "Selangor", category: "Apartment", storeys: null, tenure: "Freehold", built_up_sqft: 850, land_sqft: null, asking_price: 325000, source_url: null }] }) })).json();
+  assert.deepEqual(market[0].asks.map((x) => [x.source_name, x.price, x.scope]).sort((x, y) => x[1] - y[1]), [391000, 392000, 393000].map((x) => ["PropertyGuru", x, "Project"]));
+  await seen.getByLabel(/asking prices/).fill("391000"); await seen.getByRole("button", { name: /^Add price/ }).click(); await toast(p, "already recorded");
+  ok("grades: prices typed from a property site are checked, saved once and used for the same project");
   await shot(p, "grade-analysis"); await p.keyboard.press("Escape");
   const cards = p.locator("[data-deal]"); await cards.getByRole("button", { name: "Save", exact: true }).click(); await p.getByRole("button", { name: "Saved 1" }).waitFor();
   await p.getByRole("button", { name: /^Grade C/ }).click(); await p.getByText("No listing matches these filters.").waitFor(); await p.getByRole("button", { name: /^Grade A/ }).click(); await cards.waitFor();
