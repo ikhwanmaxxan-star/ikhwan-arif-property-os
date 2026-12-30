@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Copy, ExternalLink, RefreshCw } from "lucide-react";
 import { PriceBars, PriceSpread, SalesTrend } from "@/components/grades/charts";
 import { GradeBadge } from "@/components/grades/grade-badge";
+import { SeenPrices } from "@/components/grades/seen-prices";
 import { copyText } from "@/components/properties/controls";
 import { useFormAction } from "@/components/shared/form";
 import { Button } from "@/components/ui/button";
@@ -13,7 +14,6 @@ import { dealHistory, gradeByHand, type HistoryRow } from "@/lib/actions/grades"
 import type { Deal, DealTrack } from "@/lib/deal";
 import { formatDate, formatDateTime, formatRM } from "@/lib/format";
 import { cheaperThanAds, explain, negotiate, pct, type Rules } from "@/lib/grading";
-import { FREE_SITES } from "@/lib/radar";
 import { cn } from "@/lib/utils";
 
 const rm = (n: number) => formatRM(Math.round(n)), psf = (n: number | null) => (n ? `RM${Math.round(n).toLocaleString("en-MY")}` : "–"), sqft = (n: number | null) => (n ? Math.round(n).toLocaleString("en-MY") : "–");
@@ -36,8 +36,6 @@ export function AnalysisPanel({ d, rules, step, again, onTrack, close }: { d: De
   const cheap = cheaperThanAds(h, a, rules);
   const say = explain(h, a, rules, t), n = negotiate(price, sale?.value ?? null, ask?.median ?? null, rules);
   const [now] = useState(() => Date.now()), days = t ? Math.max(0, Math.floor((now - Date.parse(t.first_posted)) / 864e5)) : null, fell = t ? t.first_price - price : 0;
-  const portals = FREE_SITES.filter((s) => s.kind === "asking"), have = (name: string) => ask?.sources.find((s) => s.name.toLowerCase().includes(name.toLowerCase()));
-  const google = (host: string) => `https://www.google.com/search?q=${encodeURIComponent(`site:${host} ${h.ask?.project_name ?? h.title} ${h.area}`)}`;
   return (
     <Sheet open onOpenChange={(o) => { if (!o) close(); }}>
       <SheetContent className="w-full gap-0 overflow-y-auto sm:max-w-3xl">
@@ -68,17 +66,17 @@ export function AnalysisPanel({ d, rules, step, again, onTrack, close }: { d: De
 
           <Section title="Completed sales" note={sale ? `${sale.n} sales in ${sale.months} months, ${sale.scope === "Project" ? "same development" : "same area only, not a valuation of this home"}${sale.flagged ? `. ${sale.flagged} unusual ${sale.flagged === 1 ? "price" : "prices"} left out` : ""}.` : "None found for a similar home in the last 24 months."}>
             {sale && <Grid rows={[["Estimated value", rm(sale.value)], ["Average", rm(sale.average)], ["Median", rm(sale.median)], ["Lowest", rm(sale.low)], ["Highest", rm(sale.high)], ["Median PSF", psf(sale.psf)], ["Comparables", sale.n], ["Latest sale", formatDate(sale.latest)], [sale.discount < 0 ? "Asking is above by" : "Asking is below by", pct(sale.discount)]]} />}
-            {a.sales.length > 0 && <Table label="Completed sales" head={["Date", "Property", "Size (sqft)", "Price", "PSF", "Source"]}>{a.sales.map((s, i) => <tr key={i}><td className="whitespace-nowrap">{formatDate(s.dated)}</td><td>{s.name}</td><td className="tabular-nums">{sqft(s.size)}</td><td className="font-medium whitespace-nowrap tabular-nums">{formatRM(s.price)}</td><td className="tabular-nums">{psf(s.psf)}</td><td><Out url={s.url ?? (/napic/i.test(s.source) ? "https://napic.jpph.gov.my/en/open-sales-data" : null)}>{s.source}</Out></td></tr>)}</Table>}
+            {a.sales.length > 0 && <Table label="Completed sales" head={["Date", "Price", "Property", "Size (sqft)", "PSF", "Source"]}>{a.sales.map((s, i) => <tr key={i}><td className="whitespace-nowrap">{formatDate(s.dated)}</td><td className="font-medium whitespace-nowrap tabular-nums">{formatRM(s.price)}</td><td>{s.name}</td><td className="tabular-nums">{sqft(s.size)}</td><td className="tabular-nums">{psf(s.psf)}</td><td><Out url={s.url ?? (/napic/i.test(s.source) ? "https://napic.jpph.gov.my/en/open-sales-data" : null)}>{s.source}</Out></td></tr>)}</Table>}
           </Section>
 
           <Section title="Competing ads" note={ask ? `${ask.n} different homes in ${rules.days} days, ${ask.scope === "Project" ? "same development" : "same area"}. ${ask.repeats} repeated ${ask.repeats === 1 ? "ad" : "ads"} not counted${ask.flagged ? `, ${ask.flagged} unusual ${ask.flagged === 1 ? "price" : "prices"} left out` : ""}.` : `None found in ${rules.days} days.`}>
             {ask && <Grid rows={[["Average", rm(ask.average)], ["Median", rm(ask.median)], ["Lowest", rm(ask.low)], ["Highest", rm(ask.high)], ["Average PSF", psf(ask.psf)], ["Price rank", `${ask.rank} of ${ask.n + 1}`], [ask.discount < 0 ? "Dearer than median by" : "Cheaper than median by", pct(ask.discount)]]} />}
-            <Table label="Where the asking prices come from" head={["Source", "Average", "Median", "Homes"]}>
-              {ask?.sources.map((s) => <tr key={s.name}><td>{s.name}</td><td className="tabular-nums">{rm(s.average)}</td><td className="tabular-nums">{rm(s.median)}</td><td className="tabular-nums">{s.n}</td></tr>)}
-              {portals.filter((s) => !have(s.name)).map((s) => <tr key={s.name} className="text-muted-foreground"><td><Out url={google(s.host)}>{s.name}</Out></td><td colSpan={3}>Not connected. Open the site, or add its prices from a file</td></tr>)}
-            </Table>
-            <p className="text-[13px] text-muted-foreground"><Link href="/radar/data" className="font-medium text-brand hover:underline">Add portal prices or more sales from Excel or CSV</Link></p>
-            {a.ads.length > 0 && <Table label="Competing ads" head={["Source", "Property", "Size (sqft)", "Asking", "PSF", "Posted"]}>{a.ads.map((s, i) => <tr key={i}><td><Out url={s.url}>{s.source}</Out></td><td>{s.name}</td><td className="tabular-nums">{sqft(s.size)}</td><td className="font-medium whitespace-nowrap tabular-nums">{formatRM(s.price)}</td><td className="tabular-nums">{psf(s.psf)}</td><td className="whitespace-nowrap">{formatDate(s.dated)}</td></tr>)}</Table>}
+            {ask && <Table label="Where the asking prices come from" head={["Source", "Average", "Median", "Homes"]}>
+              {ask.sources.map((s) => <tr key={s.name}><td>{s.name}</td><td className="tabular-nums">{rm(s.average)}</td><td className="tabular-nums">{rm(s.median)}</td><td className="tabular-nums">{s.n}</td></tr>)}
+            </Table>}
+            <SeenPrices h={h} a={a} need={rules.adsMedium} busy={Boolean(step)} after={again && (() => again(d))} />
+            <p className="text-[13px] text-muted-foreground"><Link href="/radar/data" className="font-medium text-brand hover:underline">See or delete prices you added, or import a file</Link></p>
+            {a.ads.length > 0 && <Table label="Competing ads" head={["Source", "Asking", "Property", "Size (sqft)", "PSF", "Posted"]}>{a.ads.map((s, i) => <tr key={i}><td><Out url={s.url}>{s.source}</Out></td><td className="font-medium whitespace-nowrap tabular-nums">{formatRM(s.price)}</td><td>{s.name}</td><td className="tabular-nums">{sqft(s.size)}</td><td className="tabular-nums">{psf(s.psf)}</td><td className="whitespace-nowrap">{formatDate(s.dated)}</td></tr>)}</Table>}
           </Section>
 
           <Section title="How it was matched"><dl className="divide-y rounded-xl border bg-card px-4 text-sm">{a.checks.map(([k, v]) => <div key={k} className="grid gap-x-4 py-2.5 sm:grid-cols-[9rem_1fr]"><dt className="text-muted-foreground">{k}</dt><dd>{v}</dd></div>)}</dl></Section>

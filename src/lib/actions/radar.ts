@@ -6,6 +6,7 @@ import { AREAS } from "@/lib/listing-text";
 import { MASTER_CATEGORIES } from "@/lib/constants";
 import { FLIP_FIELDS } from "@/lib/flip";
 import { RADAR_STATES, today, type MarketRow } from "@/lib/market";
+import { MOST_PRICES } from "@/lib/typed-prices";
 import { requireUser } from "@/lib/supabase/server";
 import type { Estimate } from "@/lib/telegram-radar";
 import type { Result } from "@/lib/types";
@@ -75,6 +76,24 @@ export async function addMarketRecord(input: unknown): Promise<Result> {
   if (error) return dbFail("addMarketRecord", error);
   revalidatePath("/radar", "layout");
   return { ok: true, data: undefined };
+}
+const many = z.object({
+  source_name: z.string().trim().min(2, "Choose the site").max(160), scheme: optional, area: optional, category: z.enum(MASTER_CATEGORIES, "The property type is not known"), storeys: z.number().min(1).max(9).nullable(), state: z.enum(RADAR_STATES, "This state is not compared"),
+  tenure: z.enum(["Freehold", "Leasehold"]).nullable(), built_up_sqft: size, land_sqft: size, prices: z.array(z.number().min(30_000).max(1e8)).min(1, "Type at least one price").max(MOST_PRICES, `Add up to ${MOST_PRICES} prices at a time`),
+}).refine((v) => v.scheme || v.area, { path: ["scheme"], message: "Enter the project" });
+/** Asking prices of similar homes that the person read on a site and typed in. One already recorded today is skipped. */
+export async function addSeenPrices(input: unknown): Promise<Result<{ added: number }>> {
+  const p = many.safeParse(input);
+  if (!p.success) return invalid(p.error);
+  const { prices, ...v } = p.data, { supabase } = await requireUser(), dated = today();
+  const rows = await Promise.all([...new Set(prices)].map(async (price) => ({ ...v, source: "Asking" as const, price, dated, source_key: await shortKey(`m:${[v.scheme, v.area, v.category, price, v.built_up_sqft, v.land_sqft, dated].join("|").toLowerCase()}`) })));
+  let added = 0;
+  for (const r of rows) {
+    const { error } = await supabase.from("market_records").insert(r);
+    if (!error) added++; else if (error.code !== "23505") return dbFail("addSeenPrices", error);
+  }
+  if (added) revalidatePath("/radar", "layout");
+  return { ok: true, data: { added } };
 }
 async function shortKey(s: string) {
   const d = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)));
