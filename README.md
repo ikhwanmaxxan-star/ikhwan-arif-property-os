@@ -11,7 +11,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
    `vercel.json` runs the app in Singapore too, so each page does not cross the world to reach the database. Change both together.
-2. Open **SQL Editor** and run the seventeen files in `supabase/migrations` **in order** (`…01_schema`, `…02_security`, `…03_functions`, `…04_master_list`, `…05_import`, `…06_telegram`, `…07_duplicates_agents`, `…08_advertising`, `…09_buyer_matching`, `…10_deals`, `…11_radar`, `…12_submissions`, `…13_radar_crm`, `…14_status_from_posts`, `…15_assistant`, `…16_team`, `…17_radar_band`).
+2. Open **SQL Editor** and run every file in `supabase/migrations` **in order**, from `…01_schema` to `…23_grades`.
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
@@ -122,6 +122,17 @@ The file reader is `src/lib/market.ts`; flipping costs and tax rates are in `src
 The estimate from completed sales is also a search filter ("bmv 20%"), a buyer requirement (`bmv` in `buyer.ts` and `buyer_test()`) and a dashboard count.
 `src/lib/buyers-for.ts` finds the owner's own buyers for one listing with the same scoring as Buyer Matching.
 
+## Property grades
+
+Telegram Search grades every advertisement for sale A, B, C or Ungraded. `src/lib/grading.ts` holds all the rules and the sums, with tests in `tests/grading.test.mjs`;
+the limits are in Settings (`users.grade_rules`). A grade needs two discounts: against completed sales of similar homes (`deal_market()`, 12 months, or 24 when there
+are too few) and against the median of other advertisements in the last 90 days (Telegram, plus imported portal prices). Percentages are not rounded before grading.
+Area-wide sales, too few records, auctions and teaser prices never give a grade. An asking price is never used as a sale.
+`components/grades/use-grading.ts` does the work after the results are on the screen: compare, look for more advertisements of the same development (one request at a
+time), save. It runs in the browser, because only the browser is signed in to Telegram, so grades refresh once a day when the page is opened, not while it is closed.
+`deal_grades` keeps the link, facts, price and result, `deal_history` the prices, `deal_alerts` the notices. The Malay summary is built from fixed sentences, not AI.
+PropertyGuru, iProperty, Mudah, EdgeProp and Brickz have no connection: their prices come in only from a file added under BMV Radar.
+
 ## Agent submissions
 
 `/submit/<token>` is the only public page. `submit_listing()` checks the link and a limit of 200 a day; photos go to a folder that accepts at most ten files for
@@ -136,8 +147,8 @@ sorts messages with fixed rules. The same advertisement in several channels is o
 **Telegram Search (`/telegram`).** The owner signs in with their own Telegram account and searches the channels and groups they joined. It is a small Telegram
 client that runs in the browser (`src/lib/telegram-client.ts`, mtcute): the API ID and the login session stay in that browser and never reach the server or the
 database. It only asks Telegram when the owner presses Search, one request at a time, and never requests private chats. `src/lib/telegram-live.ts` reads the
-answers with fixed rules; results link to the original post and are not saved. Do not add background reading, bulk copying, storage or AI here: Telegram's
-terms allow a client, not a collection. Sponsored messages show in the official app, where every post is opened. `public/mtcute.wasm` must match the installed
+answers with fixed rules; results link to the original post and the messages are not saved. Do not add background reading, bulk copying, storage or AI here: Telegram's
+terms allow a client, not a collection. The one thing kept is the grade of an advertisement for sale (see Property grades), never its wording, photos or phone number. Sponsored messages show in the official app, where every post is opened. `public/mtcute.wasm` must match the installed
 `@mtcute/wasm` (a unit test checks it).
 
 **Bot.** Telegram Sources also connects the owner's own bot. Listings arrive when the owner forwards them, or from a channel whose admin

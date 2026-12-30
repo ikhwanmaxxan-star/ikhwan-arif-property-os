@@ -10,10 +10,15 @@ export type Hit = {
   key: string; title: string; price: number | null; rent: boolean; facts: string[]; area: string; date: number; channel: string; url: string | null; copies: number; missing: string[]; kind: ReturnType<typeof saleKind>; ask: AdFacts | null; category: string;
   /** Set when it is offered both ways and shown for sale: the rent, or null when that is not stated. */
   alsoRent?: number | null;
+  more: AdMore;
 };
+/** What else tells one home from another. The phone number is only a fingerprint, so it cannot be read back. */
+export type AdMore = { bedrooms: number | null; bumi: string | null; lot: string | null; renovation: string | null; floor: string | null; size: number | null; land: number | null; seller: string; wording: string; teaser: boolean; single: boolean };
 /** What a price is compared on. */
 export type AdFacts = { title: string; project_name: string | null; area: string | null; city: string | null; state: string; category: string | null; storeys: number | null; tenure: string | null; built_up_sqft: number | null; land_sqft: number | null; asking_price: number };
-export type LiveResults = { good: Hit[]; check: Hit[]; gone: number; other: number };
+export type LiveResults = { good: Hit[]; check: Hit[]; gone: number; other: number;
+  /** Links of posts that now say sold or booked. */
+  closed: string[] };
 export type Plan = { intent: SearchIntent; queries: string[]; places: string[][];
   /** Names of two words or more, such as "Sri Rakyat". Each is a list of spellings, and the words must stand together. */
   names: string[][] };
@@ -84,6 +89,8 @@ const stateOf = (area: string) => STATE_OF.get(area.toLowerCase()) ?? null;
 const GONE = ["Reserved", "Sold", "Rented", "Withdrawn"];
 const CHOICES = ["tenure", "bumi_status", "title_type", "furnishing", "lot_position"] as const;
 
+/** "From RM300k" is a starting price for several homes, not the price of this one. */
+const TEASER = /\b(?:from|start(?:s|ing)?(?: (?:from|price|at))?|bermula(?: dari(?:pada)?)?|serendah|as low as|harga dari(?:pada)?)\s*:?\s*(?:only\s*)?(?:rm|myr)\s*\d|\brm\s*[\d.,]+\s*(?:k|juta|mil)?\s*(?:onwards?|ke atas|\+\+)/i;
 /** Signs of a unit in a block, for advertisements that never name the type. */
 const BLOCK = /\b(?:condo\w*|kondo\w*|apartments?|apt|pangsapuri|flat|ppr|studio|soho|serviced? (?:residence|apartment)|residensi|kelumpuk|blok|block|lift)\b/i;
 const NEAR = /\b(?:near(?:by|est)?|close to|next to|opposite|beside|behind|sebelah|bersebelahan|depan|belakang|seberang|jiran|dekat|berdekatan|berhampiran|hampir|access(?:ible)?|akses|\d+ ?(?:min\w*|km))\b/i;
@@ -99,7 +106,7 @@ const namesOther = (title: string) => {
 };
 
 export function readHits(messages: LiveMessage[], { intent, places, names }: Plan): LiveResults {
-  const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0 };
+  const f = intent.filters, out: LiveResults = { good: [], check: [], gone: 0, other: 0, closed: [] };
   const seen = new Map<string, Hit>(), rest = intent.terms;
   const met = new Set<string>();
   const wanted = places.map((p) => stateOf(p[0]) ?? p[0]), states = rest.some((t) => t.some((w) => w === "south" || w === "selatan")) || wanted.some((s) => !STATES.has(s.toLowerCase())) ? [] : wanted.map((s) => s.toLowerCase());
@@ -138,7 +145,7 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       const home = v.area ? stateOf(v.area) : null;
       if (home && states.length && !states.includes(home.toLowerCase()) && !names.length && !places.some((p) => has(plain(v.area), p))) continue;
       used = true;
-      if (GONE.includes(v.availability)) { out.gone++; continue; }
+      if (GONE.includes(v.availability)) { out.gone++; const link = linkTo(m); if (link && drafts.length === 1) out.closed.push(link); continue; }
       // The name or area says where it is. A place found only further down is often just nearby.
       const where = plain([v.title, v.project_name, v.area, v.full_address].filter(Boolean).join(" "));
       const missing: string[] = [], size = num("built_up_sqft"), land = num("land_sqft");
@@ -147,7 +154,10 @@ export function readHits(messages: LiveMessage[], { intent, places, names }: Pla
       if (price === null) missing.push(rent ? "Rent not stated" : "Price not stated");
       if (f.category && !v.category && !(block && land === null)) missing.push("Type not stated");
       if (f.bedrooms_min && beds === null) missing.push("Bedrooms not stated");
+      const words = drafts.length > 1 ? v.description || v.title : m.text;
       const hit: Hit = {
+        more: { bedrooms: beds, bumi: v.bumi_status ?? null, lot: v.lot_position ?? null, renovation: v.renovation ?? null, floor: v.floor_level ?? null, size, land, single: drafts.length === 1, teaser: TEASER.test(words.normalize("NFKC")),
+          seller: v.agent_phone ? hash(v.agent_phone.replace(/\D/g, "").replace(/^6/, "")) : "", wording: hash(plain(words.replace(/https?:\S+/g, " ")).replace(/[\d.,]+ ?(?:k|m|mil|million|juta|ribu)?\b/g, " ").replace(/\s+/g, " ")) },
         key: `${id}#${n}`, title: v.title, price, rent, category: v.category ?? "", ...(!rent && v.transaction_type === "For Sale / Rent" && { alsoRent: num("rental_price") }), area: v.area ?? "", date: m.date, channel: m.chat.title, url: linkTo(m), copies: 0, missing, kind: saleKind(drafts.length > 1 ? `${v.description ?? ""}\n${m.text.split("\n")[0]}` : m.text, v.title, m.chat.title, v.offer),
         ask: price && !rent && v.state ? { title: v.title, project_name: v.project_name ?? null, area: v.area ?? null, city: v.city ?? null, state: v.state, category: v.category ?? null, storeys: num("storeys"), tenure: v.tenure ?? null, built_up_sqft: size, land_sqft: land, asking_price: price } : null,
         facts: [v.category, beds !== null && `${beds} bedrooms`, v.bathrooms && `${v.bathrooms} bathrooms`, size && `${size.toLocaleString("en-MY")} sqft`, land && `Land ${land.toLocaleString("en-MY")} sqft`, v.tenure, v.bumi_status].filter(Boolean) as string[],

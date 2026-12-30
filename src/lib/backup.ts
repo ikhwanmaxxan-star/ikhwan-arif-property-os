@@ -14,6 +14,7 @@ const TABLES = {
   telegram_bots: null, submission_links: null, board_links: null, lead_links: null, assistant_settings: null, // hold keys, which do not belong in a file: connect the bot, make the links and set up the assistant again
   market_official: null, // NAPIC's published sales are copied again from NAPIC
   valuations: null, // worked out again from the market records
+  deal_grades: ["id"], deal_history: ["id"], deal_alerts: null, // notices are made again
 } satisfies Record<Table, string[] | null>;
 
 const PAGE = 1000;

@@ -8,11 +8,12 @@ import { getBuyerAlerts } from "@/lib/matching";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 
 async function AlertBell() {
-  const n = (await getBuyerAlerts()).length;
+  const { supabase } = await requireUser(), [buyers, deals] = await Promise.all([getBuyerAlerts(), supabase.rpc("deal_alert_count")]);
+  const n = buyers.length + (deals.data ?? 0);
   return <BellLink n={n} />;
 }
 const BellLink = ({ n }: { n: number }) => (
-  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} buyers with new matches` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground max-lg:text-white/85 max-lg:hover:bg-white/15 max-lg:hover:text-white">
+  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} new` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground max-lg:text-white/85 max-lg:hover:bg-white/15 max-lg:hover:text-white">
     <Bell className="size-4.5" />{n > 0 && <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground">{n}</span>}
   </Link>
 );

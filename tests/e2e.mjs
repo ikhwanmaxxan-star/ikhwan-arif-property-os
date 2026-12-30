@@ -1384,6 +1384,35 @@ async function assistantFlow() {
   await p.context().close();
 }
 await assistantFlow();
+// ------------------------------------------------------------ property grades
+// Telegram itself cannot be played here, so invented posts go through the real reader and grading, and are saved with the owner's own session
+async function gradesFlow(p) {
+  const { analyse, readRules, unitsOf } = await import("../src/lib/grading.ts"), { dealRow } = await import("../src/lib/deal.ts"), { planSearch, readHits } = await import("../src/lib/telegram-live.ts");
+  const env = Object.fromEntries((await readFile(new URL("../.env.local", import.meta.url), "utf8")).split("\n").filter((l) => l.includes("=")).map((l) => l.split(/=(.*)/).slice(0, 2)));
+  assert.match(env.NEXT_PUBLIC_SUPABASE_URL, /127\.0\.0\.1|localhost/);
+  const jar = (await p.context().cookies()).filter((c) => /auth-token/.test(c.name)).sort((a, b) => a.name.localeCompare(b.name)).map((c) => c.value).join("");
+  const token = Buffer.from(decodeURIComponent(jar).replace(/^base64-/, ""), "base64url").toString().match(/"access_token":"([^"]+)"/)[1];
+  const save = async (price, back) => {
+    const now = Math.floor(Date.now() / 1000), post = (id, rm, agent, ago) => ({ id, date: now - ago * 86400, chat: { id: agent, title: `Channel Gred ${agent}`, username: `gred_${agent}`, group: false, linkable: true }, text: `FOR SALE\nApartment Residensi Gred Contoh, Shah Alam\nHarga RM ${rm.toLocaleString("en-US")}\nBuilt-up 850 sqft\n3 bilik 2 bilik air\nFreehold\nEjen 012-${3000000 + agent}` });
+    const plan = planSearch("shah alam"), hits = readHits([post(price, price, 1, back), ...[370, 380, 385, 390, 395, 400].map((k, i) => post(i + 1, k * 1000, 10 + i, 3))], plan).good, units = unitsOf(hits), h = hits.find((x) => x.price === price);
+    const sales = [396000, 398000, 400000, 402000, 404000].map((v) => ({ scheme: "RESIDENSI GRED CONTOH", road: null, category: "Condominium", tenure: "Freehold", land_sqft: null, built_up_sqft: 850, price: v, dated: klDay(-60), source_name: "NAPIC", source_url: null, adjusted: v, scope: "Project", basis: "Built-up", project: "gredcontoh" }));
+    const r = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/rpc/save_deals`, { method: "POST", headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify({ p_rows: [dealRow(h, analyse(h, { sales, asks: [] }, hits, units, readRules(null), Date.now()), { ...units.get(h.key), key: "e2e-home" })], p_drop: 5, p_max: 1450000 }) });
+    assert.equal(r.status, 200, await r.text());
+  };
+  await save(378000, 9); await save(325000, 1);
+  await p.goto("/alerts"); await p.getByText(/Upgraded to Grade A.*Residensi Gred Contoh/).waitFor(); await p.getByText(/RM.325,000, was RM.378,000, 18\.75% below transaction value/).waitFor();
+  await p.goto("/radar"); await p.getByRole("region", { name: "Grade A from Telegram" }).getByRole("link", { name: /Residensi Gred Contoh/ }).click();
+  const panel = p.getByRole("dialog"); await panel.getByText(/18\.75% lebih rendah daripada anggaran nilai/).waitFor(); await panel.getByText("RM 340,000", { exact: true }).first().waitFor(); await panel.getByRole("region", { name: "Price history" }).waitFor();
+  await panel.getByText("PropertyGuru").waitFor(); await panel.getByText(/Not connected\. Open the site/).first().waitFor();
+  await shot(p, "grade-analysis"); await p.keyboard.press("Escape");
+  const cards = p.locator("[data-deal]"); await cards.getByRole("button", { name: "Save", exact: true }).click(); await p.getByRole("button", { name: "Saved 1" }).waitFor();
+  await p.getByRole("button", { name: /^Grade C/ }).click(); await p.getByText("No listing matches these filters.").waitFor(); await p.getByRole("button", { name: /^Grade A/ }).click(); await cards.waitFor();
+  await p.goto("/alerts"); await p.getByRole("button", { name: "Clear Telegram alerts" }).click(); await p.getByText(/Residensi Gred Contoh/).waitFor({ state: "detached" });
+  await p.goto("/settings"); const limit = p.getByLabel("Below transaction value, at least").first(); await limit.fill("2"); await p.getByRole("button", { name: "Save limits" }).click(); await p.getByText("Grade A cannot be easier").waitFor();
+  await limit.fill("20"); await p.getByRole("button", { name: "Save limits" }).click(); await toast(p, "Grade limits saved"); await p.getByRole("button", { name: "Use the usual limits" }).click(); await toast(p, "Back to the usual limits");
+  ok("grades: a price cut upgrades a home to A, one alert, radar, analysis, filters, save and limits");
+}
+await gradesFlow(page);
 // ------------------------------------------------------------ backup
 await page.goto("/settings");
 const [saved] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Download backup" }).click()]);
@@ -1391,6 +1420,7 @@ assert.match(saved.suggestedFilename(), /^hartaos-backup-\d{4}-\d\d-\d\d\.json$/
 const backup = JSON.parse(await readFile(await saved.path(), "utf8"));
 assert.equal(backup.records, Object.values(backup.tables).reduce((n, rows) => n + rows.length, 0));
 assert.ok(backup.tables.properties.length && backup.tables.leads.length && backup.tables.master_listings.length);
+assert.ok(backup.tables.deal_grades.length === 1 && backup.tables.deal_history.length === 2);
 assert.ok(backup.tables.assistant_chats.length && backup.tables.assistant_messages.length && !backup.tables.assistant_settings);
 assert.ok(!backup.tables.telegram_bots && !backup.tables.submission_links && Object.values(backup.tables).flat().every((r) => !r.demo));
 await toast(page, "Backup downloaded");
