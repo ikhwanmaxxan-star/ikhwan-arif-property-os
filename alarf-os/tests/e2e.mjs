@@ -375,6 +375,7 @@ page = desk; ok("nothing is wider than a phone screen, even with long names and 
 for (const t of ["push_devices", "entries", "listings", "projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
 assert.equal(sql("select count(*) from storage.objects"), "8");
+if (process.env.KEEP) { await browser.close(); console.log("All good."); process.exit(); }
 await page.goto(one); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
 assert.equal(sql("select count(*) from storage.objects where name not like '%/logo/%'"), "0"); assert.equal(sql("select count(*) from storage.objects"), "1"); assert.equal(sql("select count(*) from owners"), "1"); assert.equal(sql("select (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "0:3"); ok("deleting a project removes its files and keeps the owner");
 await page.goto(one); await said("Page not found");
