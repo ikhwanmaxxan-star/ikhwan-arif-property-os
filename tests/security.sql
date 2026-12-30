@@ -134,6 +134,33 @@ insert into ad_templates (platform, body) values ('Facebook', 'my template');
 insert into master_photos (listing_id, storage_path) values (pg_temp.dup(1), '00000000-0000-4000-8000-00000000000a/60000000-0000-4000-8000-000000000001/x.jpg');
 select pg_temp.must_fail('photo outside the listing folder', $$insert into master_photos (listing_id, storage_path) values (pg_temp.dup(1), '00000000-0000-4000-8000-00000000000b/x/x.jpg')$$);
 
+-- Grades: prices are followed, and one notice is given for each home and price
+create function pg_temp.deal(p_key text, p_price numeric, p_grade text, p_day int, p_extra jsonb default '{}') returns jsonb language sql as $$
+  select jsonb_build_object('unit_key', p_key, 'project_key', 'Selangor|contohindah', 'url', 'https://t.me/contoh/' || length(p_key), 'title', 'Contoh Indah', 'facts', '{}'::jsonb, 'state', 'Selangor', 'price', p_price, 'posted_at', now() - make_interval(days => p_day),
+    'grade', p_grade, 'confidence', case p_grade when 'U' then 'Low' else 'High' end, 'sale_value', 400000, 'ask_median', 390000, 'sale_discount', (400000 - p_price) / 4000, 'ask_discount', 5, 'cheapest', false, 'analysis', '{}'::jsonb) || p_extra $$;
+create function pg_temp.save(variadic p jsonb[]) returns jsonb language sql as $$ select save_deals(to_jsonb(p), 5, 1450000) $$;
+create function pg_temp.notes() returns text language sql as $$ select coalesce(string_agg(kind || price::int, ',' order by created_at, kind), '') from deal_alerts $$;
+select pg_temp.must_be('a graded ad is kept with its older price', $$select pg_temp.save(pg_temp.deal('unit-one', 380000, 'C', 10, jsonb_build_object('earlier', jsonb_build_array(jsonb_build_object('dated', kl_today() - 40, 'price', 390000)))))::text$$, '["unit-one"]');
+select pg_temp.must_be('older price counts as a reduction', $$select drops || ':' || first_price::int || ':' || last_price::int || ':' || (first_posted = kl_today() - 40)::text from deal_grades$$, '1:390000:390000:true');
+select pg_temp.must_be('nothing to tell yet', 'select pg_temp.notes()', '');
+select pg_temp.save(pg_temp.deal('unit-one', 370000, 'B', 5));
+select pg_temp.must_be('C to B is kept, a small drop is quiet', $$select prev_grade || last_grade || drops || pg_temp.notes() from deal_grades$$, 'CB2');
+select pg_temp.save(pg_temp.deal('unit-one', 330000, 'A', 1));
+select pg_temp.must_be('B to A and a big drop are told', $$select prev_grade || last_grade || drops || ':' || pg_temp.notes() from deal_grades$$, 'BA3:drop330000,upgraded330000');
+select pg_temp.save(pg_temp.deal('unit-one', 330000, 'A', 1)); select pg_temp.save(pg_temp.deal('unit-one', 390000, 'C', 9));
+select pg_temp.must_be('the same result again and an older post change nothing', $$select price::int || grade || (select count(*) from deal_history) || ':' || deal_alert_count() from deal_grades$$, '330000A4:1');
+select pg_temp.save(pg_temp.deal('unit-two2', 330000, 'A', 1), pg_temp.deal('unit-three', 300000, 'A', 1, '{"cheapest":true}'), pg_temp.deal('unit-four44', 1500000, 'A', 1), pg_temp.deal('unit-five555', 280000, 'U', 1), pg_temp.deal('unit-six66666', 290000, 'A', 1, '{"state":"Johor"}'));
+select pg_temp.must_be('new grade A and cheapest are told; too dear, ungraded and other states are not', $$select string_agg(kind || price::int, ',' order by kind, price) from deal_alerts where price <> 330000$$, 'cheapest300000,grade_a300000');
+select pg_temp.save(pg_temp.deal('unit-seven77777', 300000, 'A', 0));
+select pg_temp.must_be('another agent with the same home gives no second notice', $$select count(*)::text from deal_alerts where price = 300000$$, '2');
+select pg_temp.save(pg_temp.deal('unit-one', 330000, 'U', 0));
+select pg_temp.must_be('an ungraded day does not lose the grade before', $$select grade || last_grade || prev_grade from deal_grades where unit_key = 'unit-one'$$, 'UAB');
+update deal_alerts set read_at = now();
+select pg_temp.must_be('read notices are not counted', 'select deal_alert_count()::text', '0');
+select pg_temp.must_be('sales for a grade come with their source and match', $$select jsonb_typeof(deal_market('[{"title":"x","state":"Selangor","asking_price":1}]', 90, 0.15) -> 0 -> 'sales')$$, 'array');
+select pg_temp.must_fail('unsafe link on a graded ad', $$update deal_grades set url = 'javascript:alert(1)'$$);
+select pg_temp.must_fail('too many at once', $$select save_deals((select jsonb_agg(pg_temp.deal('k' || g, 1, 'U', 1)) from generate_series(1, 26) g), 5, 1)$$);
+
 -- Account B sees and changes nothing
 select pg_temp.act_as('00000000-0000-4000-8000-00000000000b');
 do $$
@@ -141,7 +168,7 @@ declare t text; n int;
 begin
   foreach t in array array['properties','property_images','leads','lead_notes','lead_activities','follow_up_tasks',
     'calendar_events','property_lead_relationships',
-    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','master_pairs','agents','master_photos','ad_templates','advertising_records','properties_view','leads_view','follow_up_tasks_view'] loop
+    'master_listings','master_price_history','master_availability_history','master_notes','saved_searches','search_aliases','import_jobs','telegram_bots','telegram_channels','master_pairs','agents','master_photos','ad_templates','advertising_records','deal_grades','deal_history','deal_alerts','properties_view','leads_view','follow_up_tasks_view'] loop
     execute format('select count(*) from %I', t) into n;
     if n <> 0 then raise exception 'FAILED: B reads % rows of %', n, t; end if;
     if t not like '%_view' then
@@ -162,6 +189,8 @@ select pg_temp.must_fail('B imports into A''s import', $$select pg_temp.import('
 select pg_temp.must_be('B cannot undo A''s import', $$select undo_import('40000000-0000-4000-8000-000000000001')::text$$, '0');
 select pg_temp.must_fail('B decides on A''s listings', $$select decide_match(pg_temp.dup(1), array[pg_temp.dup(2)], false)$$);
 select pg_temp.must_be('B sees no duplicates or agents of A', $$select (duplicate_queue(20, 0) ->> 'total') || (agent_list('', false, 50, 0) ->> 'total')$$, '00');
+select pg_temp.must_be('B sees no notices of A', 'select deal_alert_count()::text', '0');
+select pg_temp.must_fail('B adds a price to A''s graded ad', $$insert into deal_history (deal_id, dated, price) select (select id from deal_grades limit 1), current_date, 1$$);
 select pg_temp.must_be('B sees no ads of A', 'select count(*)::text from advertising_view', '0');
 select pg_temp.must_fail('B advertises a listing of A', $$insert into advertising_records (listing_id, platform, status) values (pg_temp.dup(1), 'Mudah', 'Removed')$$);
 select pg_temp.must_fail('B adds a listing as A', $$insert into master_listings (user_id, title, transaction_type) values ('00000000-0000-4000-8000-00000000000a', 'xxx', 'For Sale')$$);

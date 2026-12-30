@@ -289,16 +289,21 @@ function readStatus(l: string) {
   return /^(sold|terjual)/i.test(m[1] ?? "") ? "Sold" : /^(rented|disewa)/i.test(m[1] ?? "") ? "Rented" : "Reserved";
 }
 
+/** "Price reduced from RM330k to RM320k", "Turun harga 470k ke 425k" */
+const CUT = /\b(?:turun|diturunkan|reduc\w*|revis\w*|drop\w*|slash\w*)\b[^\n]*?\d[\d.,]*\s*(?:k|ribu|million|mil|juta|m)?\s*(?:to|ke|kepada|jadi|menjadi|now|sekarang|-|–)\s*(?:rm\s*)?\d/i;
 /** "RM 1,650,000 ➡️ RM 1,450,000" is one price that was revised. Only the lowest stays, so it is what everything after this reads. */
 export function lowestOfRevised(l: string) {
-  if (!/➡|→|⏩|⇒|->|=>/.test(l) || !/\brm\s*\d/i.test(l) || /sq\.?\s*f|\bsf\b/i.test(l)) return l;
+  const cut = CUT.test(l);
+  if (!(cut ? /\brm\s*\d|\d\s*(?:k|ribu|mil\w*|juta)\b/i : /\brm\s*\d/i).test(l) || !(cut || /➡|→|⏩|⇒|->|=>/.test(l)) || /sq\.?\s*f|\bsf\b/i.test(l)) return l;
   const found = [...l.matchAll(/(?:\brm\s*)?(?<![\d.,])(\d[\d,]*(?:\.\d+)?)\s*(k|ribu|million|mil|juta|m)?(?![\w])/gi)].map((m) => ({ m, value: Number(m[1].replace(/,(\d{3})0\b/g, ",$1").replace(/,/g, "")) * (!m[2] ? 1 : /^(k|ribu)$/i.test(m[2]) ? 1000 : 1e6), unit: m[2] }));
   if (found.length < 2) return l;
   // "RM 530 ➡️ RM 525K" leaves the K out once; "1,850,0000" above has a zero too many
   const most = Math.max(...found.map((f) => f.value)), all = found.map((f) => ({ ...f, value: !f.unit && f.value < 1000 && most >= 20_000 ? f.value * 1000 : f.value }));
   const real = all.filter((f) => f.value >= Math.max(...all.map((x) => x.value)) * 0.4), low = real.reduce((a, b) => (b.value < a.value ? b : a));
   const first = all[0].m, last = all[all.length - 1].m;
-  return `${l.slice(0, first.index)}RM ${low.value}${l.slice(last.index + last[0].length)}`;
+  // "From" would make the new price read as a starting price
+  const before = cut ? l.slice(0, first.index).replace(/\b(?:from|dari(?:pada)?)\s*:?\s*$/i, "") : l.slice(0, first.index);
+  return `${before}RM ${low.value}${l.slice(last.index + last[0].length)}`;
 }
 
 /** What a message says about the unit on top, whether or not the rest of it can be read as a listing. */
@@ -308,9 +313,10 @@ export const topStatus = (text: string) => text.normalize("NFKC").split("\n").ma
 const PRAISE = new Set(("paling guys guy gais korang bossku tuan puan semua cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +
   "extend extended newly new superb super good great best nice beautiful cantik city lake pool hill view views open facing freehold leasehold corner cornerlot lot endlot end intermediate spacious land area size huge big large wide " +
   "backyard house rumah investment invest rental return returns roi yield for below market value price bmv mv urgent sale sell must hot deal listing move in condition guarded gated high ceiling extra only this ground floor level top " +
-  "vacant tenanted basic limited last ready to stay own owner direct and with bumi non strata title well maintained kitchen partially furnished ft sqft x").split(" "));
+  "vacant tenanted basic limited last ready to stay own owner direct and with bumi non strata title well maintained kitchen partially furnished ft sqft x " +
+  "turun diturunkan harga reduced reduce reduction revised revise drop dropped slashed from to ke rm k nego negotiable available availability baru wts subsale dijual jual untuk dah sudah lawa masih ada open booking").split(" "));
 const TYPE_WORDS = /\b(storeys?|storie?s|story|sty|single|double|triple|link(ed)?|houses?|terraced?|teres|teras|semi|d|detached|bungalows?|apartments?|condo(minium)?s?|flats?|town ?house|shop ?lots?|rumah)\b/gi;
-const isPraise = (l: string) => /^\W*(walking|walk|near|nearby|dekat|berdekatan|jalan kaki|\d+ ?(min|minutes?|km|m)\b)/i.test(l)
+const isPraise = (l: string) => /^\W*(?:www\.|[a-z]+\.(?:my|me|com)\/)/i.test(l) || /^\W*(walking|walk|near|nearby|dekat|berdekatan|jalan kaki|\d+ ?(min|minutes?|km|m)\b)/i.test(l)
   || (l.toLowerCase().match(/[a-z]+/g) ?? []).every((w) => PRAISE.has(w));
 const isDetail = (l: string) => /^\W*((rm|myr)\s*\d|\d[\d,.]*\s*(k|mil|juta|sq|sf)\b|\d+\s*(bed|bath|bilik|room|car ?park)|(contact|call|hubungi|whatsapp|pm)\b)|^\W*(asking|price|harga|location|lokasi|area|size|land|tenure|type|build?t)\b.*[:=]/i.test(l);
 
