@@ -87,6 +87,19 @@ Highest net price = sale price − renovation with its reserve − agent and law
 ## Vouchers and payslips
 Vouchers of one expense cannot add up to more than the expense. Numbers are never reused. A mistake is cancelled with a reason. EPF, SOCSO, EIS and tax amounts are typed in, not worked out.
 
+## Property 360 (`src/lib/property.ts`)
+- **Reference number** is the project number. It never changes.
+- **Responsible person** is a member of staff, or the owner of the company when none is chosen.
+- **Total project cost** = net price + costs paid + expected costs still to pay. **Paid out so far** = Al-Arf capital + what the owner was paid from the sale.
+- **Days held** counts from the first of: deal date, either signing date, first expense. It stops when the sale money is in.
+- **Holding cost per day** = bills and loan interest ÷ days held. It is blank when neither is recorded.
+- **Warnings**, for a house that is not sold: an agreement or PA ending within 60 days (urgent from 30), money paid out with no signing date, a projected loss, and renovation spending from 80% of the budget. For any house: a loss, and a task past its due date.
+- **Still to do**: what closing needs, a signed agreement or PA not uploaded, no target price, an expected cost not entered, receipts missing.
+- An archived project shows neither.
+- **Timeline** is read from the dates in the records, so it covers the past. Cancelled records are left out.
+- **Activity history** starts on the day migration 17 is applied. The database writes it and the app cannot edit it. It goes only when a mistaken project without records is deleted.
+- A task due today or earlier is in the reminders until it is done.
+
 ## Open decisions
 1. **Income date for tax.** Today it is the booking date. The accountant should confirm.
 2. **Deposit kept when a buyer pulls out.** Record it in Finance as other income. There is no special record for it yet.

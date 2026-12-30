@@ -7,5 +7,5 @@ export const metadata = { title: "Edit project" };
 export default async function Page({ params }: { params: Promise<{ id: string }> }) {
   const [d, owners] = await Promise.all([getProject((await params).id), getOwners()]);
   if (!d) notFound();
-  return <><Head title={`Edit Project ${d.project.no}`} /><ProjectForm owners={owners} project={d.project} /></>;
+  return <><Head title={`Edit Project ${d.project.no}`} /><ProjectForm owners={owners} people={d.people} project={d.project} /></>;
 }

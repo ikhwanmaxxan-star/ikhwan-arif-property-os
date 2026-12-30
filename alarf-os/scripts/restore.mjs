@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { counts, filePaths } from "../src/lib/full-backup.ts";
 
-const ORDER = ["settings", "owners", "projects", "expenses", "vouchers", "voucher_counter", "sale_money", "media", "documents", "listings", "staff", "payslips", "entries", "duplicate_reviews"];
+const ORDER = ["settings", "owners", "projects", "expenses", "vouchers", "voucher_counter", "sale_money", "media", "documents", "listings", "staff", "payslips", "entries", "duplicate_reviews", "tasks", "activity"];
 const TYPES = { jpg: "image/jpeg", png: "image/png", webp: "image/webp", pdf: "application/pdf", mp4: "video/mp4", mov: "video/quicktime", webm: "video/webm" };
 const [zip, flag] = process.argv.slice(2), stop = (m) => { throw new Error(m); };
 if (!zip) stop("Name the backup ZIP.");

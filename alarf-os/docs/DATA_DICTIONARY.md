@@ -4,7 +4,7 @@ Postgres on Supabase. Every table in `public` has row level security with the po
 
 | Table | One row is | Main columns | Linked to |
 |---|---|---|---|
-| `projects` | a house | `no`, `name`, `area`, `address`, `property_type`, `status`, `deal_price` (net price), `target_price`, `sale_price`, `reno_budget`, `agent_fee`, `snp_fee`, `mutual_fee`, and the dates `deal_date`, `agreement_signed`, `agreement_end`, `poa_signed`, `poa_end`, `ready_date`, `listed_date`, `sold_date`, `spa_date`, `loan_date`, `paid_date`, `closed_on`; `done_costs` (expected costs with nothing more to pay: reno, agent, legal), `archived_at` | `owners` |
+| `projects` | a house | `responsible_id` (staff; empty: the owner of the company), `no`, `name`, `area`, `address`, `property_type`, `status`, `deal_price` (net price), `target_price`, `sale_price`, `reno_budget`, `agent_fee`, `snp_fee`, `mutual_fee`, and the dates `deal_date`, `agreement_signed`, `agreement_end`, `poa_signed`, `poa_end`, `ready_date`, `listed_date`, `sold_date`, `spa_date`, `loan_date`, `paid_date`, `closed_on`; `done_costs` (expected costs with nothing more to pay: reno, agent, legal), `archived_at` | `owners` |
 | `owners` | a house owner | `name`, `phone`, `email`, `notes` | |
 | `expenses` | a project cost | `spent_on`, `category`, `amount`, `advance` (comes off the net price), `refund` (money returned, counted as minus), `paid_to`, `receipt_path`, `no_receipt`, `voided_at`, `void_reason` | `projects` |
 | `vouchers` | a payment voucher | `no`, `paid_on`, `amount`, payee details, `method`, `slip_path`, `voided_at`, `void_reason` | `projects`, `expenses` |
@@ -18,6 +18,8 @@ Postgres on Supabase. Every table in `public` has row level security with the po
 | `payslips` | a month's pay | `no`, `month`, a copy of the staff details, `earnings`, `deductions`, `employer`, `gross`, `net`, `voided_at` | `staff` |
 | `entries` | company money outside projects | `on_date`, `ledger`, `amount`, `tax` (full, half, check, asset, none), `account` (Bank, Cash), `party`, `receipt_path`, `no_receipt`, `voided_at`, `void_reason` | |
 | `settings` | company details | contact, bank, `logo_path`, `targets` (profit by year), `fy_start`, `last_backup` | |
+| `tasks` | something to do for a house | `title`, `notes`, `due_on`, `staff_id` (empty: the owner of the company), `done_at` | `projects`, `staff` |
+| `activity` | one line of history, written by triggers only | `at`, `subject` (the table), `action` (added, changed, cancelled, removed, done, reopened), `detail` (names, amounts, and old and new values) | `projects` |
 | `push_devices` | a phone that gets reminders | `endpoint`, keys | |
 
 **Stored values.** `status`: `Deal`, `Reno`, `Untuk Dijual` (for sale), `Terjual` (sold). Older categories are in Malay and are translated on screen.

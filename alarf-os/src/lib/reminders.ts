@@ -11,6 +11,7 @@ export type ReminderData = {
   entries: { id: string; ledger: string; on_date: string; amount: number }[];
   loans: { ledger: string; on_date: string; amount: number; party: string | null }[];
   staff: { name: string; since: string; months: string[] }[];
+  tasks?: { title: string; due_on: string; project_id: string; no: number }[];
 };
 export type Reminder = { title: string; note: string; href: string; receipt?: { table: "expenses" | "entries"; id: string } };
 export type Group = { name: string; one: string; many: string; items: Reminder[] };
@@ -20,6 +21,7 @@ const days = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 864e5;
 export function reminders(d: ReminderData, now: string): Group[] {
   const [thisMonth, last] = monthsBack(now, 2), due = Number(now.slice(8, 10)) >= 25 ? [last, thisMonth] : [last];
   const all: Group[] = [
+    { name: "Tasks due", one: "task due", many: "tasks due", items: (d.tasks ?? []).map((t) => ({ title: t.title, note: `Project ${t.no} · ${t.due_on < now ? "Was due" : "Due"} ${day(t.due_on)}`, href: `/projek/${t.project_id}?tab=tugas` })) },
     { name: "Receipts to attach", one: "receipt", many: "receipts", items: [
       ...d.expenses.map((e) => ({ title: `${en(e.category)}, ${rm(e.amount)}`, note: `Project ${e.no} · ${day(e.spent_on)}`, href: `/projek/${e.project_id}?tab=belanja`, receipt: { table: "expenses" as const, id: e.id } })),
       ...d.entries.map((e) => ({ title: `${e.ledger}, ${rm(e.amount)}`, note: `Finance · ${day(e.on_date)}`, href: "/kewangan", receipt: { table: "entries" as const, id: e.id } })),

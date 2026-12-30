@@ -4,7 +4,7 @@ import { requireUser } from "./supabase/server";
 import type { Entry } from "./finance";
 import type { ReminderData } from "./reminders";
 import type { Listing } from "./listing";
-import type { Doc, Expense, Media, Owner, Payslip, Project, SaleMoney, Settings, Staff, Voucher } from "./types";
+import type { Activity, Person, Task, Doc, Expense, Media, Owner, Payslip, Project, SaleMoney, Settings, Staff, Voucher } from "./types";
 
 const must = <T,>(r: { data: unknown; error: { message: string } | null }) => { if (r.error) throw new Error(r.error.message); return r.data as T; };
 
@@ -31,10 +31,16 @@ export const getProjects = cache(async () => {
   return list.map((p) => ({ ...p, cover: l.get(p.cover_path ?? "") }));
 });
 
+/** The newest lines of the history shown on a page. The Excel file has them all. */
+export const HISTORY = 200;
+export async function getPeople() {
+  const { supabase } = await requireUser();
+  return must<Person[]>(await supabase.from("staff").select("id,name,active").order("name"));
+}
 export async function getProject(id: string) {
   if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
   const { supabase } = await requireUser();
-  const [p, expenses, m, f, vouchers, sale, cash] = await Promise.all([
+  const [p, expenses, m, f, vouchers, sale, cash, tasks, activity, people] = await Promise.all([
     supabase.from("project_summary").select("*").eq("id", id).maybeSingle(),
     all<Expense>((a, b) => supabase.from("expenses").select("*").eq("project_id", id).order("spent_on", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
     supabase.from("media").select("*").eq("project_id", id).order("created_at"),
@@ -42,19 +48,22 @@ export async function getProject(id: string) {
     all<Voucher>((a, b) => supabase.from("vouchers").select("*").eq("project_id", id).order("no").range(a, b)),
     supabase.from("listings").select("project_id,slug,open,title,price,beds,baths,sqft,about,lang,media").eq("project_id", id).maybeSingle(),
     supabase.from("sale_money").select("*").eq("project_id", id).order("on_date").order("created_at"),
+    all<Task>((a, b) => supabase.from("tasks").select("*").eq("project_id", id).order("due_on", { nullsFirst: false }).order("created_at").order("id").range(a, b)),
+    supabase.from("activity").select("*").eq("project_id", id).order("at", { ascending: false }).order("id").limit(HISTORY),
+    supabase.from("staff").select("id,name,active").order("name"),
   ]);
   const project = must<Project | null>(p), media = must<Media[]>(m), docs = must<Doc[]>(f), money = must<SaleMoney[]>(cash);
   if (!project) return null;
   const l = await links([...expenses.map((x) => x.receipt_path), ...media.map((x) => x.path), ...docs.map((x) => x.path), ...vouchers.map((x) => x.slip_path), ...money.map((x) => x.receipt_path)]);
-  return { project, sale: money.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), listing: must<Listing | null>(sale), expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
+  return { project, tasks, activity: must<Activity[]>(activity), people: must<Person[]>(people), sale: money.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), listing: must<Listing | null>(sale), expenses: expenses.map((x) => ({ ...x, receipt: l.get(x.receipt_path ?? "") })), media: media.map((x) => ({ ...x, src: l.get(x.path ?? "") })), docs: docs.map((x) => ({ ...x, src: l.get(x.path) })), vouchers: vouchers.map((x) => ({ ...x, slip: l.get(x.slip_path ?? "") })) };
 }
 
 /** Everything, for the Excel file. */
 export async function getRecords() {
   const { supabase } = await requireUser();
   const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
-  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips"), table<Entry>("entries"), table<SaleMoney>("sale_money")]);
-  return { sale, entries, settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
+  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips"), table<Entry>("entries"), table<SaleMoney>("sale_money"), table<Task>("tasks"), table<Activity>("activity")]);
+  return { tasks, activity: activity.sort((a, b) => a.at.localeCompare(b.at)), sale, entries, settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
 }
 
 export async function getStaff() {

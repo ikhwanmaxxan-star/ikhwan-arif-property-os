@@ -40,6 +40,8 @@ export function position(p: Position, now = today()) {
     start, end, days, months: span, soFar: sold && !paid,
     annualised: m.roi === null || !days ? null : (m.roi * POLICY.yearDays) / days, perMonth: m.profit === null || !span ? null : sen(m.profit / span),
     cashOnCash: received > 0 ? part(ownCash, m.capital) : null,
+    /** Days since the project started, up to the money arriving or today. */
+    held: running,
     holding, holdingPerDay: holding > 0 && running ? sen(holding / running) : null,
     recoveryDays: paid && p.first_spent && p.paid_date! >= p.first_spent ? dayNo(p.paid_date!) - dayNo(p.first_spent) : null,
     lines, variance: lines.length ? sen(lines.reduce((n, x) => n + x.over, 0)) : null, missing,

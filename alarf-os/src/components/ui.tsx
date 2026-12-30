@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { X, XCircle } from "lucide-react";
 import { toast } from "sonner";
 import { createClient } from "@/lib/supabase/client";
+import type { Person } from "@/lib/types";
 
 const KNOWN: [RegExp, string][] = [
   [/sold_after_start/, "The sold date cannot be earlier than the deal date or the advert date."],
@@ -61,6 +62,9 @@ export function Field({ label, hint, className, children }: { label: string; hin
   return <label className={`block min-w-0 text-sm font-medium ${className ?? ""}`}><span className="mb-1.5 block">{label}</span>{children}{hint && <span className="mt-1 block text-[13px] font-normal text-dim">{hint}</span>}</label>;
 }
 export const Money = (p: React.InputHTMLAttributes<HTMLInputElement>) => <span className="relative block"><span className="pointer-events-none absolute inset-y-0 left-3 flex items-center text-dim">RM</span><input className="field num pl-11!" inputMode="decimal" autoComplete="off" {...p} /></span>;
+
+/** Staff to choose from. Someone who has left stays in the list only where they are already chosen. */
+export const PersonSelect = ({ name, people, value }: { name: string; people: Person[]; value?: string | null }) => <select name={name} defaultValue={value ?? ""} className="field"><option value="">You</option>{people.filter((x) => x.active || x.id === value).map((x) => <option key={x.id} value={x.id}>{x.name}{!x.active && " (left)"}</option>)}</select>;
 
 /** A button that opens a dialog. The body only exists while open, so forms always start fresh. */
 export function Dialog({ title, button, className, label, children }: { title: string; button: React.ReactNode; className?: string; label?: string; children: (close: () => void) => React.ReactNode }) {

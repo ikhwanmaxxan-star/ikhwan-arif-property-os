@@ -5,11 +5,11 @@ import { useRouter } from "next/navigation";
 import { STATUSES, TYPES, readRM, today, type Status } from "@/lib/calc";
 import type { Draft } from "@/lib/deal";
 import { createClient } from "@/lib/supabase/client";
-import type { Owner, Project } from "@/lib/types";
+import type { Owner, Person, Project } from "@/lib/types";
 import { en } from "@/lib/words";
-import { Field, Money, ok, useSave } from "./ui";
+import { Field, Money, PersonSelect, ok, useSave } from "./ui";
 
-export function ProjectForm({ owners, project: p, draft }: { owners: Owner[]; project?: Project; draft?: Draft }) {
+export function ProjectForm({ owners, people, project: p, draft }: { owners: Owner[]; people: Person[]; project?: Project; draft?: Draft }) {
   const router = useRouter(), { busy, run } = useSave(), [status, setStatus] = useState<Status>(p?.status ?? "Deal"), [owner, setOwner] = useState(p?.owner_id ?? "");
   const start = p ?? draft; // figures from the deal calculator, on a new project
   const sold = status === "Terjual";
@@ -22,7 +22,7 @@ export function ProjectForm({ owners, project: p, draft }: { owners: Owner[]; pr
       const row = {
         name: text("name"), area: text("area"), address: text("address"), property_type: text("property_type"), status, notes: text("notes"),
         deal_price: price("deal_price", "Owner's net price"), target_price: price("target_price", "Target price"), reno_budget: price("reno_budget", "Renovation budget"), agent_fee: price("agent_fee", "Agent fees"), snp_fee: price("snp_fee", "Lawyer fees for the S&P"), mutual_fee: price("mutual_fee", "Lawyer fees for the mutual agreement and PA"), sale_price: sold ? price("sale_price", "Sale price") : null,
-        deal_date: text("deal_date"), agreement_signed: text("agreement_signed"), poa_signed: text("poa_signed"), ...(sold ? {} : { spa_date: null, loan_date: null, paid_date: null }), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), ready_date: text("ready_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null,
+        deal_date: text("deal_date"), agreement_signed: text("agreement_signed"), poa_signed: text("poa_signed"), ...(sold ? {} : { spa_date: null, loan_date: null, paid_date: null }), agreement_end: text("agreement_end"), poa_end: text("poa_end"), listed_date: text("listed_date"), ready_date: text("ready_date"), sold_date: sold ? text("sold_date") : null, owner_id: owner && owner !== "new" ? owner : null, responsible_id: text("responsible_id"),
       };
       if (!row.name) throw new Error("Enter a project name.");
       if (row.deal_price === null) throw new Error("Enter the owner's net price.");
@@ -48,6 +48,7 @@ export function ProjectForm({ owners, project: p, draft }: { owners: Owner[]; pr
         <Field label="Area" hint="Shown on posters"><input name="area" maxLength={80} defaultValue={p?.area ?? ""} className="field" /></Field>
         <Field label="House type"><select name="property_type" defaultValue={p?.property_type ?? ""} className="field"><option value="">Choose</option>{TYPES.map((t) => <option key={t} value={t}>{en(t)}</option>)}</select></Field>
         <Field label="Status"><select value={status} onChange={(e) => setStatus(e.target.value as Status)} className="field">{STATUSES.map((s) => <option key={s} value={s}>{en(s)}</option>)}</select></Field>
+        <Field label="Responsible person" hint="Staff from the Staff page"><PersonSelect name="responsible_id" people={people} value={p?.responsible_id} /></Field>
         <Field label="Full address" hint="For your records only" className="sm:col-span-2"><input name="address" maxLength={500} defaultValue={p?.address ?? ""} className="field" /></Field>
       </section>
       <section className="grid gap-4 sm:grid-cols-2"><h2 className="text-xl font-semibold sm:col-span-2">Prices and dates</h2>

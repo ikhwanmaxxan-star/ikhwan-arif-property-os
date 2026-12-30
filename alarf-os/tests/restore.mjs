@@ -11,8 +11,8 @@ if (!/localhost|127\.0\.0\.1/.test(APP)) throw new Error("Refusing to wipe a dat
 const KEY = readFileSync(new URL("../.env.local", import.meta.url), "utf8").match(/PUBLISHABLE_KEY=(\S+)/)[1], { chromium } = createRequire(import.meta.url)("playwright");
 const sql = (q) => execFileSync("psql", [DB, "-X", "-v", "ON_ERROR_STOP=1", "-Atc", q]).toString().trim(), tmp = mkdtempSync(`${tmpdir()}/alarf-r-`), ok = (m) => console.log("ok  ", m);
 const TABLES = sql("select string_agg(tablename, ' ' order by tablename) from pg_tables where schemaname = 'public' and tablename <> 'push_devices'").split(" ");
-// The text of every row, with the owner's id taken out, as a new account has a new one.
-const print = () => { const uid = sql("select id from auth.users"); return Object.fromEntries([...TABLES, "project_summary"].map((t) => [t, sql(`select count(*) || ' ' || coalesce(md5(string_agg(x, '|' order by x)), '-') from (select replace((to_jsonb(t) - 'last_backup')::text, '${uid}', 'owner') as x from public.${t} t) y`)])); };
+// The text of every row, with the owner's id taken out, as a new account has a new one. 10.00 and 10 are the same amount: the history keeps amounts inside JSON, where a backup writes them short.
+const print = () => { const uid = sql("select id from auth.users"); return Object.fromEntries([...TABLES, "project_summary"].map((t) => [t, sql(`select count(*) || ' ' || coalesce(md5(string_agg(x, '|' order by x)), '-') from (select regexp_replace(regexp_replace(replace((to_jsonb(t) - 'last_backup')::text, '${uid}', 'owner'), '\\.0+([],}])', '\\1', 'g'), '(\\.\\d)0([],}])', '\\1\\2', 'g') as x from public.${t} t) y`)])); };
 const run = (env, ...a) => spawnSync("node", ["--experimental-strip-types", "scripts/restore.mjs", ...a], { env: { ...process.env, ...env }, encoding: "utf8" });
 
 const b = await chromium.launch(), page = await (await b.newContext({ baseURL: APP })).newPage(); page.setDefaultTimeout(15_000);

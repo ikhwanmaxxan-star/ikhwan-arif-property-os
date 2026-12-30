@@ -14,7 +14,7 @@ import { AlikeWarning, keepBoth, lookAlike } from "./duplicates";
 import { CancelRecord, Confirm, Dialog, Field, Money, ok, useSave } from "./ui";
 
 /* ------------------------------------------------------------------ expenses */
-function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; close: () => void }) {
+export function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; close: () => void }) {
   const { busy, run } = useSave(), [cat, setCat] = useState(e?.category ?? CATEGORIES[0]), [refund, setRefund] = useState(e?.refund ?? false), [found, setFound] = useState<Item[]>([]);
   return (
     <form className="grid gap-4 sm:grid-cols-2" onChange={() => found.length && setFound([])} onSubmit={(ev) => {

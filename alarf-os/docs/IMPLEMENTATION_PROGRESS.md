@@ -4,7 +4,7 @@
 |---|---|---|
 | 00 | System Audit | Complete, 30 December 2026 |
 | 01 | Financial Calculation Engine | Complete and live, 30 December 2026. Migrations 15 and 16 are applied |
-| 02 | Property 360 View | Not started |
+| 02 | Property 360 View | Built and tested on the working branch. Not live: migration 17 is not applied in production |
 | 03 | Project Profitability | Not started |
 | 04 | Cash Flow Forecasting | Not started |
 | 05 | Deal Analyzer | Not started |
@@ -29,6 +29,11 @@
 - One engine for returns, stages of profit, capital and cash (`calc.ts`, `returns.ts`).
 - Sale money, closing, refunds, cancelling, archiving, and checks for duplicates.
 - Report: `PHASE_01_REPORT.md`.
+
+## Phase 02
+- One page for each house: overview, warnings, things to do, quick actions and 11 tabs.
+- Tasks with a person and due date, a responsible person, a timeline and an automatic history.
+- Report: `PHASE_02_REPORT.md`.
 
 ## Decisions waiting for the owner
 1. Automatic backups: a paid database plan, or another arrangement.

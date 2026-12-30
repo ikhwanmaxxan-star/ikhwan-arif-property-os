@@ -34,7 +34,7 @@ Centralised in `src/lib/calc.ts` and shared by the dashboard, projects, calculat
 |---|---|---|---|
 | 1 | High | ROI divides by money paid out, without the owner's net price. OS 2.0 asks for profit over total project cost, which gives a much lower figure. One definition must be chosen. **Phase 01:** both are shown, each with its formula. | 01 |
 | 2 | High | No company cash balance. The cash book leaves out project spending and has no opening balance, so it cannot answer "how much money do we have?" | 04 |
-| 3 | High | No history. Changing a price, budget or expense replaces the old figure, so the original plan and the reason profit fell are lost. | 03, 06 |
+| 3 | High | No history. Changing a price, budget or expense replaces the old figure, so the original plan and the reason profit fell are lost. **Phase 02**, on the working branch: each change to a project and its records is kept with the old and new value. | 03, 06 |
 | 4 | High | The free database plan has no automatic daily backups. The Excel and ZIP downloads are made by hand. **Phase 01:** a full backup and a tested restore exist, still started by hand. | Before 01 |
 | 5 | High | Deleting a project also deletes its expenses and issued vouchers, though vouchers exist for audit. **Phase 01:** financial records can no longer be deleted; projects are archived. | 01 or 03 |
 | 6 | Medium | Rows belong to a user, not to the company (section 3). | 06 |
