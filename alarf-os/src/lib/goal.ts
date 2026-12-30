@@ -1,6 +1,6 @@
 import { money, type Money } from "./calc.ts";
 
-type Row = Money & { name: string; no: number; sold_date: string | null; paid_date: string | null };
+type Row = Money & { name: string; no: number; sold_date: string | null; paid_date: string | null; archived_at?: string | null };
 export type Goal = ReturnType<typeof goal>;
 
 /** Profit booked in one year, month by month, against the target for that year. A sale counts in the month the buyer booked, as the time to sell does. */
@@ -16,7 +16,7 @@ export function goal(list: Row[], year: number, target: number | null, now: stri
     /** Houses still to sell, judged by the average profit of every house sold so far. Unknown without a profit to judge by. */
     need: left && average > 0 ? Math.ceil(left / average) : null,
     /** What the unsold houses would add at their target prices. */
-    ahead: sum(list.filter((p) => p.status !== "Terjual").map((p) => money(p).profit ?? 0)), first: Math.min(thisYear, ...sold.map((p) => Number(p.on.slice(0, 4)))), last: thisYear + 1,
+    ahead: sum(list.filter((p) => p.status !== "Terjual" && !p.archived_at).map((p) => money(p).profit ?? 0)), first: Math.min(thisYear, ...sold.map((p) => Number(p.on.slice(0, 4)))), last: thisYear + 1,
   };
 }
 

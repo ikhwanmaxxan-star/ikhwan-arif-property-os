@@ -8,8 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "typecheck": "tsc --noEmit",
-    "test:unit": "node --test --experimental-strip-types tests/calc.test.mjs",
-    "test:e2e": "node tests/e2e.mjs"
+    "test:unit": "node --test --experimental-strip-types tests/calc.test.mjs tests/returns.test.mjs",
+    "test:e2e": "node tests/e2e.mjs && node tests/returns.e2e.mjs && node tests/restore.mjs && node tests/rollback.mjs"
   },
   "dependencies": {
     "@fontsource-variable/archivo": "^5",

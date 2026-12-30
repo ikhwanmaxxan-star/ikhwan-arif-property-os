@@ -1,5 +1,7 @@
 # System audit (Phase 00)
 
+> Findings are as of Phase 00. Notes marked **Phase 01** are done on the working branch and not live yet.
+
 Done on 30 December 2026 from the code, the live database structure and a local load test. No feature and no database structure was changed. The repository is public, so company figures are left out.
 
 ## 1. Technology
@@ -30,13 +32,13 @@ Centralised in `src/lib/calc.ts` and shared by the dashboard, projects, calculat
 ## 5. Findings
 | # | Level | Finding | Phase |
 |---|---|---|---|
-| 1 | High | ROI divides by money paid out, without the owner's net price. OS 2.0 asks for profit over total project cost, which gives a much lower figure. One definition must be chosen. | 01 |
+| 1 | High | ROI divides by money paid out, without the owner's net price. OS 2.0 asks for profit over total project cost, which gives a much lower figure. One definition must be chosen. **Phase 01:** both are shown, each with its formula. | 01 |
 | 2 | High | No company cash balance. The cash book leaves out project spending and has no opening balance, so it cannot answer "how much money do we have?" | 04 |
 | 3 | High | No history. Changing a price, budget or expense replaces the old figure, so the original plan and the reason profit fell are lost. | 03, 06 |
-| 4 | High | The free database plan has no automatic daily backups. The Excel and ZIP downloads are made by hand. | Before 01 |
-| 5 | High | Deleting a project also deletes its expenses and issued vouchers, though vouchers exist for audit. | 01 or 03 |
+| 4 | High | The free database plan has no automatic daily backups. The Excel and ZIP downloads are made by hand. **Phase 01:** a full backup and a tested restore exist, still started by hand. | Before 01 |
+| 5 | High | Deleting a project also deletes its expenses and issued vouchers, though vouchers exist for audit. **Phase 01:** financial records can no longer be deleted; projects are archived. | 01 or 03 |
 | 6 | Medium | Rows belong to a user, not to the company (section 3). | 06 |
-| 7 | Medium | The same cost can be recorded in a project and in Finance, for example loan interest, tax or advertising. Nothing warns about it. | 01 |
+| 7 | Medium | The same cost can be recorded in a project and in Finance, for example loan interest, tax or advertising. Nothing warns about it. **Phase 01:** the app now warns before saving and lists older pairs. | 01 |
 | 8 | Medium | The dashboard warns 60 days before an agreement ends, but the nightly phone message does not mention it. | 08 |
 | 9 | Medium | The Reminders page has no paging. With 7,200 missing receipts it was 10 MB. | 02 |
 | 10 | Medium | Project photos and videos share the free plan's small file storage. One hundred projects will not fit. | Before growth |
@@ -63,7 +65,7 @@ One hundred projects are workable in the present design. Reminders and file stor
 One visual language, phone and desktop layouts, keyboard focus, reduced motion and reduced transparency are handled. The browser test checks that no screen is wider than a phone. The phone bar already holds seven items, so new modules need grouping instead of more tabs.
 
 ## 8. Tests
-30 unit tests and 38 browser checks cover the main flows, and the screens are also measured in WebKit. Not covered: automatic runs on each push, restoring from a backup, several users at once, and speed on real phones.
+30 unit tests and 38 browser checks cover the main flows, and the screens are also measured in WebKit. Not covered at the time: automatic runs on each push, restoring from a backup (covered since Phase 01), several users at once, and speed on real phones.
 
 ## 9. View by role
 | Role | Today |

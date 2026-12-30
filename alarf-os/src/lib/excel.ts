@@ -1,6 +1,7 @@
 import type { SheetData } from "write-excel-file/universal-single-thread";
 import { budget, daysToSell, money, totals } from "./calc.ts";
-import type { Doc, Expense, Media, Owner, Payslip, Project, Settings, Staff, Voucher } from "./types";
+import { PROFIT_NAME, position } from "./returns.ts";
+import type { Doc, Expense, Media, Owner, Payslip, Project, SaleMoney, Settings, Staff, Voucher } from "./types";
 import { monthName, ps, type Line } from "./payslip.ts";
 import { TAX, ledger, yearOf, type Entry } from "./finance.ts";
 import { en } from "./words.ts";
@@ -26,12 +27,12 @@ function table<T>(sheet: string, cols: Col<T>[], rows: T[]) {
   };
 }
 
-export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; on: string };
+export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; sale: SaleMoney[]; on: string };
 const lines = (list: Line[]) => list.map((l) => `${en(l.label)}: ${l.amount.toFixed(2)}`).join("; ");
 
 /** Every record in the app, one sheet for each kind. Photos and files themselves are not in it. */
-export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, on }: Records) {
-  const t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
+export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, on }: Records) {
+  const at = new Map(projects.map((p) => [p.id, position(p, on)])), x = (p: Project) => at.get(p.id)!, t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
   const no = (x: { project_id: string }) => of.get(x.project_id)?.no, name = (x: { project_id: string }) => of.get(x.project_id)?.name;
   const facts: [string, string | number | null, Kind][] = [
     ["Company", s.company, "text"], ["SSM no.", s.ssm, "text"], ["Address", s.address, "text"], ["Phone", s.phone, "text"], ["Social media account", s.handle, "text"], ["Bank", s.bank_name, "text"], ["Bank account no.", s.bank_account, "text"], ["Date of this file", on, "date"],
@@ -45,11 +46,13 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
       ["Owner's net price (RM)", 16, "rm", (p) => p.deal_price], ["Total spent / capital (RM)", 16, "rm", (p) => money(p).capital], ["Paid early to the owner, taken off the net price (RM)", 20, "rm", (p) => p.advance], ["Lowest sale price without a loss (RM)", 18, "rm", (p) => money(p).floor],
       ["Target price (RM)", 16, "rm", (p) => p.target_price], ["Sale price (RM)", 16, "rm", (p) => p.sale_price], ["Actual profit (RM)", 16, "rm", (p) => (p.status === "Terjual" ? money(p).profit : null)], ["Actual ROI", 10, "pct", (p) => (p.status === "Terjual" ? money(p).roi : null)], ["Estimated profit (RM)", 16, "rm", (p) => (p.status === "Terjual" ? null : money(p).profit)],
       ["Renovation budget (RM)", 16, "rm", (p) => p.reno_budget], ["Renovation spending (RM)", 16, "rm", (p) => p.reno_spent], ["Renovation budget left (RM)", 16, "rm", (p) => budget(p)?.left],
-      ["Expected agent fees (RM)", 16, "rm", (p) => p.agent_fee], ["Expected lawyer fees, S&P (RM)", 16, "rm", (p) => p.snp_fee], ["Expected lawyer fees, agreement and PA (RM)", 20, "rm", (p) => p.mutual_fee], ["Expected costs not paid yet (RM)", 16, "rm", (p) => money(p).toPay],
+      ["Expected agent fees (RM)", 16, "rm", (p) => p.agent_fee], ["Expected lawyer fees, S&P (RM)", 16, "rm", (p) => p.snp_fee], ["Expected lawyer fees, agreement and PA (RM)", 20, "rm", (p) => p.mutual_fee], ["Outstanding costs, not paid yet (RM)", 16, "rm", (p) => money(p).outstanding],
+      ["Profit stage", 20, "text", (p) => PROFIT_NAME[x(p).stage]], ["Total project cost (RM)", 16, "rm", (p) => x(p).totalCost], ["Al-Arf capital needed in total (RM)", 16, "rm", (p) => x(p).capitalNeeded], ["ROI on total project cost", 12, "pct", (p) => x(p).returnOnCost], ["Profit margin", 10, "pct", (p) => x(p).margin], ["Simple annualised return", 12, "pct", (p) => x(p).annualised], ["Average profit per month (RM)", 16, "rm", (p) => x(p).perMonth],
+      ["Cash received (RM)", 16, "rm", (p) => x(p).received], ["Still to come from the buyer (RM)", 16, "rm", (p) => x(p).toCome], ["Paid to the owner from the sale (RM)", 16, "rm", (p) => x(p).settled], ["Still owed to the owner (RM)", 16, "rm", (p) => x(p).ownerDue], ["Closed on", 12, "date", (p) => p.closed_on], ["Archived", 10, "text", (p) => (p.archived_at ? "Yes" : null)],
       ["Deal date", 12, "date", (p) => p.deal_date], ["Renovation finished", 12, "date", (p) => p.ready_date], ["Advertised from", 12, "date", (p) => p.listed_date], ["Sold on", 12, "date", (p) => p.sold_date], ["Days to sell", 10, "count", (p) => daysToSell(p)], ["Days from signing", 10, "count", (p) => daysToSell(p, "signed")], ["SPA", 12, "date", (p) => p.spa_date], ["Loan approved", 12, "date", (p) => p.loan_date], ["Money received", 12, "date", (p) => p.paid_date], ["Agreement signed", 12, "date", (p) => p.agreement_signed], ["PA signed", 12, "date", (p) => p.poa_signed], ["Agreement ends", 12, "date", (p) => p.agreement_end], ["PA ends", 12, "date", (p) => p.poa_end], ["Notes", 40, "text", (p) => p.notes],
     ], list),
     table<Expense>("Expenses", [
-      ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Date", 12, "date", (e) => e.spent_on], ["Category", 24, "text", (e) => en(e.category)], ["Amount (RM)", 16, "rm", (e) => e.amount], ["Paid to", 28, "text", (e) => e.paid_to], ["Taken off net price", 12, "text", (e) => (e.advance ? "Yes" : null)], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Notes", 40, "text", (e) => e.notes],
+      ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Date", 12, "date", (e) => e.spent_on], ["Category", 24, "text", (e) => en(e.category)], ["Amount (RM)", 16, "rm", (e) => (e.voided_at ? null : e.refund ? -e.amount : e.amount)], ["Status", 11, "text", (e) => (e.voided_at ? "Cancelled" : e.refund ? "Refund" : "Valid")], ["Original amount if cancelled (RM)", 16, "rm", (e) => (e.voided_at ? e.amount : null)], ["Reason for cancelling", 28, "text", (e) => e.void_reason], ["Paid to", 28, "text", (e) => e.paid_to], ["Taken off net price", 12, "text", (e) => (e.advance ? "Yes" : null)], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Notes", 40, "text", (e) => e.notes],
     ], [...expenses].sort((a, b) => (no(a) ?? 0) - (no(b) ?? 0) || a.spent_on.localeCompare(b.spent_on))),
     table<Voucher>("Vouchers", [
       ["Voucher no.", 12, "text", (v) => pv(v.no)], ["Payment date", 13, "date", (v) => v.paid_on], ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Paid to", 28, "text", (v) => v.payee], ["Amount (RM)", 16, "rm", (v) => (v.voided_at ? null : v.amount)], ["Status", 10, "text", (v) => (v.voided_at ? "Cancelled" : "Valid")], ["Original amount of cancelled voucher (RM)", 16, "rm", (v) => (v.voided_at ? v.amount : null)], ["Reason for cancelling", 28, "text", (v) => v.void_reason],
@@ -63,8 +66,11 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
       ["Other earnings", 36, "text", (x) => lines(x.earnings)], ["Deduction details", 44, "text", (x) => lines(x.deductions)], ["Employer contributions", 44, "text", (x) => lines(x.employer)], ["Payment method", 15, "text", (x) => en(x.method)], ["Reference no.", 20, "text", (x) => x.reference], ["Reason for cancelling", 28, "text", (x) => x.void_reason],
     ], [...payslips].sort((a, b) => a.no - b.no)),
     table<Entry>("Finance", [
-      ["Date", 12, "date", (e) => e.on_date], ["Financial year", 11, "count", (e) => yearOf(e.on_date, s.fy_start)], ["Group", 18, "text", (e) => ledger(e.ledger).group], ["Ledger", 34, "text", (e) => e.ledger], ["Money in (RM)", 16, "rm", (e) => (ledger(e.ledger).flow === "in" ? e.amount : null)], ["Money out (RM)", 16, "rm", (e) => (ledger(e.ledger).flow === "out" ? e.amount : null)], ["For tax", 24, "text", (e) => e.tax && TAX[e.tax].name],
+      ["Date", 12, "date", (e) => e.on_date], ["Financial year", 11, "count", (e) => yearOf(e.on_date, s.fy_start)], ["Group", 18, "text", (e) => ledger(e.ledger).group], ["Ledger", 34, "text", (e) => e.ledger], ["Money in (RM)", 16, "rm", (e) => (!e.voided_at && ledger(e.ledger).flow === "in" ? e.amount : null)], ["Money out (RM)", 16, "rm", (e) => (!e.voided_at && ledger(e.ledger).flow === "out" ? e.amount : null)], ["Status", 11, "text", (e) => (e.voided_at ? "Cancelled" : "Valid")], ["Original amount if cancelled (RM)", 16, "rm", (e) => (e.voided_at ? e.amount : null)], ["Reason for cancelling", 28, "text", (e) => e.void_reason], ["For tax", 24, "text", (e) => e.tax && TAX[e.tax].name],
       ["Received from or paid to", 28, "text", (e) => e.party], ["Bank or cash", 10, "text", (e) => e.account], ["Reference no.", 20, "text", (e) => e.reference], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Details", 40, "text", (e) => e.notes],
     ], [...entries].sort((a, b) => a.on_date.localeCompare(b.on_date))),
+    table<SaleMoney>("Sale money", [
+      ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Date", 12, "date", (m) => m.on_date], ["Type", 24, "text", (m) => ({ in: "Received from the buyer", refund: "Returned to the buyer", owner: "Paid to the owner" })[m.kind]], ["Amount (RM)", 16, "rm", (m) => (m.voided_at ? null : m.amount)], ["Status", 11, "text", (m) => (m.voided_at ? "Cancelled" : "Valid")], ["Original amount if cancelled (RM)", 16, "rm", (m) => (m.voided_at ? m.amount : null)], ["Reason for cancelling", 28, "text", (m) => m.void_reason], ["Reference no.", 20, "text", (m) => m.reference], ["Has slip", 9, "text", (m) => (m.receipt_path ? "Yes" : "No")], ["Notes", 40, "text", (m) => m.notes],
+    ], [...sale].sort((a, b) => (no(a) ?? 0) - (no(b) ?? 0) || a.on_date.localeCompare(b.on_date))),
   ];
 }

@@ -5,7 +5,7 @@ import { monthName, monthsBack } from "./payslip.ts";
 import { count, en } from "./words.ts";
 
 export type ReminderData = {
-  phone: string | null; today: boolean;
+  phone: string | null; backup?: string | null; today: boolean;
   projects: { id: string; no: number; name: string }[];
   expenses: { id: string; project_id: string; no: number; category: string; spent_on: string; amount: number }[];
   entries: { id: string; ledger: string; on_date: string; amount: number }[];
@@ -29,6 +29,7 @@ export function reminders(d: ReminderData, now: string): Group[] {
       return paid && days(paid, now) > 31 ? [{ title: l.name, note: `Last instalment recorded on ${day(paid)}`, href: "/kewangan" }] : [];
     }) },
     { name: "Payslips to make", one: "payslip", many: "payslips", items: d.staff.flatMap((s) => due.filter((m) => s.since.slice(0, 7) <= m.slice(0, 7) && !s.months.some((x) => x.slice(0, 7) === m.slice(0, 7))).map((m) => ({ title: s.name, note: monthName(m), href: "/staf" }))) },
+    { name: "Backup", one: "backup", many: "backups", items: d.backup === undefined || (d.backup && days(d.backup.slice(0, 10), now) <= 7) ? [] : [{ title: "Make a full backup", note: d.backup ? `Last one on ${day(d.backup.slice(0, 10))}` : "None made yet", href: "/tetapan" }] },
     { name: "Details to fill in", one: "detail", many: "details", items: [
       ...d.projects.map((p) => ({ title: `Target price of Project ${p.no}`, note: p.name, href: `/projek/${p.id}/edit` })),
       ...(d.phone ? [] : [{ title: "Your phone number", note: "Without it, sale pages have no WhatsApp button", href: "/tetapan" }]),

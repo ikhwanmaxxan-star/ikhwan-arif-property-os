@@ -1,8 +1,8 @@
 /** Company income, costs and financing, and how each counts for tax. The tests run it directly, so imports name the file in full. */
-import { money, type Money } from "./calc.ts";
+import { money, recordedProfit, type Money } from "./calc.ts";
 
 export type Tax = "full" | "half" | "check" | "asset" | "none";
-export type Entry = { id: string; on_date: string; ledger: string; amount: number; tax: Tax | null; account: "Bank" | "Cash"; party: string | null; reference: string | null; notes: string | null; receipt_path: string | null; receipt?: string };
+export type Entry = { id: string; on_date: string; ledger: string; amount: number; tax: Tax | null; account: "Bank" | "Cash"; party: string | null; reference: string | null; notes: string | null; receipt_path: string | null; receipt?: string; voided_at?: string | null; void_reason?: string | null };
 type Ledger = { name: string; flow: "in" | "out"; tax: Tax | null; hint?: string };
 
 export const LOAN = "Loan received", REPAY = "Loan repayment", INTEREST = "Loan interest or profit";
@@ -67,9 +67,9 @@ type Slip = { month: string; gross: number; employer: { amount: number }[]; void
 
 export function book(entries: Entry[], houses: House[], slips: Slip[], year: number, start: number) {
   const { from, to } = range(year, start), inside = (d: string | null) => d !== null && d >= from && d <= to;
-  const list = entries.filter((e) => inside(e.on_date)), of = (flow: "in" | "out") => sum(list.filter((e) => ledger(e.ledger).flow === flow).map((e) => e.amount));
+  const shown = entries.filter((e) => inside(e.on_date)), list = shown.filter((e) => !e.voided_at), of = (flow: "in" | "out") => sum(list.filter((e) => ledger(e.ledger).flow === flow).map((e) => e.amount));
   const sold = houses.filter((h) => h.status === "Terjual" && inside(h.sold_date)), paid = slips.filter((s) => !s.voided_at && inside(s.month));
-  const profit = sum(sold.map((h) => money(h).profit ?? 0)), income = sum(list.filter((e) => ledger(e.ledger).group === "Income").map((e) => e.amount)), salaries = sum(paid.flatMap((s) => [s.gross, ...s.employer.map((l) => l.amount)]));
+  const profit = sum(sold.map((h) => recordedProfit(h) ?? 0)), expected = sum(sold.map((h) => money(h).outstanding)), income = sum(list.filter((e) => ledger(e.ledger).group === "Income").map((e) => e.amount)), salaries = sum(paid.flatMap((s) => [s.gross, ...s.employer.map((l) => l.amount)]));
   const costs = (Object.keys(TAX) as Tax[]).map((tax) => {
     const mine = list.filter((e) => e.tax === tax), usual = [...BY.values()].filter((l) => l.tax === tax).map((l) => l.name);
     const rows = [...new Set([...usual, ...mine.map((e) => e.ledger)])].map((name) => ({ name, total: sum(mine.filter((e) => e.ledger === name).map((e) => e.amount)) })), usable = rows.map((r) => Math.min(r.total, LIMIT[r.name] ?? Infinity));
@@ -77,13 +77,13 @@ export function book(entries: Entry[], houses: House[], slips: Slip[], year: num
     return { tax, rows, total, counts: sum([sum(usable) * SHARE[tax]]) };
   });
   const deduct = sum(costs.map((c) => c.counts));
-  return { from, to, list, in: of("in"), out: of("out"), profit, sold: sold.length, income, salaries, costs, deduct, taxable: sum([profit, income, -salaries, -deduct]), waiting: sum(houses.filter((h) => h.status !== "Terjual").map((h) => h.spent)) };
+  return { from, to, expected, list: shown, in: of("in"), out: of("out"), profit, sold: sold.length, income, salaries, costs, deduct, taxable: sum([profit, income, -salaries, -deduct]), waiting: sum(houses.filter((h) => h.status !== "Terjual").map((h) => h.spent)) };
 }
 
 /** Every lender with what is still owed, over all years. Names that differ only in capitals or spaces are one lender. */
 export function loans(entries: Entry[]) {
   const by = new Map<string, { name: string; borrowed: number; repaid: number; interest: number; last: string }>();
-  for (const e of [...entries].sort((a, b) => a.on_date.localeCompare(b.on_date))) {
+  for (const e of entries.filter((x) => !x.voided_at).sort((a, b) => a.on_date.localeCompare(b.on_date))) {
     const k = e.ledger === LOAN ? "borrowed" : e.ledger === REPAY ? "repaid" : e.ledger === INTEREST ? "interest" : null;
     if (!k) continue;
     const name = (e.party ?? "").trim().replace(/\s+/g, " ") || "Lender not named", key = name.toLowerCase(), l = by.get(key) ?? { name, borrowed: 0, repaid: 0, interest: 0, last: "" };

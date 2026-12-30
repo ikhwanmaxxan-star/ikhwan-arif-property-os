@@ -3,7 +3,7 @@
 | Phase | Name | Status |
 |---|---|---|
 | 00 | System Audit | Complete, 30 December 2026 |
-| 01 | Financial Calculation Engine | Not started; needs the ROI decision |
+| 01 | Financial Calculation Engine | Complete on the working branch, 30 December 2026. **Not live**: migrations 15 and 16 are not applied to production |
 | 02 | Property 360 View | Not started |
 | 03 | Project Profitability | Not started |
 | 04 | Cash Flow Forecasting | Not started |
@@ -24,8 +24,14 @@
 - Wrote the five documents in this folder and `CLAUDE.md`.
 - Changed no feature and no database structure.
 
+## Phase 01
+- Full backup, restore script and a rehearsed recovery (`BACKUP_AND_RECOVERY.md`).
+- One engine for returns, stages of profit, capital and cash (`calc.ts`, `returns.ts`).
+- Sale money, closing, refunds, cancelling, archiving, and checks for duplicates.
+- Report: `PHASE_01_REPORT.md`.
+
 ## Decisions waiting for the owner
-1. Which ROI to show (`BUSINESS_RULES.md`, "Open decisions").
+1. When to put Phase 01 live. Make a full copy of the records first.
 2. Automatic backups: a paid database plan, or another arrangement.
 3. Whether other people will sign in, and when.
 4. Whether outside investors are used.

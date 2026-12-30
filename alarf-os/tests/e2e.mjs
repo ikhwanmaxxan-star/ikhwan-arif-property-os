@@ -92,7 +92,7 @@ await page.goto(`${one}?tab=belanja`);
 await press("Record expense"); { const d = page.getByRole("dialog"); await d.getByLabel("Amount").fill("5000"); await d.getByLabel("Category").selectOption("Bayaran kepada owner"); await d.getByLabel("Paid to").fill("Pn. Contoh Satu"); await press("Save expense", d); await d.waitFor({ state: "hidden" }); }
 await said("Taken off the net price"); await said("No renovation budget yet"); await page.getByTestId("spent").getByText("RM49,900").waitFor(); await page.goto(one); await said("RM275,000"); await said("RM105,100");
 await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Edit expense" }).first().click(); await page.getByRole("dialog").getByLabel("This payment").selectOption("tidak"); await press("Save expense", page.getByRole("dialog")); await page.getByRole("dialog").waitFor({ state: "hidden" }); await page.goto(one); await said("RM100,100"); await said("RM329,900");
-await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Delete expense" }).first().click(); await press("Delete", page.getByRole("dialog")); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
+await page.goto(`${one}?tab=belanja`); await page.getByRole("button", { name: "Cancel this expense" }).first().click(); await page.getByRole("dialog").getByLabel("Reason for cancelling").fill("Test only"); await press("Cancel record", page.getByRole("dialog")); await said("Cancelled: Test only"); await page.getByTestId("spent").getByText("RM44,900", { exact: true }).waitFor(); ok("money paid to the owner comes off the net price, or counts as a cost when chosen");
 
 // ------------------------------------------------------------ signing dates
 await page.goto(one); await said("The agreement and PA signing dates are missing");
@@ -118,7 +118,7 @@ const pdf = async (path) => { const r = await ctx.request.get(path); assert.equa
 writeFileSync(`${SHOTS ?? tmp}/voucher.pdf`, await pdf(`/voucher?projek=${one.split("/").pop()}`)); const anon = await fetch(`${APP}/voucher?projek=${one.split("/").pop()}`, { redirect: "manual" }); assert.ok(!anon.ok);
 await page.goto(one); await page.getByText("RM44,900", { exact: true }).first().waitFor(); // vouchers never add to spending
 await page.goto(`${one}?tab=belanja`); const lineOf = page.getByRole("listitem").filter({ hasText: "Kontraktor Contoh" });
-await press("Delete expense", lineOf); await press("Delete", page.getByRole("dialog")); await said("This expense has vouchers");
+await press("Cancel this expense", lineOf); await page.getByRole("dialog").getByLabel("Reason for cancelling").fill("x"); await press("Cancel record", page.getByRole("dialog")); await said("This expense has vouchers"); await press("Close", page.getByRole("dialog"));
 await press("Edit expense", lineOf); await page.getByRole("dialog").getByLabel("Amount").fill("19000"); await press("Save expense", page.getByRole("dialog")); await said("cannot be less than the vouchers"); await press("Close", page.getByRole("dialog"));
 const forbidden = (q, why) => assert.throws(() => execFileSync("psql", ["postgresql://postgres:postgres@127.0.0.1:54322/postgres", "-v", "ON_ERROR_STOP=1", "-Atc", `begin; select set_config('request.jwt.claims', json_build_object('sub', (select user_id from projects limit 1), 'role', 'authenticated')::text, true); set local role authenticated; ${q}; rollback;`], { stdio: "pipe" }), (e) => why.test(e.stderr.toString()));
 forbidden("delete from vouchers", /permission denied/); forbidden("update vouchers set amount = 1", /permission denied/); forbidden("update vouchers set reference = 'x' where no = 3", /already_voided/);
@@ -139,11 +139,11 @@ ok("a payslip adds up, copies last month, keeps the staff details of the day, an
 
 // ------------------------------------------------------------ expected costs
 {
-  const figure = async () => Number((await page.getByText("Estimated profit", { exact: true }).last().locator("xpath=following-sibling::dd").innerText()).replace(/[^\d.−-]/g, "").replace("−", "-"));
+  const figure = async () => Number((await page.getByText("Projected profit", { exact: true }).last().locator("xpath=following-sibling::dd").innerText()).replace(/[^\d.−-]/g, "").replace("−", "-"));
   await page.goto(one); const was = await figure();
   await page.goto(`${one}/edit`); await page.getByLabel("Agent fees").fill("8,000"); await page.getByLabel("Lawyer fees for the S&P").fill("5,000"); await page.getByLabel("Lawyer fees for the mutual agreement and PA").fill("3,000"); await shot("kos-borang", true); await press("Save project"); await page.waitForURL(one);
   // 6,800 of legal fees is already recorded, so 8,000 + 8,000 leaves 8,000 + 1,200 to pay.
-  await said("Less expected costs not paid yet"); await said("RM9,200"); assert.equal(await figure(), was - 9200); await shot("kos", true);
+  await said("Less outstanding costs, not paid yet"); await said("RM9,200"); assert.equal(await figure(), was - 9200); await shot("kos", true);
   await page.goto(`${one}/edit`); for (const l of ["Agent fees", "Lawyer fees for the S&P", "Lawyer fees for the mutual agreement and PA"]) await page.getByLabel(l).fill(""); await press("Save project"); await page.waitForURL(one); assert.equal(await figure(), was);
   ok("expected agent and lawyer fees lower the estimate, less what is already recorded in Expenses");
 }
@@ -248,8 +248,8 @@ await page.goto("/owner"); await page.getByLabel("Search owners").fill("01200000
 await page.goto("/tetapan"); await shot("tetapan");
 const [xl] = await Promise.all([page.waitForEvent("download"), press("Download Excel")]), book = `${SHOTS ?? tmp}/rekod.xlsx`; await xl.saveAs(book); assert.match(xl.suggestedFilename(), /^al-arf-records-\d{4}-\d\d-\d\d\.xlsx$/);
 const xml = (f) => execFileSync("unzip", ["-p", book, `xl/worksheets/${f}.xml`], { maxBuffer: 5e7 }).toString();
-assert.equal((xml("sheet3").match(/<row /g) ?? []).length, 1204); assert.equal((xml("sheet2").match(/<row /g) ?? []).length, 5);
-const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.ok(!signedOut.ok && !signedOut.headers.get("content-type")?.includes("spreadsheet")); ok("the Excel file holds every project and all 1,203 expenses, and needs a login");
+assert.equal((xml("sheet3").match(/<row /g) ?? []).length, 1205); assert.equal((xml("sheet2").match(/<row /g) ?? []).length, 5);
+const signedOut = await fetch(`${APP}/eksport`, { redirect: "manual" }); assert.ok(!signedOut.ok && !signedOut.headers.get("content-type")?.includes("spreadsheet")); ok("the Excel file holds every project and all 1,204 expenses, the cancelled one included, and needs a login");
 
 {
 // ------------------------------------------------------------ finance
@@ -264,7 +264,7 @@ const taxable = Number(sql(`select sum(sale_price - greatest(deal_price, advance
 await page.getByRole("link", { name: "Financing" }).click(); await block("Bank Contoh").getByText("98,000").waitFor(); await shot("kewangan-pinjaman");
 await page.goto("/tetapan"); await page.getByLabel("Financial year starts in").selectOption("October"); await press("Save settings"); await said("Settings saved"); await page.goto("/kewangan?tahun=2026"); await said("1 Oct 2025 to 30 Sep 2026"); sql("update settings set fy_start = 1");
 const paper = sql("select receipt_path from entries where receipt_path is not null"); await page.goto("/kewangan?tahun=2026"); const [zip] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: /Download files \(1/ }).click()]); assert.match(zip.suggestedFilename(), /^al-arf-finance-2026-/);
-const rent = page.getByRole("listitem").filter({ hasText: "Rental for premises" }); await rent.getByRole("button", { name: "Delete entry" }).click(); await press("Delete", page.getByRole("dialog")); await said("Entry deleted"); assert.equal(sql(`select count(*) from storage.objects where name = '${paper}'`), "0");
+const rent = page.getByRole("listitem").filter({ hasText: "Rental for premises" }); await rent.getByRole("button", { name: "Cancel this entry" }).click(); await slot.getByLabel("Reason for cancelling").fill("Wrong month"); await press("Cancel record", slot); await said("Cancelled: Wrong month"); assert.equal(sql(`select count(*) from storage.objects where name = '${paper}'`), "1");
 ok("finance entries are sorted for tax, a loan instalment is split, and the balance adds up");
 }
 
@@ -291,7 +291,7 @@ ok("finance entries are sorted for tax, a loan instalment is split, and the bala
     assert.match(got[0].headers.authorization, /^vapid t=.+, k=.+/); assert.equal(text.title, "Records to complete"); assert.match(text.body, /receipt/); assert.doesNotMatch(text.body, /RM/); assert.equal(text.url, "/peringatan");
     const cdp = await c2.newCDPSession(p2); let reg; cdp.on("ServiceWorker.workerRegistrationUpdated", (e) => { reg = e.registrations[0]?.registrationId ?? reg; }); await cdp.send("ServiceWorker.enable"); for (let i = 0; i < 50 && !reg; i++) await p2.waitForTimeout(50);
     await cdp.send("ServiceWorker.deliverPushMessage", { origin: APP, registrationId: reg, data: JSON.stringify(text) }); let shown = []; for (let i = 0; i < 50 && !shown.length; i++) { await p2.waitForTimeout(50); shown = await p2.evaluate(async () => (await (await navigator.serviceWorker.ready).getNotifications()).map((n) => `${n.title}|${n.body}|${n.data.url}`)); } assert.deepEqual(shown, [`${text.title}|${text.body}|/peringatan`]);
-    if (SHOTS) await p2.screenshot({ path: `${SHOTS}/peringatan.png`, fullPage: true });
+    if (SHOTS) await p2.screenshot({ path: `${SHOTS}/peringatan.png` });
     answer = 410; assert.deepEqual(await send(true), { sent: 0, failed: 0, gone: 1 }); assert.equal(sql("select count(*) from push_devices"), "0"); assert.equal(sql("select schedule from cron.job where jobname = 'nightly reminder'"), "0 14 * * *");
     await full.close(); server.close(); ok("the nightly message reaches a phone encrypted, shows there, and a phone that left is forgotten");
   }
@@ -372,13 +372,12 @@ sql("delete from media where id not in (select distinct on (path, kind) id from 
 page = desk; ok("nothing is wider than a phone screen, even with long names and 30 photos a side");
 
 // ------------------------------------------------------------ privacy and deleting
-for (const t of ["push_devices", "entries", "listings", "projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
+for (const t of ["push_devices", "entries", "listings", "projects", "owners", "documents", "vouchers", "voucher_counter", "staff", "payslips", "expenses", "project_summary", "sale_money", "duplicate_reviews"]) { const r = await fetch(`${API}/rest/v1/${t}?select=*`, { headers: { apikey: KEY } }); assert.ok(!r.ok, `${t} is readable without signing in`); }
 assert.ok(!(await fetch(receipt.replace(/\/object\/sign\/(.*)\?.*/, "/object/public/$1"))).ok); ok("nothing can be read without signing in");
-assert.equal(sql("select count(*) from storage.objects"), "8");
-if (process.env.KEEP) { await browser.close(); console.log("All good."); process.exit(); }
-await page.goto(one); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300);
-assert.equal(sql("select count(*) from storage.objects where name not like '%/logo/%'"), "0"); assert.equal(sql("select count(*) from storage.objects"), "1"); assert.equal(sql("select count(*) from owners"), "1"); assert.equal(sql("select (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "0:3"); ok("deleting a project removes its files and keeps the owner");
-await page.goto(one); await said("Page not found");
+assert.equal(sql("select count(*) from storage.objects"), "9");
+await page.goto(one); assert.equal(await page.getByRole("button", { name: "Delete project" }).count(), 0); await press("Archive project"); await press("Archive", page.getByRole("dialog")); await said("This project is archived"); await page.goto("/projek"); assert.equal(await page.getByRole("link", { name: /Project 1(?!\d)/ }).count(), 0); await page.getByRole("link", { name: /^Archived/ }).click(); await page.getByRole("link", { name: /Project 1 · Archived/ }).waitFor();
+await page.goto(one); await press("Restore project"); await page.getByRole("button", { name: "Archive project" }).waitFor(); assert.equal(sql("select (select count(*) from storage.objects) || ':' || (select count(*) from vouchers) || ':' || (select last from voucher_counter)"), "9:3:3"); ok("a project with records is archived and restored, never deleted, and keeps its files");
+{ const uid = sql("select id from auth.users limit 1"), empty = sql(`insert into projects (user_id, no, name, status, deal_price) values ('${uid}', null, 'Projek tersilap', 'Deal', 1000) returning id`).split("\n")[0]; await page.goto(`/projek/${empty}`); await press("Delete project"); await press("Delete", page.getByRole("dialog")); await page.waitForURL(/\/projek$/); await page.waitForTimeout(300); assert.equal(sql(`select count(*) from projects where id = '${empty}'`), "0"); await page.goto(`/projek/${empty}`); await said("Page not found"); ok("a mistaken project with no records can still be deleted"); }
 await page.goto("/tetapan"); await press("Log out"); await page.waitForURL(/\/login/); await page.getByLabel("Email").fill("owner@example.com"); await page.getByLabel("Password").fill("salah-salah-1"); await page.getByLabel("Show characters").click(); assert.equal(await page.getByLabel("Password").getAttribute("type"), "text"); await page.getByLabel("Hide characters").click(); await press("Log in"); await said("Wrong email or password");
 await page.getByLabel("Password").fill("kata-laluan-1"); await press("Log in"); await page.getByRole("heading", { name: "Dashboard" }).waitFor(); await page.getByRole("region", { name: "About the company" }).getByText("Fully owned by Ahmad Ikhwan Arif").waitFor(); ok("sign out and in; the company headline names the owner");
 

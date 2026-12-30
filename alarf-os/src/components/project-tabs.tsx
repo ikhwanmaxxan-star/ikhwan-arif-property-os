@@ -2,58 +2,64 @@
 
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ExternalLink, FileText, ImagePlus, Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
+import { ExternalLink, FileText, ImagePlus, Archive, ArchiveRestore, Paperclip, Pencil, Plus, Trash2, Upload } from "lucide-react";
 import { Compare } from "./compare";
 import { CATEGORIES, DOCS, OWNER_PAY, day, readRM, rm, today, videoEmbed } from "@/lib/calc";
+import { fromExpense, type Item } from "@/lib/duplicates";
 import { removeFiles, upload } from "@/lib/files";
 import { createClient } from "@/lib/supabase/client";
 import type { Doc, Expense, Media } from "@/lib/types";
 import { en } from "@/lib/words";
-import { Confirm, Dialog, Field, Money, ok, useSave } from "./ui";
+import { AlikeWarning, keepBoth, lookAlike } from "./duplicates";
+import { CancelRecord, Confirm, Dialog, Field, Money, ok, useSave } from "./ui";
 
 /* ------------------------------------------------------------------ expenses */
 function ExpenseForm({ projectId, e, close }: { projectId: string; e?: Expense; close: () => void }) {
-  const { busy, run } = useSave(), [cat, setCat] = useState(e?.category ?? CATEGORIES[0]);
+  const { busy, run } = useSave(), [cat, setCat] = useState(e?.category ?? CATEGORIES[0]), [refund, setRefund] = useState(e?.refund ?? false), [found, setFound] = useState<Item[]>([]);
   return (
-    <form className="grid gap-4 sm:grid-cols-2" onSubmit={(ev) => {
+    <form className="grid gap-4 sm:grid-cols-2" onChange={() => found.length && setFound([])} onSubmit={(ev) => {
       ev.preventDefault();
       const f = new FormData(ev.currentTarget), text = (k: string) => String(f.get(k) ?? "").trim() || null, file = f.get("receipt") as File;
       run(async () => {
         const amount = readRM(text("amount") ?? "");
         if (!amount) throw new Error("The amount is not valid. Example: 1,250.50");
+        const mine = fromExpense({ id: e?.id ?? "", amount, spent_on: text("spent_on")!, paid_to: text("paid_to"), category: cat, project_id: projectId }), changed = !e || amount !== e.amount || text("spent_on") !== e.spent_on || cat !== e.category || refund !== e.refund;
+        if (!refund && changed && !found.length) { const seen = await lookAlike(mine); if (seen.length) { setFound(seen); return false; } }
         const receipt = file?.size ? await upload(file, projectId) : null;
-        const row = { project_id: projectId, spent_on: text("spent_on"), category: cat, amount, advance: cat === OWNER_PAY && text("advance") === "ya", paid_to: text("paid_to"), notes: text("notes"), ...(receipt ? { receipt_path: receipt } : {}) };
+        const row = { refund, project_id: projectId, spent_on: text("spent_on"), category: cat, amount, advance: cat === OWNER_PAY && text("advance") === "ya", paid_to: text("paid_to"), notes: text("notes"), ...(receipt ? { receipt_path: receipt } : {}) };
         const db = createClient();
-        try { await ok(e ? db.from("expenses").update(row).eq("id", e.id) : db.from("expenses").insert(row)); }
+        let id = ""; try { id = (await ok(e ? db.from("expenses").update(row).eq("id", e.id).select("id").single() : db.from("expenses").insert(row).select("id").single()))!.id; }
         catch (x) { await removeFiles([receipt]); throw x; }
         if (receipt && e?.receipt_path) await removeFiles([e.receipt_path]);
+        if (found.length) await keepBoth(id, found);
       }, e ? "Expense updated" : "Expense recorded", close);
     }}>
       <Field label="Amount"><Money name="amount" required autoFocus defaultValue={e?.amount} /></Field>
       <Field label="Date"><input type="date" name="spent_on" required defaultValue={e?.spent_on ?? today()} className="field" /></Field>
       <Field label="Category"><select value={cat} onChange={(ev) => setCat(ev.target.value)} className="field">{CATEGORIES.map((c) => <option key={c} value={c}>{en(c)}</option>)}</select></Field>
-      <Field label="Paid to"><input name="paid_to" maxLength={160} defaultValue={e?.paid_to ?? ""} className="field" /></Field>
+      <Field label={refund ? "Received from" : "Paid to"}><input name="paid_to" maxLength={160} defaultValue={e?.paid_to ?? ""} className="field" /></Field>
       {cat === OWNER_PAY && <Field label="This payment" hint="Choose what the agreement says" className="sm:col-span-2"><select name="advance" defaultValue={e && !e.advance ? "tidak" : "ya"} className="field"><option value="ya">Taken off the net price</option><option value="tidak">An extra cost, the net price stays the same</option></select></Field>}
+      <Field label="Type" hint={refund ? "Money a supplier or contractor gave back. It lowers this project's costs" : undefined} className="sm:col-span-2"><select value={refund ? "refund" : "paid"} onChange={(ev) => setRefund(ev.target.value === "refund")} className="field"><option value="paid">Money paid out</option><option value="refund">Refund, money returned to Al-Arf</option></select></Field>
       <Field label="Notes" className="sm:col-span-2"><input name="notes" maxLength={1000} defaultValue={e?.notes ?? ""} className="field" /></Field>
       <Field label="Receipt" hint={e?.receipt_path ? "Choose a new file to replace the current receipt" : "Photo or PDF"} className="sm:col-span-2"><input type="file" name="receipt" accept="image/jpeg,image/png,image/webp,application/pdf" className="field text-sm!" /></Field>
-      <button className="btn btn-main sm:col-span-2" disabled={busy}>{busy ? "Saving…" : "Save expense"}</button>
+      {found.length > 0 && <AlikeWarning found={found} />}
+      <button className="btn btn-main sm:col-span-2" disabled={busy}>{busy ? "Saving…" : found.length ? "Save anyway" : "Save expense"}</button>
     </form>
   );
 }
 
-export function Expenses({ projectId, list, total }: { projectId: string; list: Expense[]; total: number }) {
-  const { busy, run } = useSave();
+export function Expenses({ projectId, list, total, locked }: { projectId: string; list: Expense[]; total: number; locked: boolean }) {
   return (
     <section>
       <div className="mb-3 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Total you have paid out</p><p data-testid="spent" className="figure mt-2 text-4xl">{rm(total)}</p></div>
-        <Dialog title="Record expense" button={<><Plus className="size-4" />Record expense</>} className="btn btn-main">{(close) => <ExpenseForm projectId={projectId} close={close} />}</Dialog></div>
+        {locked ? <p className="text-sm text-dim">This project is closed. Reopen it to change its expenses.</p> : <Dialog title="Record expense" button={<><Plus className="size-4" />Record expense</>} className="btn btn-main">{(close) => <ExpenseForm projectId={projectId} close={close} />}</Dialog>}</div>
       {list.length ? <ul className="panel divide-y divide-line px-4">{list.map((e) => (
         <li key={e.id} className="flex items-center gap-2 py-3">
-          <div className="min-w-0 flex-1"><p className="font-medium">{en(e.category)}{e.paid_to && <span className="font-normal text-dim"> · {e.paid_to}</span>}</p><p className="text-sm break-words text-dim">{[day(e.spent_on), e.advance && "Taken off the net price", e.notes].filter(Boolean).join(" · ")}</p>
+          <div className="min-w-0 flex-1"><p className={e.voided_at ? "text-dim line-through" : "font-medium"}>{en(e.category)}{e.paid_to && <span className="font-normal text-dim"> · {e.paid_to}</span>}</p><p className="text-sm break-words text-dim">{e.voided_at ? `Cancelled: ${e.void_reason}` : [day(e.spent_on), e.refund && "Refund", e.advance && "Taken off the net price", e.notes].filter(Boolean).join(" · ")}</p>
             {e.receipt && <a href={e.receipt} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-sm underline underline-offset-4"><Paperclip className="size-3.5" />View receipt</a>}</div>
-          <p className="num font-semibold">{rm(e.amount)}</p>
-          <div className="-mr-2 flex"><Dialog title="Edit expense" button={<Pencil className="size-4" />} label="Edit expense" className="btn btn-icon">{(close) => <ExpenseForm projectId={projectId} e={e} close={close} />}</Dialog>
-            <Confirm title="Delete this expense?" text={`${en(e.category)}, ${rm(e.amount)}. Its receipt will be deleted too.`} label="Delete expense" className="btn btn-icon" busy={busy} button={<Trash2 className="size-4" />} action={() => run(async () => { await ok(createClient().from("expenses").delete().eq("id", e.id)); await removeFiles([e.receipt_path]); }, "Expense deleted")} /></div>
+          <p className={`num font-semibold ${e.voided_at ? "text-dim line-through" : e.refund ? "text-good" : ""}`}>{e.refund && "−"}{rm(e.amount)}</p>
+          {!e.voided_at && !locked && <div className="-mr-2 flex"><Dialog title="Edit expense" button={<Pencil className="size-4" />} label="Edit expense" className="btn btn-icon">{(close) => <ExpenseForm projectId={projectId} e={e} close={close} />}</Dialog>
+            <CancelRecord table="expenses" id={e.id} what={`${en(e.category)}, ${rm(e.amount)}`} label="Cancel this expense" /></div>}
         </li>))}</ul> : <p className="panel px-5 py-10 text-center text-dim">No expenses recorded for this project yet.</p>}
     </section>
   );
@@ -150,7 +156,17 @@ export function Documents({ projectId, list }: { projectId: string; list: Doc[] 
   );
 }
 
-export function DeleteProject({ id, name, files }: { id: string; name: string; files: (string | null)[] }) {
-  const { busy, run } = useSave(), router = useRouter();
-  return <Confirm title="Delete this project?" text={`${name}. All of its expenses, receipts, vouchers, photos, videos and documents will be lost and cannot be recovered. The owner's record is kept.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Delete project</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Project deleted")} />;
+/** Puts a project away without losing anything. Only one with no financial record at all can be deleted. */
+export function PutAway({ id, name, archived, empty, files }: { id: string; name: string; archived: boolean; empty: boolean; files: (string | null)[] }) {
+  const { busy, run } = useSave(), router = useRouter(), set = (at: string | null) => ok(createClient().from("projects").update({ archived_at: at }).eq("id", id).select("id").single());
+  return (
+    <section><h2 className="mb-2 text-xl font-semibold">{archived ? "Archived project" : "Put this project away"}</h2>
+      <p className="mb-4 text-sm text-dim">{archived ? "It is out of the working lists. Its records still count in your profit, Finance and the Excel file." : "Archiving hides it from the working lists and closes its sale page. Its records are kept and still count in your profit."}{!empty && " A project with financial records cannot be deleted."}</p>
+      <div className="flex flex-wrap gap-2">
+        {archived ? <button type="button" className="btn" disabled={busy} onClick={() => run(() => set(null), "Project restored")}><ArchiveRestore className="size-4" />Restore project</button>
+          : <Confirm title="Archive this project?" verb="Archive" text={`${name}. Nothing is deleted, and you can restore it at any time.`} busy={busy} className="btn" button={<><Archive className="size-4" />Archive project</>} action={() => run(() => set(new Date().toISOString()), "Project archived")} />}
+        {empty && <Confirm title="Delete this project?" text={`${name}. Its photos, videos and documents will be lost and cannot be recovered. The owner's record is kept.`} busy={busy} className="btn text-bad" button={<><Trash2 className="size-4" />Delete project</>} action={() => run(async () => { await ok(createClient().from("projects").delete().eq("id", id)); await removeFiles(files); router.push("/projek"); }, "Project deleted")} />}
+      </div>
+    </section>
+  );
 }
