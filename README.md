@@ -11,7 +11,7 @@ Next.js 16, TypeScript, Tailwind CSS 4, shadcn/ui, Supabase (Postgres, Auth, Sto
 
 1. Create a project at supabase.com. The Singapore region is closest to Malaysia.
    `vercel.json` runs the app in Singapore too, so each page does not cross the world to reach the database. Change both together.
-2. Open **SQL Editor** and run every file in `supabase/migrations` **in order**, from `…01_schema` to `…23_grades`.
+2. Open **SQL Editor** and run every file in `supabase/migrations` **in order**, from `…01_schema` to `…24_near`.
    With the CLI instead: `npx supabase link` then `npx supabase db push`.
 3. From the project's API settings, copy the **Project URL** and the **publishable** key. The secret (service role) key is never used by this app.
 
