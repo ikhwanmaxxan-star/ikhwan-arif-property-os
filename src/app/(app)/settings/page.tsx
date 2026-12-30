@@ -30,7 +30,7 @@ export default async function SettingsPage() {
           <div className="flex flex-wrap gap-2"><DemoButton on={!profile.demo_mode} label={profile.demo_mode ? "Switch to Live Mode" : "Turn on Demo Mode"} />{profile.demo_mode && <ClearDemo />}</div>
         </Panel>
         <Panel title="Backup">
-          <p className="mb-4 text-sm text-muted-foreground">Save a copy of your listings, buyers, notes, assistant chats and market data on this device. Do it once a week, and keep the file private because it holds phone numbers. Photos are not included.</p>
+          <p className="mb-4 text-sm text-muted-foreground">Save a copy of your listings, buyers, notes, assistant chats and market data on this device. Do it once a week, and keep the file private because it holds phone numbers. Download backup saves records only. ZIP with photos includes those records, originals, thumbnails and files still attached to submissions. Use a computer for large collections. Pause edits and uploads until the download finishes.</p>
           {profile.demo_mode ? <p className="text-sm">Return to Live Mode to back up your real records.</p> : <BackupButton />}
         </Panel>
         <Panel title="Account"><DetailList items={[["Email", profile.email], [profile.is_owner ? "Owner since" : "Member since", formatDate(profile.created_at)]]} /></Panel>

@@ -32,8 +32,12 @@ export function SubmissionButtons({ id, isNew }: { id: string; isNew: boolean })
   const { pending, run } = useFormAction(), router = useRouter();
   return (
     <div className="flex flex-wrap gap-2">
-      {isNew && <Button disabled={pending} onClick={() => run(() => acceptSubmission(id), (d) => { toast.success(d.listings === 1 ? "Added to your listings" : `${d.listings} listings added`); router.refresh(); })}><Check />Add to my listings</Button>}
-      <ConfirmDelete title={isNew ? "Reject this listing?" : "Delete this record?"} description={isNew ? "The message and its photos will be deleted." : "The listing you added stays in your list."} action={() => deleteSubmission(id)} confirmLabel={isNew ? "Reject" : "Delete"} success={isNew ? "Listing rejected" : "Deleted"} trigger={<Button variant="outline">{isNew ? "Reject" : "Delete"}</Button>} />
+      {isNew && <Button disabled={pending} onClick={() => run(() => acceptSubmission(id), (d) => {
+        toast.success(d.listings === 1 ? "Added to your listings" : `${d.listings} listings added`);
+        if (d.review) toast.warning(`Transferred ${d.moved} photos. Check the submission files and listing before deleting anything.`);
+        router.refresh();
+      })}><Check />Add to my listings</Button>}
+      <ConfirmDelete title={isNew ? "Reject this listing?" : "Delete this record?"} description={isNew ? "The message and its photos will be deleted." : "The listing stays. Any files still attached to this submission will be deleted. Save them first."} action={() => deleteSubmission(id)} confirmLabel={isNew ? "Reject" : "Delete"} success={isNew ? "Listing rejected" : "Deleted"} trigger={<Button variant="outline">{isNew ? "Reject" : "Delete"}</Button>} />
     </div>
   );
 }

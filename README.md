@@ -183,9 +183,7 @@ time or second question) and decides when a person is needed; `assistant_save_tu
 
 ## Backup
 
-**Settings > Backup** saves every real record as one JSON file, read with the owner's own access. It leaves out photo files, the bot and
-submission-link keys, and price estimates, which are worked out again. To put it back, see the top of `scripts/restore-backup.mjs`.
-A new table must be listed in `src/lib/backup.ts` or the app does not compile.
+In **Settings > Backup**, each member can download a records-only JSON or a ZIP with the same records, listing photos, thumbnails and remaining submission files. Keep the export private. See [Recovery](docs/recovery.md) for file verification, exclusions, staging checks and the separate Storage restore. A new table must be listed in `src/lib/backup.ts` or the app does not compile.
 
 ## Adding modules later
 

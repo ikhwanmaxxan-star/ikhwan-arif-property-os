@@ -3,7 +3,7 @@ import type { Database } from "@/lib/database.types";
 
 type Table = keyof Database["public"]["Tables"];
 /** Every table and what puts its rows in a fixed order. A new table does not compile until it is listed here. */
-const TABLES = {
+export const TABLES = {
   users: ["id"], import_jobs: ["id"], properties: ["id"], property_images: ["id"], leads: ["id"], lead_notes: ["id"], lead_activities: ["id"],
   property_lead_relationships: ["id"], follow_up_tasks: ["id"], calendar_events: ["id"], master_listings: ["id"], master_notes: ["id"], master_photos: ["id"],
   master_price_history: ["id"], master_availability_history: ["id"], master_pairs: ["listing_id", "other_id"], listing_sources: ["id"], agents: ["user_id", "phone_key"],

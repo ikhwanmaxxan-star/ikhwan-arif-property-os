@@ -4,7 +4,8 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { checkRows } from "@/lib/import-check";
 import { draftsFromMessage } from "@/lib/import";
-import { IMAGE_BUCKET, MAX_IMAGES } from "@/lib/constants";
+import { takePhotos } from "@/lib/submission-photos";
+import { IMAGE_BUCKET } from "@/lib/constants";
 import { normalizePhone } from "@/lib/format";
 import { createClient, getProfile, requireUser } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
@@ -50,7 +51,7 @@ export async function setSubmissionLink(active: boolean): Promise<Result> {
 }
 
 /** Moves a submission into the Master List, with the permissions the agent ticked. */
-export async function acceptSubmission(id: string): Promise<Result<{ listings: number }>> {
+export async function acceptSubmission(id: string): Promise<Result<{ listings: number; moved: number; review: boolean }>> {
   if (!uuid.safeParse(id).success) return fail("Submission not found.");
   const { supabase, user } = await requireUser();
   if ((await getProfile()).demo_mode) return fail("Return to Live Mode first.");
@@ -79,26 +80,20 @@ export async function acceptSubmission(id: string): Promise<Result<{ listings: n
   if (e) return dbFail("acceptSubmission", e);
   await supabase.from("submissions").update({ import_id: job.data.id }).eq("id", id);
   // Photos only have a clear owner when the message is about one property
-  if (listings.length === 1) await takePhotos(supabase, user.id, id, listings[0].id, s.photos_ok);
+  let photos = { moved: 0, review: true };
+  if (listings.length === 1) {
+    try {
+      photos = await takePhotos(supabase, user.id, id, listings[0].id, s.photos_ok);
+    } catch {
+      // The listing is already saved. Keep the submission available for manual recovery.
+      console.warn("[acceptSubmission] Photo transfer interrupted");
+    }
+  }
   refresh();
-  return { ok: true, data: { listings: listings.length } };
+  return { ok: true, data: { listings: listings.length, ...photos } };
 }
 
 type Client = Awaited<ReturnType<typeof requireUser>>["supabase"];
-async function takePhotos(supabase: Client, user: string, submission: string, listing: string, allowed: boolean) {
-  const bucket = supabase.storage.from(IMAGE_BUCKET), folder = `${user}/submissions/${submission}`;
-  const [{ data: files }, { count }] = await Promise.all([bucket.list(folder), supabase.from("master_photos").select("id", { count: "exact", head: true }).eq("listing_id", listing)]);
-  const names = new Set((files ?? []).map((f) => f.name)), full = [...names].filter((n) => /^\d\.jpg$/.test(n) && names.has(n.replace(".jpg", ".thumb.jpg"))).sort().slice(0, MAX_IMAGES - (count ?? 0));
-  let moved = 0;
-  for (const n of full) {
-    const to = `${user}/${listing}/${crypto.randomUUID()}.jpg`, thumb = to.replace(/\.jpg$/, ".thumb.jpg");
-    const r = await Promise.all([bucket.copy(`${folder}/${n}`, to), bucket.copy(`${folder}/${n.replace(".jpg", ".thumb.jpg")}`, thumb)]);
-    const bad = r.find((x) => x.error)?.error ?? (await supabase.from("master_photos").insert({ listing_id: listing, storage_path: to })).error;
-    if (bad) { console.error("[takePhotos]", bad.message); await bucket.remove([to, thumb]); } else moved++;
-  }
-  if (moved && allowed) await supabase.from("master_listings").update({ photo_permission: "Allowed" }).eq("id", listing);
-  if (moved === full.length) await dropFiles(supabase, folder, [...names]);
-}
 async function dropFiles(supabase: Client, folder: string, names: string[]) {
   if (!names.length) return;
   const { error } = await supabase.storage.from(IMAGE_BUCKET).remove(names.map((n) => `${folder}/${n}`));

@@ -19,8 +19,8 @@ export default async function SubmissionsPage() {
   if (error) throw new Error(error.message);
   const h = await headers(), host = h.get("x-forwarded-host") ?? h.get("host"), url = link.data ? `${h.get("x-forwarded-proto") ?? "http"}://${host}/submit/${link.data.token}` : null;
   const bucket = supabase.storage.from(IMAGE_BUCKET);
-  const photos = new Map(await Promise.all(list.data!.filter((s) => s.status === "New").map(async (s) => {
-    const folder = `${user.id}/submissions/${s.id}`, { data } = await bucket.list(folder), paths = (data ?? []).filter((f) => f.name.endsWith(".thumb.jpg")).map((f) => `${folder}/${f.name}`);
+  const photos = new Map(await Promise.all(list.data!.map(async (s) => {
+    const folder = `${user.id}/submissions/${s.id}`, { data } = await bucket.list(folder), paths = (data ?? []).filter((f) => f.name.endsWith(s.status === "New" ? ".thumb.jpg" : ".jpg")).map((f) => `${folder}/${f.name}`);
     return [s.id, paths.length ? ((await bucket.createSignedUrls(paths, 3600)).data ?? []).flatMap((x) => (x.signedUrl ? [x.signedUrl] : [])) : []] as const;
   })));
   return (
@@ -33,7 +33,15 @@ export default async function SubmissionsPage() {
             <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h2 className="font-semibold break-words">{s.agent_name}</h2><p className="text-sm text-muted-foreground">{[s.agent_phone, s.agency_name, s.agent_ren, formatDateTime(s.created_at)].filter(Boolean).join(", ")}</p></div><StatusBadge value={s.status} /></div>
             <p className="mt-3 max-h-60 overflow-y-auto rounded-lg bg-muted/60 p-3 text-sm break-words whitespace-pre-line">{s.message}</p>
             {s.source_url && <a href={s.source_url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand hover:underline">Original post<ExternalLink className="size-3" /></a>}
-            {(photos.get(s.id)?.length ?? 0) > 0 && <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">{photos.get(s.id)!.map((u, i) => (
+            {s.status === "Accepted" && !!photos.get(s.id)?.length && (
+              <div className="my-3 text-sm">
+                <p className="text-warn">Files remain on this submission. Save them before deleting this record.</p>
+                <div className="flex flex-wrap gap-3">{photos.get(s.id)!.map((url, i) => (
+                  <a className="underline" key={url} href={url} target="_blank" rel="noopener noreferrer">Open file {i + 1}</a>
+                ))}</div>
+              </div>
+            )}
+            {s.status === "New" && (photos.get(s.id)?.length ?? 0) > 0 && <ul className="mt-3 grid grid-cols-4 gap-2 sm:grid-cols-6">{photos.get(s.id)!.map((u, i) => (
               // eslint-disable-next-line @next/next/no-img-element
               <li key={u} className="aspect-[4/3] overflow-hidden rounded-lg border bg-muted"><img src={u} alt={`Photo ${i + 1} from ${s.agent_name}`} className="size-full object-cover" /></li>))}</ul>}
             <p className="mt-3 text-sm text-muted-foreground">Agent allows: {[s.coa_ok && "co-agency", s.ads_ok && "advertising", s.photos_ok && "photos in advertisements"].filter(Boolean).join(", ") || "nothing yet, so ask first"}</p>
