@@ -10,7 +10,7 @@ export const metadata: Metadata = {
   icons: { icon: "/icon.svg", apple: "/icon-192.png" },
   robots: { index: false, follow: false },
 };
-export const viewport: Viewport = { themeColor: "#10234a" };
+export const viewport: Viewport = { themeColor: "#0b5ed6" };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   const jar = await cookies();

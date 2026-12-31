@@ -27,7 +27,7 @@ export const metadata: Metadata = { title: "Dashboard" };
 const greeting = () => { const h = Number(new Intl.DateTimeFormat("en-GB", { hour: "numeric", hourCycle: "h23", timeZone: "Asia/Kuala_Lumpur" }).format(new Date())); return h < 12 ? "Selamat pagi" : h < 14 ? "Selamat tengah hari" : h < 19 ? "Selamat petang" : "Selamat malam"; };
 
 const tile = "group rounded-xl border bg-card p-5 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-brand/40";
-const STATUS = [["Available", "Available", "bg-ok-soft text-ok"], ["Reserved", "Booked", "bg-warn-soft text-warn"], ["Sold", "Sold", "bg-bad-soft text-bad"]] as const;
+const STATUS = [["Available", "Available", "bg-linear-135 from-[#0c8750] to-[#07633a] text-white"], ["Reserved", "Booked", "bg-linear-135 from-[#ffc145] to-[#f59e0b] text-[#3a2300]"], ["Sold", "Sold", "bg-linear-135 from-[#d93847] to-[#ac1d31] text-white"]] as const;
 const Tile = ({ href, label, value, note }: { href: string; label: string; value: number; note: string }) => (
   <Link href={href} className={tile}><span className="block text-sm text-muted-foreground">{label}</span><span className="mt-1.5 block text-3xl font-bold tracking-tight tabular-nums">{value.toLocaleString()}</span><span className="mt-1 block text-[13px] text-brand">{note}</span></Link>
 );
@@ -93,7 +93,7 @@ export default async function DashboardPage() {
     <>
       <header className="-mx-4 -mt-6 rounded-b-[1.75rem] page-band px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`}</h1>
-        <p className="mt-1 text-white/80">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
+        <p className="mt-1 text-white/90">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>
       <div className="-mt-13 lg:mx-8"><DashboardHero /></div>
       <DealRefresher />
