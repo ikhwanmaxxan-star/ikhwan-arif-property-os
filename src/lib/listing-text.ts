@@ -306,11 +306,7 @@ export function lowestOfRevised(l: string) {
   return `${before}RM ${low.value}${l.slice(last.index + last[0].length)}`;
 }
 
-const onTop = (text: string) => text.normalize("NFKC").split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l)).slice(0, 8);
-/** What a message says about the unit on top, whether or not the rest of it can be read as a listing. */
-export const topStatus = (text: string) => onTop(text).map(readStatus).find(Boolean);
-/** Booked, as against only held ("HOLD FOR SALE"). On the owner's own channel a booked unit counts as sold. */
-export const saysBooked = (text: string) => { const l = onTop(text).find((x) => readStatus(x)); return Boolean(l) && readStatus(l!) === "Reserved" && /\b(booked|reserved|tempahan)\b/i.test(l!); };
+export const topStatus = (text: string) => text.normalize("NFKC").split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l)).slice(0, 8).map(readStatus).find(Boolean);
 
 // Words that praise or describe any unit. A line made only of these is not a property's name.
 const PRAISE = new Set(("paling guys guy gais korang bossku tuan puan semua cheap cheapest chepeast cheapeast murah termurah flexible fleixble flexi low zero deposit term terms unit units full fully loan renovated reno renovation refurbish refurbished refurbishment " +

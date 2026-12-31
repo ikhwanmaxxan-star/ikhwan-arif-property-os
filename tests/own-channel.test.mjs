@@ -50,8 +50,8 @@ test("own channel: a revised price is the lowest one", async () => {
 });
 test("own channel: every way the owner writes booked, sold and on hold", () => {
   for (const [line, want] of [["SOLD XXX", "Sold"], ["SOLD XXXX", "Sold"], ["SOLD Z❌❌❌❌", "Sold"], ["BOOKED XXX ", "Sold"], ["BOOKED ❌❌❌LOAN APPROVED ✅✅✅", "Sold"], ["BOOKED BY OTHER AGENT ❌❌❌", "Sold"], ["BOOKED BY OTHERS", "Sold"],
-    ["OWNER INFORM BOOKED BY OTHER AGENT ❌❌❌", "Sold"], ["NOT AVAILABLE XXX", "Withdrawn"], ["HOLD FOR SALE. OWNER BARU AMBIL TENANT ⛔️⛔️⛔️", "Reserved"], ["HOLD FOR SALE Until OCT 2025❌❌❌❌", "Reserved"], ["OWNER HOLD SALE", "Reserved"], ["OWNER HOLD FOR SALE 😀😀😀", "Reserved"],
-    ["OWNER HOLD PENJUALAN ❌❌❌", "Reserved"], ["OWNER HOLD baru ambil tenant ❌❌❌", "Reserved"], ["Tenanted", "Available"], ["2 reserved carparks", "Available"], ["Reserved parking 2", "Available"], ["Freehold Malay Reserved", "Available"], ["Rented by students RM1,500", "Available"], ["HOLDING cost rendah", "Available"]])
+    ["OWNER INFORM BOOKED BY OTHER AGENT ❌❌❌", "Sold"], ["NOT AVAILABLE XXX", "Withdrawn"], ["HOLD FOR SALE. OWNER BARU AMBIL TENANT ⛔️⛔️⛔️", "Sold"], ["HOLD FOR SALE Until OCT 2025❌❌❌❌", "Sold"], ["OWNER HOLD SALE", "Sold"], ["OWNER HOLD FOR SALE 😀😀😀", "Sold"],
+    ["OWNER HOLD PENJUALAN ❌❌❌", "Sold"], ["OWNER HOLD baru ambil tenant ❌❌❌", "Sold"], ["Tenanted", "Available"], ["2 reserved carparks", "Available"], ["Reserved parking 2", "Available"], ["Freehold Malay Reserved", "Available"], ["Rented by students RM1,500", "Available"], ["HOLDING cost rendah", "Available"]])
     assert.equal(read(`${line}\n\n${ad}`)[0].fields.availability, want, line);
   assert.equal(read(`SOLD Z❌❌❌\n\n${ad}`)[0].fields.title, "Pangsapuri Contoh Indah, Cheras");
 });

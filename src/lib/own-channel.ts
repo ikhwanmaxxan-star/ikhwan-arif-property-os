@@ -1,7 +1,7 @@
 // Reads the owner's own Telegram channel into listings. Fixed rules, in the browser.
 import { readMessage } from "./classify.ts";
 import { hash, type Draft } from "./import.ts";
-import { saysBooked, topStatus } from "./listing-text.ts";
+import { topStatus } from "./listing-text.ts";
 
 export type OwnPost = { id: number; date: number; text: string; forwarded: boolean; /** the post this one replies to */ reply?: number; /** photos posted together */ album?: string };
 export type OwnRow = { row: number; review: string; fields: Record<string, string> };
@@ -14,11 +14,13 @@ export const keyOf = (username: string, id: number) => `u:https://t.me/${usernam
 
 /** What the first post of a conversation says now: a closed status, "open" or "deleted", and its price. */
 export type Origin = { status: string; sale?: number; rent?: number };
-const CLOSED = ["Sold", "Rented", "Reserved", "Withdrawn"];
+const CLOSED = ["Sold", "Rented", "Withdrawn"];
+/** On the owner's own channel a unit that is booked or on hold counts as sold. */
+const own = (s: string | undefined) => (s === "Reserved" ? "Sold" : s);
 
 /**
  * The owner's rule: the original post decides. "REOPEN" and "PRICE REDUCE" are replies to it, and the owner writes BOOKED
- * or SOLD on the original only. BOOKED counts as sold; a unit that is only held stays "Reserved". `seen` keeps what was read, so that each post is asked for once.
+ * or SOLD on the original only. BOOKED and HOLD count as sold. `seen` keeps what was read, so that each post is asked for once.
  */
 export async function findOrigins(posts: OwnPost[], fetch: (ids: number[]) => Promise<OwnPost[]>, seen = new Map<number, OwnPost | null>()) {
   for (const p of posts) seen.set(p.id, p);
@@ -40,10 +42,10 @@ export async function findOrigins(posts: OwnPost[], fetch: (ids: number[]) => Pr
   const out = new Map<number, Origin>();
   for (const [id, at] of top) {
     const p = seen.get(at), text = p && !p.text.trim() && p.album ? [...seen.values()].find((x) => x && x.album === p.album && x.text.trim())?.text : p?.text;
-    const s = topStatus(text ?? "");
+    const s = own(topStatus(text ?? ""));
     let f: Record<string, string> = {};
     try { const { drafts } = readMessage((text ?? "").slice(0, 8000), {}); if (drafts.length === 1 && !drafts[0].error) f = drafts[0].fields; } catch { /* no price to compare */ }
-    out.set(id, { status: !p ? "deleted" : saysBooked(text ?? "") ? "Sold" : s && CLOSED.includes(s) ? s : "open", sale: Number(f.asking_price) || undefined, rent: Number(f.rental_price) || undefined });
+    out.set(id, { status: !p ? "deleted" : s && CLOSED.includes(s) ? s : "open", sale: Number(f.asking_price) || undefined, rent: Number(f.rental_price) || undefined });
   }
   return out;
 }
@@ -51,7 +53,7 @@ export async function findOrigins(posts: OwnPost[], fetch: (ids: number[]) => Pr
 /** The owner's rule after a revision: whichever is lowest. A figure far below the other is a slip, or another unit. */
 const lowest = (own?: string, first?: number) => (own && first && first < Number(own) && first >= Number(own) * 0.4 ? String(first) : own);
 
-/** One post as listings. On the owner's own channel "for sale" means available, until the post says booked or sold. */
+/** One post as listings. On the owner's own channel "for sale" means available, until the post says booked, on hold or sold. */
 export function readOwnPost(p: OwnPost, username: string, title: string, now = Date.now() / 1000, origin?: Origin): OwnRow[] {
   if (p.forwarded || !p.text.trim()) return [];
   let drafts: Draft[];
@@ -59,9 +61,9 @@ export function readOwnPost(p: OwnPost, username: string, title: string, now = D
   return drafts.flatMap((d, n) => {
     const f = d.fields;
     if (d.error || !(f.asking_price || f.rental_price) || !(f.category || f.area || f.city || f.project_name)) return [];
-    const open = !f.availability || ["Unverified", "Recheck Required", "Available"].includes(f.availability);
+    const said = own(f.availability), open = !said || ["Unverified", "Recheck Required", "Available"].includes(said);
     return [{ row: p.id, review: d.review.join("\n").slice(0, 4000), fields: { ...f, ...(f.asking_price && { asking_price: lowest(f.asking_price, origin?.sale)! }), ...(f.rental_price && { rental_price: lowest(f.rental_price, origin?.rent)! }), source_key: `${keyOf(username, p.id)}${n ? `#${n + 1}` : ""}`, source_url: `https://t.me/${username}/${p.id}`,
-      availability: origin && CLOSED.includes(origin.status) ? origin.status : saysBooked(p.text) ? "Sold" : !open ? f.availability : origin?.status === "deleted" || now - p.date > YEAR ? "Recheck Required" : "Available", coa_status: f.coa_status ?? "Unknown" } }];
+      availability: origin && CLOSED.includes(origin.status) ? origin.status : !open ? said : origin?.status === "deleted" || now - p.date > YEAR ? "Recheck Required" : "Available", coa_status: f.coa_status ?? "Unknown" } }];
   });
 }
 
