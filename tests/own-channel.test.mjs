@@ -10,7 +10,7 @@ const read = (text, more = {}) => readOwnPost({ id: 77, date: now - 86400, text,
 test("own channel: a post for sale is available until it says otherwise", () => {
   const [r] = read(ad);
   assert.deepEqual([r.fields.availability, r.fields.source_key, r.fields.source_url, r.fields.asking_price, r.fields.category], ["Available", "u:https://t.me/contohlisting/77", "https://t.me/ContohListing/77", "210000", "Apartment"]);
-  assert.equal(read(`BOOKED ❌❌❌\n${ad}`)[0].fields.availability, "Reserved");
+  assert.equal(read(`BOOKED ❌❌❌\n${ad}`)[0].fields.availability, "Sold");
   assert.equal(read(`REOPEN\n${ad}`)[0].fields.availability, "Available");
   assert.equal(read(`NOT AVAILABLE ❌❌❌\n${ad}`)[0].fields.availability, "Withdrawn");
   assert.equal(read(ad, { date: now - 400 * 86400 })[0].fields.availability, "Recheck Required");
@@ -34,7 +34,7 @@ test("own channel: the original post decides for its replies", async () => {
   const asked = [], fetch = async (ids) => { asked.push(...ids); return all.filter((p) => ids.includes(p.id)); };
   const o = await findOrigins(news, fetch);
   assert.deepEqual(news.map((p) => readOwnPost(p, "ContohListing", "Contoh Listing", now, o.get(p.id))[0].fields.availability),
-    ["Reserved", "Available", "Sold", "Reserved", "Recheck Required", "Available", "Available", "Sold"]);
+    ["Sold", "Available", "Sold", "Sold", "Recheck Required", "Available", "Available", "Sold"]);
   assert.equal(new Set(asked).size, asked.length, "each post is asked for once");
 });
 test("own channel: a revised price is the lowest one", async () => {
@@ -49,8 +49,8 @@ test("own channel: a revised price is the lowest one", async () => {
   assert.equal(price("RM 900,000", {}, { status: "open", sale: 95000 }).asking_price, "900000"); assert.equal(price("RM 900,000", {}, { status: "open", sale: 950000 }).asking_price, "900000");
 });
 test("own channel: every way the owner writes booked, sold and on hold", () => {
-  for (const [line, want] of [["SOLD XXX", "Sold"], ["SOLD XXXX", "Sold"], ["SOLD Z❌❌❌❌", "Sold"], ["BOOKED XXX ", "Reserved"], ["BOOKED ❌❌❌LOAN APPROVED ✅✅✅", "Reserved"], ["BOOKED BY OTHER AGENT ❌❌❌", "Reserved"], ["BOOKED BY OTHERS", "Reserved"],
-    ["OWNER INFORM BOOKED BY OTHER AGENT ❌❌❌", "Reserved"], ["NOT AVAILABLE XXX", "Withdrawn"], ["HOLD FOR SALE. OWNER BARU AMBIL TENANT ⛔️⛔️⛔️", "Reserved"], ["HOLD FOR SALE Until OCT 2025❌❌❌❌", "Reserved"], ["OWNER HOLD SALE", "Reserved"], ["OWNER HOLD FOR SALE 😀😀😀", "Reserved"],
+  for (const [line, want] of [["SOLD XXX", "Sold"], ["SOLD XXXX", "Sold"], ["SOLD Z❌❌❌❌", "Sold"], ["BOOKED XXX ", "Sold"], ["BOOKED ❌❌❌LOAN APPROVED ✅✅✅", "Sold"], ["BOOKED BY OTHER AGENT ❌❌❌", "Sold"], ["BOOKED BY OTHERS", "Sold"],
+    ["OWNER INFORM BOOKED BY OTHER AGENT ❌❌❌", "Sold"], ["NOT AVAILABLE XXX", "Withdrawn"], ["HOLD FOR SALE. OWNER BARU AMBIL TENANT ⛔️⛔️⛔️", "Reserved"], ["HOLD FOR SALE Until OCT 2025❌❌❌❌", "Reserved"], ["OWNER HOLD SALE", "Reserved"], ["OWNER HOLD FOR SALE 😀😀😀", "Reserved"],
     ["OWNER HOLD PENJUALAN ❌❌❌", "Reserved"], ["OWNER HOLD baru ambil tenant ❌❌❌", "Reserved"], ["Tenanted", "Available"], ["2 reserved carparks", "Available"], ["Reserved parking 2", "Available"], ["Freehold Malay Reserved", "Available"], ["Rented by students RM1,500", "Available"], ["HOLDING cost rendah", "Available"]])
     assert.equal(read(`${line}\n\n${ad}`)[0].fields.availability, want, line);
   assert.equal(read(`SOLD Z❌❌❌\n\n${ad}`)[0].fields.title, "Pangsapuri Contoh Indah, Cheras");
@@ -93,6 +93,6 @@ test("own channel: marking an old post BOOKED or SOLD, or deleting it, is follow
   const reread = async (ids) => ids.flatMap((id) => today.get(id) ?? []), saved = [], gone = [];
   const io = { reread, read: reader("ContohListing", "Contoh", reread), history: async (_, after) => { const posts = [...today.values()].filter((p) => p.id > after); return { posts, lowest: Math.min(...posts.map((p) => p.id)) }; }, save: async (rows, g, to) => { saved.push(...rows.map((r) => [r.row, r.fields.availability])); gone.push(...g); io.to = to; } };
   await follow({ known, readTo: 7 }, io, () => {});
-  assert.deepEqual(saved.sort((a, b) => a[0] - b[0]), [[2, "Reserved"], [3, "Sold"], [8, "Available"]]); assert.deepEqual(gone, [5]); assert.equal(io.to, 8);
+  assert.deepEqual(saved.sort((a, b) => a[0] - b[0]), [[2, "Sold"], [3, "Sold"], [8, "Available"]]); assert.deepEqual(gone, [5]); assert.equal(io.to, 8);
   await assert.rejects(follow({ known, readTo: 7 }, { ...io, reread: async () => [] }, () => {}), /nothing was changed/);
 });
