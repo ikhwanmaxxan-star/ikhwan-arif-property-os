@@ -6,9 +6,9 @@
 
 :root {
   --radius: 0.875rem;
-  --background: #eaf0fb;
+  --background: #edf0f7;
   --foreground: #0f1b33;
-  --card: rgb(255 255 255 / 0.66);
+  --card: rgb(255 255 255 / 0.74);
   --card-foreground: #0f1b33;
   --popover: #ffffff;
   --popover-foreground: #0f1b33;
@@ -40,14 +40,15 @@
   --info: #1f4fa8;
   --info-soft: #e4edfd;
   --soft: inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(16 35 74 / 0.04), 0 14px 32px -16px rgb(16 35 74 / 0.22);
-  --scene: radial-gradient(60rem 42rem at 8% -8%, #b9d0ff 0%, transparent 65%), radial-gradient(52rem 40rem at 100% 12%, #d9ccff 0%, transparent 62%), radial-gradient(48rem 36rem at 78% 100%, #ffe3b0 0%, transparent 60%), radial-gradient(50rem 40rem at 12% 100%, #b5e8f2 0%, transparent 60%);
-  --skyline: 0.1;
+  --scene: radial-gradient(64rem 40rem at 100% -12%, #fbeed2 0%, transparent 62%), radial-gradient(70rem 48rem at -8% -10%, #d3def5 0%, transparent 66%), linear-gradient(180deg, #f3f5fa 0%, #e8ecf5 58%, #dbe3f1 100%);
+  --line: linear-gradient(180deg, #b98a35, #1c3a78 62%);
+  --skyline: 0.27;
 }
 
 .dark {
-  --background: #0b1430;
+  --background: #080f23;
   --foreground: #e9eefa;
-  --card: rgb(30 45 82 / 0.55);
+  --card: rgb(24 36 68 / 0.62);
   --card-foreground: #e9eefa;
   --popover: #1a2642;
   --popover-foreground: #e9eefa;
@@ -77,8 +78,9 @@
   --info: #a9c6ff;
   --info-soft: #1b2d4e;
   --soft: inset 0 1px 0 rgb(255 255 255 / 0.08), 0 14px 32px -16px rgb(0 0 0 / 0.6);
-  --scene: radial-gradient(60rem 42rem at 8% -8%, #1f3f94 0%, transparent 65%), radial-gradient(52rem 40rem at 100% 12%, #3b2a78 0%, transparent 62%), radial-gradient(48rem 36rem at 78% 100%, #4a3417 0%, transparent 60%), radial-gradient(50rem 40rem at 12% 100%, #0e4558 0%, transparent 60%);
-  --skyline: 0.28;
+  --scene: radial-gradient(60rem 38rem at 100% -12%, rgb(196 148 62 / 0.2) 0%, transparent 62%), radial-gradient(70rem 46rem at -8% -10%, #1b3677 0%, transparent 64%), radial-gradient(80rem 22rem at 50% 104%, rgb(214 160 70 / 0.22) 0%, transparent 70%), linear-gradient(180deg, #0a1229 0%, #070d1f 100%);
+  --line: linear-gradient(180deg, #f3cd85, #d6a046 70%);
+  --skyline: 0.36;
 }
 
 @theme inline {
@@ -155,14 +157,14 @@
     pointer-events: none;
   }
   body::before {
-    background: var(--scene);
+    background: url("/arcs.svg") right top / cover no-repeat, var(--scene);
   }
   body::after {
     top: auto;
     height: min(38vh, 20rem);
-    background: url("/skyline.svg") center bottom / cover no-repeat;
+    background: var(--line);
     opacity: var(--skyline);
-    mask-image: linear-gradient(transparent, black 70%);
+    mask: url("/skyline.svg") center bottom / cover no-repeat;
   }
   option {
     background: var(--popover);
@@ -195,7 +197,7 @@
   backdrop-filter: blur(20px) saturate(1.6);
 }
 @utility glass-navy {
-  background: linear-gradient(165deg, rgb(43 84 180 / 0.94), rgb(16 35 74 / 0.95) 42%, rgb(22 34 84 / 0.95));
+  background: radial-gradient(28rem 16rem at 100% 0%, rgb(214 160 70 / 0.13), transparent 70%), linear-gradient(165deg, rgb(28 58 128 / 0.97), rgb(13 27 60 / 0.97) 46%, rgb(9 18 42 / 0.98));
   backdrop-filter: blur(20px) saturate(1.5);
 }
 @media print {
