@@ -2,10 +2,11 @@
 import { money, recordedProfit, type Money } from "./calc.ts";
 
 export type Tax = "full" | "half" | "check" | "asset" | "none";
-export type Entry = { id: string; on_date: string; ledger: string; amount: number; tax: Tax | null; account: "Bank" | "Cash"; party: string | null; reference: string | null; notes: string | null; receipt_path: string | null; receipt?: string; voided_at?: string | null; void_reason?: string | null };
+export type Entry = { id: string; on_date: string; ledger: string; amount: number; tax: Tax | null; account: "Bank" | "Cash" | "Director"; party: string | null; reference: string | null; notes: string | null; receipt_path: string | null; receipt?: string; voided_at?: string | null; void_reason?: string | null };
 type Ledger = { name: string; flow: "in" | "out"; tax: Tax | null; hint?: string };
 
 export const LOAN = "Loan received", REPAY = "Loan repayment", INTEREST = "Loan interest or profit";
+export const PUT_IN = "Owner's money put in", PAID_BACK = "Owner's money paid back", TAKEN = "Money taken by the director", PRIVATE = "Private or personal cost";
 const cost = (name: string, tax: Tax = "full", hint?: string): Ledger => ({ name, flow: "out", tax, hint });
 const move = (name: string, flow: "in" | "out", hint?: string): Ledger => ({ name, flow, tax: null, hint });
 
@@ -19,11 +20,11 @@ export const LEDGERS: [group: string, list: Ledger[]][] = [
     cost("Licence, permit & membership", "check", "Renewals are treated differently from a first licence"), cost("Office upkeep & maintenance", "full", "Repairs count. Improvements and new fittings do not"), cost("Petrol, toll & parking", "full", "Business trips only"), cost("Printing, stationery & postage"), cost("Rental for premises"), cost("Salary, allowance & wages", "full", "Payslips made in Staff are already counted. Use this only for pay without a payslip"),
     cost("Accounting & audit"), cost("Secretary & tax filing fees", "full", "Counts up to RM15,000 a year for both together"), cost("Software subscription"), cost("Telephone & internet"), cost("Staff meals & events", "full", "Lunches, dinners and the annual dinner for your staff. If it was mainly for clients, use Entertainment"),
     cost("Yearly company trip in Malaysia", "full", "One yearly event with you, your staff and their immediate family"), cost("Staff reward trip: hotel & meals", "full", "Rewards for staff, in Malaysia or overseas"), cost("Staff reward trip: flights & transport", "check", "Travel for a staff holiday is usually refused, unless it is the yearly company trip in Malaysia"), cost("Agent reward trip", "full", "For sales agents who reached a target you set"), cost("Staff medical & welfare"), cost("Staff training"), cost("Stamp duty", "check", "Depends on what was stamped"), cost("Transport & customs duty"), cost("Travelling", "full", "Business trips only"),
-    cost("Zakat", "check", "Zakat paid by the company counts up to 2.5% of its total income. Keep the official receipt"), cost("Fine or penalty", "none"), cost("Private or personal cost", "none"), cost("Other expense", "check"),
+    cost("Zakat", "check", "Zakat paid by the company counts up to 2.5% of its total income. Keep the official receipt"), cost("Fine or penalty", "none"), cost(PRIVATE, "none", "Something of yours that the company paid for. You owe it back"), cost("Other expense", "check"),
   ]],
   ["Financing", [
     move(LOAN, "in", "The full amount borrowed. Not income"), move(REPAY, "out", "The part that pays back the loan. Not a cost"), cost(INTEREST, "full", "Counts when the loan was used for the business"),
-    move("Owner's money put in", "in"), move("Owner's money paid back", "out"), move("Share capital", "in"),
+    move(PUT_IN, "in", "The company owes this back to you"), move(PAID_BACK, "out"), move(TAKEN, "out", "Not salary and not a cost. You owe it back to the company"), move("Share capital", "in"),
   ]],
   ["Assets and deposits", [cost("Equipment, computer & furniture", "asset", "Items of up to RM2,000 each can usually be claimed in full in the first year"), cost("Vehicle", "asset"), move("Deposit paid", "out"), move("Deposit returned", "in")]],
   ["Income tax", [cost("Income tax or CP204 instalment", "none")]],
@@ -67,7 +68,7 @@ type Slip = { month: string; gross: number; employer: { amount: number }[]; void
 
 export function book(entries: Entry[], houses: House[], slips: Slip[], year: number, start: number) {
   const { from, to } = range(year, start), inside = (d: string | null) => d !== null && d >= from && d <= to;
-  const shown = entries.filter((e) => inside(e.on_date)), list = shown.filter((e) => !e.voided_at), of = (flow: "in" | "out") => sum(list.filter((e) => ledger(e.ledger).flow === flow).map((e) => e.amount));
+  const shown = entries.filter((e) => inside(e.on_date)), list = shown.filter((e) => !e.voided_at), of = (flow: "in" | "out") => sum(list.filter((e) => e.account !== "Director" && ledger(e.ledger).flow === flow).map((e) => e.amount));
   const sold = houses.filter((h) => h.status === "Terjual" && inside(h.sold_date)), paid = slips.filter((s) => !s.voided_at && inside(s.month));
   const profit = sum(sold.map((h) => recordedProfit(h) ?? 0)), expected = sum(sold.map((h) => money(h).outstanding)), income = sum(list.filter((e) => ledger(e.ledger).group === "Income").map((e) => e.amount)), salaries = sum(paid.flatMap((s) => [s.gross, ...s.employer.map((l) => l.amount)]));
   const costs = (Object.keys(TAX) as Tax[]).map((tax) => {
@@ -90,4 +91,12 @@ export function loans(entries: Entry[]) {
     l[k] = sum([l[k], e.amount]); l.last = e.on_date; by.set(key, l);
   }
   return [...by.values()].map((l) => ({ ...l, left: sum([l.borrowed, -l.repaid]) })).sort((a, b) => b.left - a.left);
+}
+
+/** Money between the company and its director, over all years. `owed` above zero: the company owes the director. Below zero: the director owes the company. */
+export function director(entries: Entry[]) {
+  const effect = (e: Entry) => (e.ledger === PUT_IN || (e.account === "Director" && ledger(e.ledger).flow === "out") ? 1 : [PAID_BACK, TAKEN, PRIVATE].includes(e.ledger) ? -1 : 0);
+  const rows = entries.filter((e) => !e.voided_at && effect(e)).sort((a, b) => a.on_date.localeCompare(b.on_date)).map((e) => ({ id: e.id, on: e.on_date, name: e.account === "Director" ? `${e.ledger}, paid by you` : e.ledger, note: e.notes ?? e.party, amount: sum([e.amount * effect(e)]) }));
+  const of = (f: (e: Entry) => boolean) => sum(entries.filter((e) => !e.voided_at && effect(e) && f(e)).map((e) => e.amount));
+  return { rows: rows.reverse(), owed: sum(rows.map((r) => r.amount)), putIn: of((e) => e.ledger === PUT_IN), paidFor: of((e) => e.account === "Director"), paidBack: of((e) => e.ledger === PAID_BACK), taken: of((e) => e.ledger === TAKEN), personal: of((e) => e.ledger === PRIVATE) };
 }

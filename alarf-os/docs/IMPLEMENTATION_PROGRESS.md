@@ -17,6 +17,7 @@
 | 12 | Business Intelligence | Not started |
 | 13 | Staff and Management | Not started |
 | 14 | AI Business Analyst | Not started |
+| + | Company calendar, papers and director account (outside the plan, see `COMPANY_COMPLIANCE.md`) | Built and tested on the working branch. Not live: migration 18 is not applied in production |
 | FINAL | System Review | Not started |
 
 ## Phase 00

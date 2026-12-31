@@ -3,6 +3,7 @@ import { budget, daysToSell, money, totals } from "./calc.ts";
 import { PROFIT_NAME, position } from "./returns.ts";
 import type { Activity, Task, Doc, Expense, Media, Owner, Payslip, Project, SaleMoney, Settings, Staff, Voucher } from "./types";
 import { monthName, ps, type Line } from "./payslip.ts";
+import { calendar, type Company, type CompanyFile } from "./compliance.ts";
 import { TAX, ledger, yearOf, type Entry } from "./finance.ts";
 import { en } from "./words.ts";
 import { pv } from "./voucher.ts";
@@ -28,11 +29,12 @@ function table<T>(sheet: string, cols: Col<T>[], rows: T[]) {
   };
 }
 
-export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; sale: SaleMoney[]; tasks: Task[]; activity: Activity[]; on: string };
+export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; sale: SaleMoney[]; tasks: Task[]; activity: Activity[]; company?: Company | null; papers?: CompanyFile[]; on: string };
+const STATE = { late: "Late", soon: "Due soon", later: "Coming up", before: "To check", done: "Done", skipped: "Not needed" };
 const lines = (list: Line[]) => list.map((l) => `${en(l.label)}: ${l.amount.toFixed(2)}`).join("; ");
 
 /** Every record in the app, one sheet for each kind. Photos and files themselves are not in it. */
-export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, on }: Records) {
+export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, company, papers = [], on }: Records) {
   const at = new Map(projects.map((p) => [p.id, position(p, on)])), x = (p: Project) => at.get(p.id)!, t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
   const no = (x: { project_id: string }) => of.get(x.project_id)?.no, name = (x: { project_id: string }) => of.get(x.project_id)?.name;
   const facts: [string, string | number | null, Kind][] = [
@@ -68,12 +70,14 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
     ], [...payslips].sort((a, b) => a.no - b.no)),
     table<Entry>("Finance", [
       ["Date", 12, "date", (e) => e.on_date], ["Financial year", 11, "count", (e) => yearOf(e.on_date, s.fy_start)], ["Group", 18, "text", (e) => ledger(e.ledger).group], ["Ledger", 34, "text", (e) => e.ledger], ["Money in (RM)", 16, "rm", (e) => (!e.voided_at && ledger(e.ledger).flow === "in" ? e.amount : null)], ["Money out (RM)", 16, "rm", (e) => (!e.voided_at && ledger(e.ledger).flow === "out" ? e.amount : null)], ["Status", 11, "text", (e) => (e.voided_at ? "Cancelled" : "Valid")], ["Original amount if cancelled (RM)", 16, "rm", (e) => (e.voided_at ? e.amount : null)], ["Reason for cancelling", 28, "text", (e) => e.void_reason], ["For tax", 24, "text", (e) => e.tax && TAX[e.tax].name],
-      ["Received from or paid to", 28, "text", (e) => e.party], ["Bank or cash", 10, "text", (e) => e.account], ["Reference no.", 20, "text", (e) => e.reference], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Details", 40, "text", (e) => e.notes],
+      ["Received from or paid to", 28, "text", (e) => e.party], ["Bank or cash", 14, "text", (e) => (e.account === "Director" ? "Paid by the director" : e.account)], ["Reference no.", 20, "text", (e) => e.reference], ["Has receipt", 9, "text", (e) => (e.receipt_path ? "Yes" : "No")], ["Details", 40, "text", (e) => e.notes],
     ], [...entries].sort((a, b) => a.on_date.localeCompare(b.on_date))),
     table<SaleMoney>("Sale money", [
       ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Date", 12, "date", (m) => m.on_date], ["Type", 24, "text", (m) => ({ in: "Received from the buyer", refund: "Returned to the buyer", owner: "Paid to the owner" })[m.kind]], ["Amount (RM)", 16, "rm", (m) => (m.voided_at ? null : m.amount)], ["Status", 11, "text", (m) => (m.voided_at ? "Cancelled" : "Valid")], ["Original amount if cancelled (RM)", 16, "rm", (m) => (m.voided_at ? m.amount : null)], ["Reason for cancelling", 28, "text", (m) => m.void_reason], ["Reference no.", 20, "text", (m) => m.reference], ["Has slip", 9, "text", (m) => (m.receipt_path ? "Yes" : "No")], ["Notes", 40, "text", (m) => m.notes],
     ], [...sale].sort((a, b) => (no(a) ?? 0) - (no(b) ?? 0) || a.on_date.localeCompare(b.on_date))),
     table<Task>("Tasks", [["Project no.", 9, "count", no], ["Project", 34, "text", name], ["Task", 44, "text", (t) => t.title], ["Given to", 24, "text", (t) => (t.staff_id ? staff.find((x) => x.id === t.staff_id)?.name : "Owner of the company")], ["Due", 12, "date", (t) => t.due_on], ["Status", 10, "text", (t) => (t.done_at ? "Done" : "Open")], ["Done on", 12, "date", (t) => t.done_at && when(t.done_at).on], ["Notes", 40, "text", (t) => t.notes]], [...tasks].sort((a, b) => (no(a) ?? 0) - (no(b) ?? 0) || (a.due_on ?? "9").localeCompare(b.due_on ?? "9"))),
     table<Activity>("Activity", [["Date", 12, "date", (a) => when(a.at).on], ["Time", 8, "text", (a) => when(a.at).time], ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["What happened", 28, "text", (a) => history([a])[0].title], ["Details", 70, "text", (a) => history([a])[0].notes.join("; ")]], activity),
+    table<ReturnType<typeof calendar>[number]>("Company dates", [["Due", 12, "date", (i) => i.due], ["What", 50, "text", (i) => i.name], ["To", 24, "text", (i) => i.to], ["Status", 12, "text", (i) => STATE[i.state]], ["Done on", 12, "date", (i) => i.filing?.done_on], ["Reference no.", 20, "text", (i) => i.filing?.reference], ["Has proof", 10, "text", (i) => (i.state === "done" ? (i.filing?.receipt_path ? "Yes" : "No") : null)], ["Notes", 40, "text", (i) => i.filing?.notes]], company ? calendar(company, on) : []),
+    table<CompanyFile>("Company papers", [["Type", 24, "text", (f) => f.kind], ["Name", 40, "text", (f) => f.name], ["Number", 20, "text", (f) => f.number], ["Runs out on", 12, "date", (f) => f.expires_on], ["Older version", 12, "text", (f) => (f.replaced ? "Yes" : null)], ["Notes", 40, "text", (f) => f.notes]], papers),
   ];
 }

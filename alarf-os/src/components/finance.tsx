@@ -5,7 +5,7 @@ import { Paperclip, Pencil, Plus } from "lucide-react";
 import { day, readRM, rm, today } from "@/lib/calc";
 import { fromEntry, sharedLedger, type Item } from "@/lib/duplicates";
 import { removeFiles, upload } from "@/lib/files";
-import { INTEREST, LEDGERS, LOAN, REPAY, TAX, ledger, type Entry, type Tax } from "@/lib/finance";
+import { INTEREST, LEDGERS, LOAN, PRIVATE, REPAY, TAX, ledger, type Entry, type Tax } from "@/lib/finance";
 import { createClient } from "@/lib/supabase/client";
 import { AlikeWarning, keepBoth, lookAlike } from "./duplicates";
 import { CancelRecord, Dialog, Field, Money, ok, useSave } from "./ui";
@@ -42,7 +42,7 @@ function EntryForm({ e, lenders, close }: { e?: Entry; lenders: string[]; close:
       <Field label="Date"><input type="date" name="on_date" required defaultValue={e?.on_date ?? today()} className="field" /></Field>
       {split && <Field label="Interest or profit in this payment" hint="Your bank statement shows it. It is saved as its own entry, because only this part can be deducted" className="sm:col-span-2"><Money name="interest" /></Field>}
       <Field label={loan ? "Bank or lender" : l?.flow === "in" ? "Received from" : "Paid to"} hint={loan ? "Use the same name each time, so the balance adds up" : undefined}><input name="party" maxLength={160} list={loan ? "lenders" : undefined} defaultValue={e?.party ?? ""} className="field" /></Field>
-      <Field label={l?.flow === "in" ? "Received in" : "Paid from"}><select name="account" defaultValue={e?.account ?? "Bank"} className="field"><option>Bank</option><option>Cash</option></select></Field>
+      <Field label={l?.flow === "in" ? "Received in" : "Paid from"}><select name="account" defaultValue={e?.account ?? "Bank"} className="field"><option>Bank</option><option>Cash</option>{l?.tax && l.name !== PRIVATE && <option value="Director">My own money</option>}</select></Field>
       <datalist id="lenders">{lenders.map((x) => <option key={x} value={x} />)}</datalist>
       {l?.tax && <Field label="For tax" hint={TAX[tax ?? l.tax].text} className="sm:col-span-2"><select value={tax ?? l.tax} onChange={(ev) => setTax(ev.target.value as Tax)} className="field">{Object.entries(TAX).map(([k, t]) => <option key={k} value={k}>{t.name}</option>)}</select></Field>}
       <Field label="Reference no."><input name="reference" maxLength={80} defaultValue={e?.reference ?? ""} className="field" /></Field>
@@ -59,7 +59,7 @@ export function Entries({ list, lenders }: { list: Entry[]; lenders: string[] })
   return (
     <ul className="panel divide-y divide-line px-4 sm:px-6">{list.map((e) => { const l = ledger(e.ledger); return (
       <li key={e.id} className="flex items-center gap-2 py-3.5">
-        <div className="min-w-0 flex-1"><p className={`break-words ${e.voided_at ? "text-dim line-through" : "font-medium"}`}>{e.ledger}{e.party && <span className="font-normal text-dim"> · {e.party}</span>}</p><p className="text-sm break-words text-dim">{e.voided_at ? `Cancelled: ${e.void_reason}` : [day(e.on_date), e.account, e.tax && TAX[e.tax].name, e.reference, e.notes].filter(Boolean).join(" · ")}</p>
+        <div className="min-w-0 flex-1"><p className={`break-words ${e.voided_at ? "text-dim line-through" : "font-medium"}`}>{e.ledger}{e.party && <span className="font-normal text-dim"> · {e.party}</span>}</p><p className="text-sm break-words text-dim">{e.voided_at ? `Cancelled: ${e.void_reason}` : [day(e.on_date), e.account === "Director" ? "Paid by you" : e.account, e.tax && TAX[e.tax].name, e.reference, e.notes].filter(Boolean).join(" · ")}</p>
           {e.receipt ? <a href={e.receipt} target="_blank" rel="noreferrer" className="mt-0.5 inline-flex items-center gap-1 text-sm underline underline-offset-4"><Paperclip className="size-3.5" />View receipt</a> : !e.voided_at && (e.tax === "full" || e.tax === "half") && <span className="mt-0.5 block text-sm text-lamp">No receipt yet</span>}</div>
         <p className={`num text-right font-semibold ${e.voided_at ? "text-dim line-through" : ""}`}>{l.flow === "in" ? "+" : "−"}{rm(e.amount)}</p>
         {!e.voided_at && <div className="-mr-2 flex"><Dialog title="Edit entry" button={<Pencil className="size-4" />} label="Edit entry" className="btn btn-icon">{(close) => <EntryForm e={e} lenders={lenders} close={close} />}</Dialog>

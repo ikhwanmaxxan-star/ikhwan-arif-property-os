@@ -16,10 +16,12 @@ Postgres on Supabase. Every table in `public` has row level security with the po
 | `listings` | a public sale page | `slug`, `open`, `title`, `price`, `beds`, `baths`, `sqft`, `about`, `lang`, `media` | `projects` |
 | `staff` | an employee | name, position, `basic`, statutory and bank numbers, `active` | |
 | `payslips` | a month's pay | `no`, `month`, a copy of the staff details, `earnings`, `deductions`, `employer`, `gross`, `net`, `voided_at` | `staff` |
-| `entries` | company money outside projects | `on_date`, `ledger`, `amount`, `tax` (full, half, check, asset, none), `account` (Bank, Cash), `party`, `receipt_path`, `no_receipt`, `voided_at`, `void_reason` | |
-| `settings` | company details | contact, bank, `logo_path`, `targets` (profit by year), `fy_start`, `last_backup` | |
+| `entries` | company money outside projects | `on_date`, `ledger`, `amount`, `tax` (full, half, check, asset, none), `account` (Bank, Cash, Director: paid personally by the director), `party`, `receipt_path`, `no_receipt`, `voided_at`, `void_reason` | |
+| `settings` | company details | contact, bank, `logo_path`, `targets` (profit by year), `fy_start`, `incorporated_on`, `calendar_from`, `cp204`, `last_backup` | |
 | `tasks` | something to do for a house | `title`, `notes`, `due_on`, `staff_id` (empty: the owner of the company), `done_at` | `projects`, `staff` |
 | `activity` | one line of history, written by triggers only | `at`, `subject` (the table), `action` (added, changed, cancelled, removed, done, reopened), `detail` (names, amounts, and old and new values) | `projects` |
+| `filings` | a legal date acted on, or a date the owner added | `key`, `title` (own dates only), `due_on`, `done_on`, `skipped`, proof | |
+| `company_files` | a company paper | kind, name, number, `expires_on`, `replaced` | |
 | `push_devices` | a phone that gets reminders | `endpoint`, keys | |
 
 **Stored values.** `status`: `Deal`, `Reno`, `Untuk Dijual` (for sale), `Terjual` (sold). Older categories are in Malay and are translated on screen.
