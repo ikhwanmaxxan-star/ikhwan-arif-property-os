@@ -6,7 +6,7 @@ import { downloadZip } from "client-zip";
 import { ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { day, today } from "@/lib/calc";
-import { complete, counts, filePaths, type Manifest, type Tables } from "@/lib/full-backup";
+import { complete, counts, filePaths, isFull, type Manifest, type Tables } from "@/lib/full-backup";
 import { createClient } from "@/lib/supabase/client";
 import { ok } from "./ui";
 
@@ -20,7 +20,7 @@ export function FullBackup({ last }: { last: string | null }) {
     try {
       const db = createClient(), { data: who } = await db.auth.getUser();
       if (!who.user) throw new Error("Your session has ended. Log in again.");
-      const tables = (await ok(db.rpc("backup_data"))) as Tables, paths = filePaths(tables, videos);
+      const tables = (await ok(db.rpc("backup_data"))) as Tables, paths = filePaths(tables, videos), full = isFull(tables, videos);
       const m: Manifest = { app: "al-arf-os", format: 1, made: new Date().toISOString(), user_id: who.user.id, tables: counts(tables), files: [], missing: [], videos };
       async function* parts() {
         yield { name: "data.json", input: JSON.stringify(tables) };
@@ -34,12 +34,14 @@ export function FullBackup({ last }: { last: string | null }) {
         }
         yield { name: "manifest.json", input: JSON.stringify(m, null, 2) };
       }
-      const blob = await downloadZip(parts()).blob(), url = URL.createObjectURL(blob), a = document.createElement("a");
+      const blob = await downloadZip(parts()).blob();
+      // Noted before the file opens: an iPhone can leave this page as soon as it does.
+      if (full && complete(m)) await ok(db.from("settings").upsert({ user_id: who.user.id, last_backup: m.made }));
+      const url = URL.createObjectURL(blob), a = document.createElement("a");
       a.href = url; a.download = `al-arf-full-backup-${today()}${complete(m) ? "" : "-INCOMPLETE"}.zip`; document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 300_000);
       if (!complete(m)) { toast.error(`Files missing from this backup: ${m.missing.length}. Check your internet and make it again.`); return; }
-      if (videos) await ok(db.from("settings").upsert({ user_id: who.user.id, last_backup: m.made }));
-      toast.success(videos ? "Full backup downloaded" : "Backup without videos downloaded"); router.refresh();
+      toast.success(full ? "Full backup downloaded" : "Backup without videos downloaded"); router.refresh();
     } catch (e) { console.warn(e); toast.error("The backup could not be made. Reload the page, check your internet and try again."); }
     finally { setStep(null); }
   };

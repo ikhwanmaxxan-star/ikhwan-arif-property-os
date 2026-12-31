@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { calendar, expiring, nudge } from "../src/lib/compliance.ts";
+import { isFull } from "../src/lib/full-backup.ts";
 import { book, director } from "../src/lib/finance.ts";
 import { message, reminders } from "../src/lib/reminders.ts";
 
@@ -48,4 +49,8 @@ test("the director account, and a cost paid personally counts for tax but not as
   const list = [e("Owner's money put in", 10000), e("Petrol, toll & parking", 250.4, { tax: "full", account: "Director" }), e("Owner's money paid back", 3000), e("Money taken by the director", 8000), e("Private or personal cost", 500, { tax: "none" }), e("Owner's money put in", 99, { voided_at: "x" }), e("Bank charges", 20, { tax: "full" })], d = director(list);
   assert.deepEqual([d.owed, d.putIn, d.paidFor, d.paidBack, d.taken, d.personal, d.rows.length], [-1249.6, 10000, 250.4, 3000, 8000, 500, 5]);
   const b = book(list, [], [], 2027, 1); assert.deepEqual([b.in, b.out, b.deduct], [10000, 11520, 270.4]);
+});
+test("leaving out videos is still a full backup when there are none", () => {
+  const photo = { media: [{ path: "u/a.jpg" }], expenses: [{ receipt_path: "u/r.pdf" }] }, video = { media: [{ path: "u/a.jpg" }, { path: "u/b.MP4" }] };
+  assert.deepEqual([isFull(photo, false), isFull(video, false), isFull(video, true)], [true, false, true]);
 });
