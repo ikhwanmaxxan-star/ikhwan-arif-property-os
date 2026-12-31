@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { Contact, CopyCheck, ListPlus, SearchX, Send, Upload } from "lucide-react";
+import { PriceCheck } from "@/components/grades/price-check";
 import { BoardLink, OwnChannel } from "@/components/master/own-channel";
 import { MasterFilters, type MasterOptions } from "@/components/master/master-filters";
 import { MasterCards, MasterCompact, MasterTable } from "@/components/master/master-results";
@@ -64,6 +65,7 @@ export default async function MasterPage({ searchParams }: { searchParams: Promi
           </dl>
         </>
       )}
+      {q && !me.demo_mode && <div className="mt-4 empty:hidden"><PriceCheck q={q.slice(0, 200)} /></div>}
       <nav aria-label="Listing groups" className="mt-4 flex gap-1 overflow-x-auto border-b">
         {MASTER_TABS.map(([t, label]) => (
           <Link key={label} href={tabHref(t)} scroll={false} aria-current={tab === t ? "page" : undefined}

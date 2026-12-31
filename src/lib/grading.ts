@@ -46,7 +46,7 @@ export type Analysis = {
 const DAY = 864e5, near = (a: number, b: number, tol: number) => a >= b * (1 - tol) - 1e-9 && a <= b * (1 + tol) + 1e-9;
 export const median = (v: number[]) => { const s = [...v].sort((a, b) => a - b), m = s.length >> 1; return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2; };
 const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length;
-const quarter = (v: number[], q: number) => { const s = [...v].sort((a, b) => a - b), at = (s.length - 1) * q, lo = Math.floor(at); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (at - lo); };
+export const quarter = (v: number[], q: number) => { const s = [...v].sort((a, b) => a - b), at = (s.length - 1) * q, lo = Math.floor(at); return s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (at - lo); };
 /** How far a price is below a value, in percent and never rounded. */
 export const below = (value: number, price: number) => ((value - price) * 100) / value;
 

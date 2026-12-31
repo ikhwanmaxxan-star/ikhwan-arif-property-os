@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { DealCards } from "@/components/grades/deal-cards";
 import { GradeFilters } from "@/components/grades/grade-filters";
 import { GradedListings } from "@/components/grades/graded-listings";
+import { PriceCheck } from "@/components/grades/price-check";
 import { useGrading } from "@/components/grades/use-grading";
 import { LiveFilters } from "@/components/master/live-filters";
 import { copyText } from "@/components/properties/controls";
@@ -146,9 +147,9 @@ function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: {
   const [age, setAge] = useState("90");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [results, setResults] = useState<(LiveResults & { understood: string[]; more: boolean; read: number }) | null>(null);
+  const [results, setResults] = useState<(LiveResults & { understood: string[]; more: boolean; read: number; q: string }) | null>(null);
   const [picked, setPicked] = useState(ALL);
-  const kept = useRef<{ messages: LiveMessage[]; lanes: Lane[]; plan: ReturnType<typeof planSearch>; since: number } | null>(null);
+  const kept = useRef<{ messages: LiveMessage[]; lanes: Lane[]; plan: ReturnType<typeof planSearch>; since: number; q: string } | null>(null);
 
   const market = useGrading(rules), [grade, setGrade] = useState(GRADE_ALL), [sort, setSort] = useState<Sort>("best");
   const refresh = useRef(market.again), searched = useRef(false);
@@ -182,12 +183,12 @@ function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: {
     } finally { setBusy(false); }
     const read = readHits(k.messages, k.plan);
     void market.run([...read.good, ...read.check], k.messages);
-    setResults({ ...read, understood: k.plan.intent.understood, more: k.lanes.length > 0, read: k.messages.length });
+    setResults({ ...read, understood: k.plan.intent.understood, more: k.lanes.length > 0, read: k.messages.length, q: k.q });
   };
   const start = (q: string) => {
     const plan = planSearch(q);
     if (!plan.queries.length) { setError("Add a place, for example Setiawangsa bawah 1 juta."); return; }
-    kept.current = { messages: [], plan, since: Math.floor(Date.now() / 1000) - Number(age) * 86400, lanes: plan.queries.flatMap((x) => (["channels", "groups"] as const).map((where) => ({ q: x, where, next: null }))) };
+    kept.current = { messages: [], plan, q, since: Math.floor(Date.now() / 1000) - Number(age) * 86400, lanes: plan.queries.flatMap((x) => (["channels", "groups"] as const).map((where) => ({ q: x, where, next: null }))) };
     searched.current = true; market.reset(); setGrade(GRADE_ALL);
     setResults(null); setPicked(ALL);
     void load();
@@ -239,6 +240,7 @@ function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: {
             <p className="mt-0.5 text-[13px] text-muted-foreground">Searched for: {results.understood.join(" · ")}. {results.read.toLocaleString()} messages read{results.gone > 0 && `, ${results.gone} already booked or sold left out`}.</p>
           </div>
           {!results.good.length && !results.check.length && <EmptyState icon={SearchX} title="Nothing fits in Telegram" description="Try a wider budget, a nearby area or a longer time." />}
+          <PriceCheck q={results.q} hits={every} />
           {every.length > 0 && <LiveFilters hits={every} picked={picked} pick={setPicked} />}
           {sales > 0 && <GradeFilters rules={rules} deals={all} pick={grade} set={setGrade} sort={sort} setSort={setSort} />}
           {sales > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground">
