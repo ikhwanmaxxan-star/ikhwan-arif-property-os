@@ -200,7 +200,33 @@
   background: radial-gradient(28rem 16rem at 100% 0%, rgb(214 160 70 / 0.13), transparent 70%), linear-gradient(165deg, rgb(28 58 128 / 0.97), rgb(13 27 60 / 0.97) 46%, rgb(9 18 42 / 0.98));
   backdrop-filter: blur(20px) saturate(1.5);
 }
+/* The navy band behind every page title, with the skyline in gold along its foot. */
+@utility page-band {
+  @apply glass-navy;
+  position: relative;
+  isolation: isolate;
+  &::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    z-index: -1;
+    height: min(100%, 15rem);
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(90deg, transparent 25%, #e3b566);
+    opacity: 0.3;
+    mask: url("/skyline.svg") right bottom / auto 100% no-repeat;
+  }
+}
 @media print {
+  .page-band {
+    --foreground: #0f1b33;
+    --muted-foreground: #434f6b;
+    padding: 0;
+    color: #0f1b33;
+    background: none;
+  }
+  .page-band::after,
   body::before,
   body::after {
     display: none;

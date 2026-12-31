@@ -91,7 +91,7 @@ export default async function DashboardPage() {
   const first = callName(profile.full_name);
   return (
     <>
-      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] glass-navy px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
+      <header className="-mx-4 -mt-6 rounded-b-[1.75rem] page-band px-5 pt-5 pb-18 text-white sm:-mx-6 sm:px-7 lg:mx-0 lg:mt-0 lg:rounded-3xl lg:px-8 lg:pt-8 lg:pb-20">
         <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{greeting()}{first && `, ${first}`}</h1>
         <p className="mt-1 text-white/80">What is your buyer looking for? {due && <Link href="/tasks" className="font-medium text-gold hover:underline">Follow-ups: {due}.</Link>}</p>
       </header>

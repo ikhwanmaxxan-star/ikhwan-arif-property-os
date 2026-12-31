@@ -3,7 +3,7 @@ import { Logo } from "@/components/layout/nav";
 export default function AuthLayout({ children }: { children: React.ReactNode }) {
   return (
     <div className="grid min-h-dvh lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="flex flex-col justify-between glass-navy p-6 text-white lg:p-12">
+      <div className="flex flex-col justify-between page-band p-6 text-white lg:p-12">
         <Logo />
         <div className="hidden lg:block">
           <p className="text-3xl leading-snug font-semibold tracking-tight">Find the right home<br />for every buyer, fast.</p>
