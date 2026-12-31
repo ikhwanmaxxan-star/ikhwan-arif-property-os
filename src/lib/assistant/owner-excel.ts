@@ -14,10 +14,10 @@ const timestamp = (v: string | null) => toLocalInput(v).replace("T", " ");
 
 export function ownerWorkbook(rows: OwnerLead[]) {
   const data = [
-    ["Name", "Phone", "Area / notes", "Source", "Stage", "Received (MYT)", "Follow-up (MYT)", "Opted out"],
-    ...rows.map(r => [r.name, r.phone, r.area, r.source, r.stage, timestamp(r.created), timestamp(r.due), r.optedOut ? "Yes" : "No"]),
+    ["Name", "Phone", "Area / notes", "Source", "Stage", "Received (MYT)", "Follow-up (MYT)", "Opted out", "Declared role", "Selling timeline", "Priority", "Ad link"],
+    ...rows.map(r => [r.name, r.phone, r.area, r.source, r.stage, timestamp(r.created), timestamp(r.due), r.optedOut ? "Yes" : "No", r.role, r.timeline, r.priority, r.creative]),
   ];
-  const cols = [27, 21, 48, 16, 24, 23, 23, 14].map((width, i) =>
+  const cols = [27, 21, 48, 16, 24, 23, 23, 14, 25, 25, 14, 16].map((width, i) =>
     `<col min="${i + 1}" max="${i + 1}" width="${width}" customWidth="1"/>`).join("");
   const body = data.map((values, i) => `<row r="${i + 1}">${values.map((value, j) =>
     `<c r="${String.fromCharCode(65 + j)}${i + 1}" t="inlineStr"><is><t xml:space="preserve">${xml(value)}</t></is></c>`).join("")}</row>`).join("");
@@ -30,6 +30,6 @@ export function ownerWorkbook(rows: OwnerLead[]) {
     "_rels/.rels": rel("officeDocument", "xl/workbook.xml"),
     "xl/workbook.xml": strToU8(`<workbook xmlns="${sheet}" xmlns:r="${office}"><sheets><sheet name="Owner Leads" sheetId="1" r:id="rId1"/></sheets></workbook>`),
     "xl/_rels/workbook.xml.rels": rel("worksheet", "worksheets/sheet1.xml"),
-    "xl/worksheets/sheet1.xml": strToU8(`<worksheet xmlns="${sheet}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:H${data.length}"/></worksheet>`),
+    "xl/worksheets/sheet1.xml": strToU8(`<worksheet xmlns="${sheet}"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${cols}</cols><sheetData>${body}</sheetData><autoFilter ref="A1:L${data.length}"/></worksheet>`),
   });
 }

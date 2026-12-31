@@ -7,6 +7,7 @@ import { useState, useTransition } from "react";
 import { ArrowUpRight, BadgeCheck, CalendarClock, Check, ChevronDown, Clock3, Download, LockKeyhole, MapPin, MessageCircle, RefreshCw, Search, SlidersHorizontal, Users, Wallet, X } from "lucide-react";
 import { toast } from "sonner";
 import { StagePicker } from "@/components/assistant/stages";
+import { salePlans, sellerRoles, adVariants } from "@/lib/assistant/seller-intent";
 import { Button } from "@/components/ui/button";
 import { ownerFollowUp } from "@/lib/actions/owner-follow-up";
 import { emptyFilters, matches, qualified, websiteCost, type OwnerLead } from "@/lib/assistant/owner-leads";
@@ -158,13 +159,19 @@ export function OwnerDatabase({ rows, today }: { rows: OwnerLead[]; today: strin
               {active && <Button variant="ghost" size="sm" onClick={reset}><X />Clear filters</Button>}
             </div>
           </div>
-          {!advanced && (filters.stage || filters.due || filters.source || filters.from || filters.to) &&
-            <p className="col-span-full text-sm font-semibold text-brand">{[filters.stage, filters.due, filters.source, filters.from && "From " + filters.from, filters.to && "Through " + filters.to].filter(Boolean).join(" · ")}</p>}
+          {!advanced && (filters.stage || filters.due || filters.source || filters.priority || filters.role || filters.creative || filters.from || filters.to) &&
+            <p className="col-span-full text-sm font-semibold text-brand">{[filters.stage, filters.due, filters.source, filters.priority, filters.role, filters.creative, filters.from && "From " + filters.from, filters.to && "Through " + filters.to].filter(Boolean).join(" · ")}</p>}
           {advanced && <>
           <label className={label}>Stage<select className={field} value={filters.stage} onChange={e => change("stage", e.target.value)}>
             <option value="">All stages</option><option value="qualified">All qualified</option>{OWNER_STAGES.map(s => <option key={s}>{s}</option>)}</select></label>
           <label className={label}>Source<select className={field} value={filters.source} onChange={e => change("source", e.target.value)}>
             <option value="">All sources</option><option>Website</option><option>WhatsApp</option><option>Manual</option></select></label>
+          <label className={label}>Sale priority<select className={field} value={filters.priority} onChange={e => change("priority", e.target.value)}>
+            <option value="">All priorities</option>{salePlans.map(p => <option key={p.priority} value={p.priority}>{p.priority} · {p.label}</option>)}</select></label>
+          <label className={label}>Declared role<select className={field} value={filters.role} onChange={e => change("role", e.target.value)}>
+            <option value="">All roles</option>{sellerRoles.map(r => <option key={r}>{r}</option>)}</select></label>
+          <label className={label}>Ad link<select className={field} value={filters.creative} onChange={e => change("creative", e.target.value)}>
+            <option value="">All links</option>{adVariants.map(c => <option key={c}>{c}</option>)}</select></label>
           <label className={label}>Received from<input className={field} type="date" value={filters.from} max={filters.to || today} onChange={e => change("from", e.target.value)} /></label>
           <label className={label}>Received through<input className={field} type="date" value={filters.to} min={filters.from} max={today} onChange={e => change("to", e.target.value)} /></label>
           <label className={label + " col-span-2"}>Follow-up<select className={field} value={filters.due} onChange={e => change("due", e.target.value)}>
@@ -186,6 +193,10 @@ export function OwnerDatabase({ rows, today }: { rows: OwnerLead[]; today: strin
                 </div>
               </div>
               <div className="og-area"><p className="line-clamp-2 text-sm font-semibold wrap-anywhere">{row.area || "Area not recorded"}</p>
+                {row.priority && <div className="mt-1 flex flex-wrap items-center gap-1 text-xs">
+                  <b className={"rounded-md px-2 py-1 " + (row.priority === "Hot" ? "bg-bad-soft text-bad" : row.priority === "Warm" ? "bg-warn-soft text-warn" : "bg-info-soft text-info")}>{row.priority}</b>
+                  <span>{row.timeline} · {row.role}{row.creative && " · " + row.creative}</span>
+                </div>}
                 <p className="mt-1 text-xs text-muted-foreground">{row.source} · {formatDateTime(row.created)}</p></div>
               <div className="og-stage" data-stage={row.stage}><StagePicker id={row.id} name={row.name} stage={row.stage} className="w-46" /></div>
               <Reminder row={row} today={today} />

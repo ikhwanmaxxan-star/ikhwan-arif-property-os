@@ -1,3 +1,4 @@
+import { readSellerNote } from "./seller-intent.ts";
 import { isoDay, normalizePhone } from "../format.ts";
 import type { Database } from "../database.types";
 
@@ -9,22 +10,26 @@ export function ownerLead(chat: Chat, due: string | null) {
   const name = typeof facts.name === "string" ? facts.name.trim() : "";
   const location = typeof facts.location === "string" ? facts.location.trim() : "";
   // The seller form stores the area in note. A returning seller can add another area.
-  const area = [...new Set([location, chat.note?.trim()].filter(Boolean))].join(" · ");
+  const { area: note, ...intent } = readSellerNote(chat.note ?? "");
+  const area = [...new Set([location, note].filter(Boolean))].join(" · ");
   return {
     id: chat.id, name: name || chat.name || "WhatsApp client", phone: chat.phone ?? "",
-    area, source: chat.ad_id === "page" ? "Website" : chat.ad_id === "manual" ? "Manual" : "WhatsApp",
+    area, ...intent, source: chat.ad_id === "page" ? "Website" : chat.ad_id === "manual" ? "Manual" : "WhatsApp",
     stage: chat.stage, created: chat.created_at, day: isoDay(chat.created_at),
     optedOut: chat.handler === "Opted Out", due, dueDay: due ? isoDay(due) : "",
   };
 }
 
-export const emptyFilters = { search: "", area: "", stage: "", source: "", due: "", from: "", to: "" };
+export const emptyFilters = { search: "", area: "", priority: "", role: "", creative: "", stage: "", source: "", due: "", from: "", to: "" };
 export function matches(row: OwnerLead, filter: typeof emptyFilters, today: string) {
   const term = filter.search.trim().toLowerCase();
   const digits = normalizePhone(term);
   const phone = digits && normalizePhone(row.phone).includes(digits);
   return (!term || row.name.toLowerCase().includes(term) || !!phone)
     && row.area.toLowerCase().includes(filter.area.trim().toLowerCase())
+    && (!filter.role || row.role === filter.role)
+    && (!filter.priority || row.priority === filter.priority)
+    && (!filter.creative || row.creative === filter.creative)
     && (!filter.stage || (filter.stage === "qualified" ? qualified(row) : row.stage === filter.stage))
     && (!filter.source || row.source === filter.source)
     && (!filter.from || row.day >= filter.from) && (!filter.to || row.day <= filter.to)

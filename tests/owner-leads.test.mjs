@@ -36,3 +36,27 @@ test("XLSX keeps phone and untrusted cells as text and uses local time", () => {
   assert.match(sheet, /=2\+3/);
   assert.doesNotMatch(sheet, /<f[ >]/);
 });
+
+import { sellerNote, salePlans, readSellerNote } from "../src/lib/assistant/seller-intent.ts";
+test("seller choices indicate priority without changing CRM qualification", () => {
+  for (const {label, priority} of salePlans) {
+    const note = sellerNote(chat.note, "Pemilik", label, "harga");
+    const r = ownerLead({...chat, stage: "Raw", note}, null);
+    assert.deepEqual([r.area, r.role, r.timeline, r.priority, r.creative], [chat.note, "Pemilik", label, priority, "harga"]);
+    assert.ok(matches(r, {...emptyFilters, role:"Pemilik", creative:"harga", priority}, day));
+    assert.ok(!matches(r, {...emptyFilters, stage:"qualified"}, day));
+    assert.equal(matches(r, {...emptyFilters, creative:"masa"}, day), false);
+    const xml = strFromU8(unzipSync(ownerWorkbook([r]))["xl/worksheets/sheet1.xml"]);
+    assert.ok(xml.includes(label) && xml.includes(priority) && xml.includes('A1:L2'));
+  }
+});
+test("legacy notes and returning leads preserve locations and use the latest appended choices", () => {
+  assert.equal(lead.priority, "");
+  assert.equal(sellerNote("KL", "Agent", "1–3 bulan", "video"), null);
+  assert.equal(sellerNote("KL", "Pemilik", "", ""), null);
+  const a = sellerNote("KL", "Pemilik", "1–3 bulan", "unexpected");
+  assert.equal(readSellerNote(a).creative, "");
+  const b = sellerNote("Cheras", "Wakil diberi kuasa", "Secepat mungkin", "masa");
+  const updated = readSellerNote(["Old note", a, b].join("\n"));
+  assert.deepEqual(updated, {area:"Old note · KL · Cheras", role:"Wakil diberi kuasa", timeline:"Secepat mungkin", priority:"Hot", creative:"masa"});
+});
