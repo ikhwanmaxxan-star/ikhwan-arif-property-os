@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { ExternalLink, Link2, Loader2, MessageCircle, RefreshCw, Send } from "lucide-react";
 import { toast } from "sonner";
 import { copyText } from "@/components/properties/controls";
@@ -12,13 +12,15 @@ import { Button } from "@/components/ui/button";
 import { addListingPhoto } from "@/lib/actions/ads";
 import { finishSync, newBoardLink, photoTodo, saveSync, setBoardLink, setOwnChannel, startSync } from "@/lib/actions/own-channel";
 import { formatDateTime } from "@/lib/format";
-import { changed, findOrigins, PHOTO_SPAN, photoOf, postIds, readOwnPost, type OwnPost, type OwnRow } from "@/lib/own-channel";
+import { follow, PHOTO_SPAN, photoOf, reader, type OwnRow } from "@/lib/own-channel";
 import { uploadPhotos } from "@/lib/photos";
 import { downloadPhoto, findChannel, forAccount, history, readKeys, reread, whoAmI, type OwnChannel as Peer, type Post } from "@/lib/telegram-client";
 
 type Channel = { id: string; title: string; own: boolean; read_at: string | null; read_to: number; read_from: number | null };
 const say = (e: unknown) => (e instanceof Error ? e.message : "Something went wrong. Try again.");
 const AGAIN = 30 * 60_000;
+/** The channel is read by one page at a time, also when the app is open in two tabs. */
+const alone = (work: () => Promise<void>, wait = true): Promise<unknown> => (navigator.locks ? navigator.locks.request("hartaos-channel", { ifAvailable: !wait }, (l) => (l ? work() : undefined)) : work());
 
 /** Posts that turned out to have no photo, so that they are not asked for on every visit. */
 const without = (key: string) => { try { return new Set<number>(JSON.parse(localStorage.getItem(key) ?? "[]")); } catch { return new Set<number>(); } };
@@ -87,45 +89,20 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
         sum.added += r.data.added; sum.changed += r.data.changed; sum.gone += r.data.gone;
       }
     };
-    try {
+    try { await alone(async () => {
       await forAccount(scope);
       if (!(await whoAmI())) { setOn(false); return; }
       const s = await startSync(channel.id);
       if (!s.ok) throw new Error(s.error);
-      const { username, title, readTo, readFrom, known } = s.data, c = await findChannel(username);
+      const { username, title, readFrom } = s.data, c = await findChannel(username);
       if (photosOnly) {
         pictures = await addPhotos(channel.id, c, setStep);
         if (pictures) { setDone(`${pictures.toLocaleString()} ${pictures === 1 ? "photo" : "photos"} added.`); await finishSync(); }
         return;
       }
-      const seen = new Map<number, OwnPost | null>();
-      const read = async (posts: OwnPost[]) => {
-        const origins = await findOrigins(posts, (ids) => reread(c, ids), seen);
-        return posts.flatMap((p) => readOwnPost(p, username, title, undefined, origins.get(p.id)));
-      };
-
-      // 1. Saved posts, in case one was edited or deleted
-      const ids = postIds(known);
-      for (let i = 0; i < ids.length; i += 100) {
-        setStep(`Checking saved posts: ${i.toLocaleString()} of ${ids.length.toLocaleString()}`);
-        const part = ids.slice(i, i + 100), now = await reread(c, part), here = new Set(now.map((p) => p.id));
-        if (part.length > 5 && !now.length) throw new Error("Telegram did not show any of your saved posts, so nothing was changed. Try again later.");
-        const rows = changed(await read(now.filter((p) => p.date)), known), gone = part.filter((id) => !here.has(id));
-        if (rows.length || gone.length) await save(rows, gone, 0, null);
-      }
-      // 2. Posts since the last time
-      if (readTo > 0) {
-        let before = 0, top = readTo; const fresh: OwnPost[] = [];
-        for (;;) {
-          setStep("Reading new posts");
-          const page = await history(c, before, readTo);
-          fresh.push(...page.posts);
-          if (!before) top = Math.max(top, ...page.posts.map((p) => p.id));
-          if (!page.lowest || page.lowest <= readTo + 1) break;
-          before = page.lowest;
-        }
-        await save((await read(fresh)).filter((r) => known[r.fields.source_key] === undefined), [], top, null);
-      }
+      const read = reader(username, title, (ids) => reread(c, ids));
+      // 1 and 2. Saved posts that were edited or deleted, then posts since the last time
+      await follow(s.data, { read, save, reread: (ids) => reread(c, ids), history: (before, after) => history(c, before, after) }, setStep);
       // 3. The rest of the history, the first time. It goes on from where it stopped.
       if (readFrom !== 0) {
         let before = readFrom ?? 0, seen = 0, top = 0, rows: OwnRow[] = [];
@@ -146,7 +123,7 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
       const parts = [[sum.added, "new"], [sum.changed, "changed"], [sum.gone, "deleted from the channel"], [pictures, pictures === 1 ? "photo added" : "photos added"]].filter(([n]) => n).map(([n, w]) => `${n.toLocaleString()} ${w}`);
       setDone(parts.length ? `Up to date: ${parts.join(", ")}.` : "Up to date. Nothing new.");
       if (parts.length || !quiet) await finishSync();
-    } catch (e) { setError(say(e)); if (sum.added) await finishSync().catch(() => {}); }
+    }); } catch (e) { setError(say(e)); if (sum.added) await finishSync().catch(() => {}); }
     finally { setStep(""); busy.current = false; router.refresh(); }
   };
 
@@ -186,6 +163,42 @@ export function OwnChannel({ channel, choices, scope }: { channel: Channel | nul
       {error && <p role="alert" className="mt-3 rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">{error}</p>}
     </div>
   );
+}
+
+const EVERY = 10 * 60_000;
+/** While the app is open on any page: a post marked BOOKED or SOLD in the channel changes its listing within minutes. */
+export function ChannelWatch({ id, readAt, scope }: { id: string; readAt: string | null; scope: string }) {
+  const router = useRouter(), path = usePathname(), here = useRef(path), last = useRef(readAt ? Date.parse(readAt) : 0);
+  useEffect(() => { here.current = path; }, [path]);
+  useEffect(() => {
+    let live = true;
+    const look = async () => {
+      // Smart Search does this itself, and a search in Telegram should not be slowed down
+      if (document.hidden || Date.now() - last.current < EVERY || ["/master", "/telegram", "/radar"].includes(here.current)) return;
+      last.current = Date.now();
+      try {
+        await alone(async () => {
+          await forAccount(scope);
+          if (!live || !readKeys() || !(await whoAmI())) return;
+          const s = await startSync(id);
+          if (!s.ok || s.data.readTo <= 0) return;
+          const c = await findChannel(s.data.username), again = (ids: number[]) => reread(c, ids); let n = 0;
+          await follow(s.data, { reread: again, history: (before, after) => history(c, before, after), read: reader(s.data.username, s.data.title, again), save: async (rows, gone, to, from) => {
+            for (let i = 0; i === 0 || i < rows.length; i += 50) {
+              const r = await saveSync(id, { rows: rows.slice(i, i + 50), gone: i ? [] : gone, to: i + 50 >= rows.length ? to : 0, from });
+              if (!r.ok) throw new Error(r.error);
+              n += r.data.added + r.data.changed + r.data.gone;
+            }
+          } }, () => {});
+          if (n) { await finishSync(); if (live) router.refresh(); }
+        }, false);
+      } catch { /* tried again next time; Smart Search shows what went wrong */ }
+    };
+    const first = setTimeout(look, 4000), timer = setInterval(look, 60_000);
+    document.addEventListener("visibilitychange", look);
+    return () => { live = false; clearTimeout(first); clearInterval(timer); document.removeEventListener("visibilitychange", look); };
+  }, [id, scope, router]);
+  return null;
 }
 
 /** One private address that shows the channel's listings to agents, without an account. */

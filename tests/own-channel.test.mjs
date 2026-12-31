@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { narrow, statusOf } from "../src/lib/board.ts";
-import { changed, findOrigins, mark, photoOf, postIds, readOwnPost } from "../src/lib/own-channel.ts";
+import { changed, findOrigins, follow, mark, photoOf, postIds, reader, readOwnPost } from "../src/lib/own-channel.ts";
 
 // Every advertisement here is invented
 const now = Date.UTC(2026, 11, 24) / 1000, ad = "FOR SALE :\n\nPangsapuri Contoh Indah, Cheras\n\nASKING PRICE : RM 210,000 NEGO\n\n750 sqft\n3 bilik 2 bilik air\nFreehold";
@@ -83,4 +83,16 @@ test("own channel: a listing gets the photo below it, never one of another home"
   assert.equal(pick(1, p(1, "FOR SALE"), p(2, "", { photo: {}, forwarded: true })), null);
   assert.equal(pick(1, p(1, "FOR SALE"), { ...p(2, "", { photo: {} }), date: at + 9000 }), null, "hours later");
   assert.equal(pick(1, p(2, "", { photo: {} })), null, "the post was deleted");
+});
+
+test("own channel: marking an old post BOOKED or SOLD, or deleting it, is followed", async () => {
+  const post = (id, text) => ({ id, date: now - 86400 * 3 + id, text, forwarded: false }), before = [1, 2, 3, 4, 5, 6, 7].map((id) => post(id, ad.replace("Indah", `Indah ${id}`)));
+  const known = Object.fromEntries(before.flatMap((p) => readOwnPost(p, "ContohListing", "Contoh", now)).map((r) => [r.fields.source_key, mark(r.fields.description, r.fields.availability, r.fields.asking_price)]));
+  const today = new Map([...before.filter((p) => p.id !== 5), post(8, ad.replace("Indah", "Baru"))].map((p) => [p.id, p]));
+  today.set(2, post(2, `BOOKED ❌❌❌\n\n${before[1].text}`)); today.set(3, post(3, `SOLD\n\n${before[2].text}`));
+  const reread = async (ids) => ids.flatMap((id) => today.get(id) ?? []), saved = [], gone = [];
+  const io = { reread, read: reader("ContohListing", "Contoh", reread), history: async (_, after) => { const posts = [...today.values()].filter((p) => p.id > after); return { posts, lowest: Math.min(...posts.map((p) => p.id)) }; }, save: async (rows, g, to) => { saved.push(...rows.map((r) => [r.row, r.fields.availability])); gone.push(...g); io.to = to; } };
+  await follow({ known, readTo: 7 }, io, () => {});
+  assert.deepEqual(saved.sort((a, b) => a[0] - b[0]), [[2, "Reserved"], [3, "Sold"], [8, "Available"]]); assert.deepEqual(gone, [5]); assert.equal(io.to, 8);
+  await assert.rejects(follow({ known, readTo: 7 }, { ...io, reread: async () => [] }, () => {}), /nothing was changed/);
 });

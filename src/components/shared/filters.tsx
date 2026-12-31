@@ -5,6 +5,7 @@ import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Loader2, Search, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { NativeSelect } from "@/components/ui/native-select";
+import { shown } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 type Ctx = { get: (k: string) => string; set: (patch: Record<string, string>) => void; pending: boolean };
@@ -78,7 +79,7 @@ export function FilterSelect({ k, label, options, all }: { k: string; label: str
         {all !== undefined && <option value="">{all}</option>}
         {options.map((o) => {
           const [v, t] = typeof o === "string" ? [o, o] : o;
-          return <option key={v} value={v}>{t}</option>;
+          return <option key={v} value={v}>{shown(t)}</option>;
         })}
       </NativeSelect>
     </div>

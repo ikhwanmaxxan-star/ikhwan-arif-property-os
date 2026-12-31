@@ -9,7 +9,7 @@ import { BuyersWhoFit } from "@/components/matching/buyers-who-fit";
 import { ListingPhotos } from "@/components/advertising/photos";
 import { DetailList, PageHeader, Panel, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
-import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES } from "@/lib/constants";
+import { AD_PERMISSIONS, AVAILABILITIES, COA_STATUSES, shown } from "@/lib/constants";
 import { formatDate, formatDateTime, formatNumber, formatRM, whatsappUrl } from "@/lib/format";
 import { signImages } from "@/lib/queries";
 import { agentMessage, listingFacts, priceLabel } from "@/lib/share";
@@ -138,7 +138,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
           <Panel title="History">
             <div className="grid gap-6 sm:grid-cols-2">
               <div><h3 className="mb-2 text-xs text-muted-foreground">Price</h3><ul className="space-y-1.5 text-sm">{prices.data?.map((x) => <li key={x.id} className="flex justify-between gap-3"><span className="tabular-nums">{formatRM(x.price)}{x.price_type === "Rent" && "/month"}</span><span className="text-muted-foreground">{formatDate(x.created_at)}</span></li>)}{!prices.data?.length && <li className="text-muted-foreground">No price recorded</li>}</ul></div>
-              <div><h3 className="mb-2 text-xs text-muted-foreground">Availability</h3><ul className="space-y-1.5 text-sm">{checks.data?.map((x) => <li key={x.id} className="flex justify-between gap-3"><span>{x.availability}</span><span className="text-muted-foreground">{formatDate(x.created_at)}</span></li>)}</ul></div>
+              <div><h3 className="mb-2 text-xs text-muted-foreground">Availability</h3><ul className="space-y-1.5 text-sm">{checks.data?.map((x) => <li key={x.id} className="flex justify-between gap-3"><span>{shown(x.availability)}</span><span className="text-muted-foreground">{formatDate(x.created_at)}</span></li>)}</ul></div>
             </div>
           </Panel>
         </div>

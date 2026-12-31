@@ -89,3 +89,38 @@ export function photoOf<T extends OwnPost & { photo?: unknown }>(id: number, get
   }
   return null;
 }
+
+type Read = (posts: OwnPost[]) => Promise<OwnRow[]>;
+/** Posts as listings, each reply with the status of the post it answers. */
+export function reader(username: string, title: string, reread: (ids: number[]) => Promise<OwnPost[]>): Read {
+  const seen = new Map<number, OwnPost | null>();
+  return async (posts) => {
+    const origins = await findOrigins(posts, reread, seen);
+    return posts.flatMap((p) => readOwnPost(p, username, title, undefined, origins.get(p.id)));
+  };
+}
+/** Follows the channel: saved posts that were edited or deleted since, then the posts after the last one that was read. */
+export async function follow({ known, readTo }: { known: Known; readTo: number }, io: {
+  read: Read; reread: (ids: number[]) => Promise<OwnPost[]>; history: (before: number, after: number) => Promise<{ posts: OwnPost[]; lowest: number }>;
+  save: (rows: OwnRow[], gone: number[], to: number, from: number | null) => Promise<void>;
+}, say: (step: string) => void) {
+  const ids = postIds(known);
+  for (let i = 0; i < ids.length; i += 100) {
+    say(`Checking saved posts: ${i.toLocaleString()} of ${ids.length.toLocaleString()}`);
+    const part = ids.slice(i, i + 100), now = await io.reread(part), here = new Set(now.map((p) => p.id));
+    if (part.length > 5 && !now.length) throw new Error("Telegram did not show any of your saved posts, so nothing was changed. Try again later.");
+    const rows = changed(await io.read(now.filter((p) => p.date)), known), gone = part.filter((id) => !here.has(id));
+    if (rows.length || gone.length) await io.save(rows, gone, 0, null);
+  }
+  if (readTo <= 0) return;
+  let before = 0, top = readTo; const fresh: OwnPost[] = [];
+  for (;;) {
+    say("Reading new posts");
+    const page = await io.history(before, readTo);
+    fresh.push(...page.posts);
+    if (!before) top = Math.max(top, ...page.posts.map((p) => p.id));
+    if (!page.lowest || page.lowest <= readTo + 1) break;
+    before = page.lowest;
+  }
+  await io.save((await io.read(fresh)).filter((r) => known[r.fields.source_key] === undefined), [], top, null);
+}

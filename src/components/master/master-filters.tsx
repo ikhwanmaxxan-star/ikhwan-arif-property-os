@@ -15,12 +15,12 @@ function MultiSelect({ k, label, options }: { k: string; label: string; options:
   const { get, set } = useFilters();
   const [find, setFind] = useState("");
   const chosen = get(k).split("|").filter(Boolean);
-  const shown = options.filter((o) => o.toLowerCase().includes(find.toLowerCase())).slice(0, 100);
-  const text = !chosen.length ? label : chosen.length === 1 ? chosen[0] : `${label} (${chosen.length})`;
+  const shown = options.filter((o) => C.shown(o).toLowerCase().includes(find.toLowerCase())).slice(0, 100);
+  const text = !chosen.length ? label : chosen.length === 1 ? C.shown(chosen[0]) : `${label} (${chosen.length})`;
   return (
     <DropdownMenu onOpenChange={(o) => !o && setFind("")}>
       <DropdownMenuTrigger asChild>
-        <button type="button" aria-label={chosen.length ? `${label}: ${chosen.join(", ")}` : label}
+        <button type="button" aria-label={chosen.length ? `${label}: ${chosen.map(C.shown).join(", ")}` : label}
           className={cn("flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-md border border-input bg-card px-3 text-left text-sm shadow-xs", chosen.length > 0 && "border-brand/50 bg-brand-soft")}>
           <span className="truncate">{text}</span><ChevronDown className="size-4 shrink-0 opacity-50" />
         </button>
@@ -32,7 +32,7 @@ function MultiSelect({ k, label, options }: { k: string; label: string; options:
         )}
         {shown.map((o) => (
           <DropdownMenuCheckboxItem key={o} checked={chosen.includes(o)} onSelect={(e) => e.preventDefault()}
-            onCheckedChange={(on) => set({ [k]: (on ? [...chosen, o] : chosen.filter((c) => c !== o)).join("|") })}>{o}</DropdownMenuCheckboxItem>
+            onCheckedChange={(on) => set({ [k]: (on ? [...chosen, o] : chosen.filter((c) => c !== o)).join("|") })}>{C.shown(o)}</DropdownMenuCheckboxItem>
         ))}
         {!shown.length && <p className="px-2 py-3 text-sm text-muted-foreground">{options.length ? "No match" : "Nothing recorded yet"}</p>}
       </DropdownMenuContent>
