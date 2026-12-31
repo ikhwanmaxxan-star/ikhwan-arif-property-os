@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { ExternalLink, MessageCircle, SearchX } from "lucide-react";
 import { BoardFilters } from "@/components/board/filters";
 import { Logo } from "@/components/layout/nav";
-import { EmptyState, Pagination, StatusBadge } from "@/components/shared/display";
+import { EmptyState, PageHeader, Pagination, StatusBadge } from "@/components/shared/display";
 import { FilterProvider, FilterResults } from "@/components/shared/filters";
 import { Button } from "@/components/ui/button";
 import { narrow, PRICES, RENTS, STATUS, statusOf, TYPES, type Board, type BoardRow } from "@/lib/board";
@@ -18,8 +18,8 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const { data, error } = /^[A-Za-z0-9_-]{24,64}$/.test(token) ? await (await createClient()).rpc("board", { p_token: token }) : { data: null, error: null };
   if (error) throw new Error(error.message);
   const board = data as Board | null;
-  const header = <header className="bg-sidebar px-5 py-4 text-white"><Logo /></header>;
-  if (!board) return <div className="min-h-dvh bg-background">{header}<main className="mx-auto max-w-2xl px-5 py-8"><h1 className="text-xl font-semibold">This link is no longer open</h1><p className="mt-1 text-sm text-muted-foreground">Ask the agent who gave it to you for a new one.</p></main></div>;
+  const header = <header className="glass-navy px-5 py-4 text-white"><Logo /></header>;
+  if (!board) return <div className="min-h-dvh">{header}<main className="mx-auto max-w-2xl px-5 py-8"><h1 className="text-xl font-semibold">This link is no longer open</h1><p className="mt-1 text-sm text-muted-foreground">Ask the agent who gave it to you for a new one.</p></main></div>;
 
   const pick = { q: param(sp, "q"), type: param(sp, "type"), price: param(sp, "price"), area: param(sp, "area"), status: param(sp, "status"), deal: param(sp, "deal") }, rent = pick.deal === "rent";
   const found = narrow(board.rows, pick), pages = Math.max(1, Math.ceil(found.rows.length / SIZE)), page = Math.min(pageOf(sp), pages);
@@ -27,11 +27,10 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
   const money = (r: BoardRow) => { const v = rent ? r.rental_price : r.asking_price; return v === null ? "Price not stated" : `${formatRM(v)}${rent ? " / month" : ""}`; };
   const facts = (r: BoardRow) => [r.category, r.bedrooms !== null && `${r.bedrooms} bedrooms`, r.bathrooms !== null && `${r.bathrooms} bathrooms`, r.built_up_sqft && `${r.built_up_sqft.toLocaleString("en-MY")} sqft`, r.land_sqft && `Land ${r.land_sqft.toLocaleString("en-MY")} sqft`, r.tenure].filter(Boolean).join(" · ");
   return (
-    <div className="min-h-dvh bg-background">
+    <div className="min-h-dvh">
       {header}
       <main className="mx-auto max-w-6xl px-5 py-6">
-        <h1 className="text-xl font-semibold">Listings by {board.name}</h1>
-        <p className="mt-1 mb-5 text-sm text-muted-foreground">{[board.ren, board.agency, board.updated && `Updated ${formatDateTime(board.updated)}`].filter(Boolean).join(" · ")}</p>
+        <PageHeader title={`Listings by ${board.name}`} description={[board.ren, board.agency, board.updated && `Updated ${formatDateTime(board.updated)}`].filter(Boolean).join(" · ")} />
         <FilterProvider>
           <BoardFilters rent={board.rows.some((r) => r.transaction_type !== "For Sale")} areas={areas} prices={rent ? RENTS : PRICES} statuses={STATUS.map(([k, label]) => [k, label, found.statuses[k]])}
             types={[["", "All", found.anyType], ...TYPES.map(([k, label]): [string, string, number] => [k, label, found.types[k]]), ...(found.types.other ? [["other", "Other", found.types.other] as [string, string, number]] : [])]} />

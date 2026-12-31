@@ -3,9 +3,9 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, description, children }: { title: React.ReactNode; description?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <header className="dark page-band mb-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 rounded-2xl px-5 py-5 text-foreground sm:px-7 sm:py-6">
       <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight text-balance break-words">{title}</h1>
+        <h1 className="text-xl font-bold tracking-tight text-balance break-words sm:text-2xl">{title}</h1>
         {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}
       </div>
       {children && <div className="flex flex-wrap items-center gap-2">{children}</div>}

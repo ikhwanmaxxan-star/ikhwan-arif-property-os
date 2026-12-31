@@ -1419,6 +1419,14 @@ async function gradesFlow(p) {
   const cards = p.locator("[data-deal]"); await cards.getByRole("button", { name: "Save", exact: true }).click(); await p.getByRole("button", { name: "Saved 1" }).waitFor();
   await p.getByRole("button", { name: /^Grade C/ }).click(); await p.getByText("No listing matches these filters.").waitFor(); await p.getByRole("button", { name: /^Grade A/ }).click(); await cards.waitFor();
   await p.goto("/alerts"); await p.getByRole("button", { name: "Clear Telegram alerts" }).click(); await p.getByText(/Residensi Gred Contoh/).waitFor({ state: "detached" });
+  // The whole search is compared too: sold prices from the records, and a web search with the question ready
+  const own = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString()).sub, sold = [410000, 420000, 430000].map((price, i) => ({ user_id: own, source: "Transaction", source_name: "NAPIC contoh", source_key: `semak-${i}`, category: "Double Storey Terrace", scheme: "BDR SEMAK INDAH", state: "Selangor", price, dated: klDay(-60) }));
+  const put = await fetch(`${env.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/market_records`, { method: "POST", headers: { apikey: env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, authorization: `Bearer ${token}`, "content-type": "application/json" }, body: JSON.stringify(sold) }); assert.equal(put.status, 201, await put.text());
+  await p.goto(`/master?q=${encodeURIComponent("bandar semak indah teres bawah 500k")}`); const check = p.getByRole("region", { name: "Price check" });
+  await check.getByText("RM 420,000", { exact: true }).waitFor(); await check.getByText("Double storey terrace", { exact: true }).waitFor();
+  const asked = new URL(await check.getByRole("link", { name: "Ask Google AI" }).getAttribute("href")).searchParams.get("q"); assert.match(asked, /Semak Indah.*Selangor.*PropertyGuru.*Double storey terrace RM.420,000/i); assert.ok(!/500/.test(asked));
+  await shot(p, "price-check"); await p.goto("/master?q=ML-0001"); await p.getByRole("status").first().waitFor(); assert.equal(await p.getByRole("region", { name: "Price check" }).count(), 0);
+  ok("price check: a search shows what homes sold for and opens a web search with the question ready");
   await p.goto("/settings"); const limit = p.getByLabel("Below transaction value, at least").first(); await limit.fill("2"); await p.getByRole("button", { name: "Save limits" }).click(); await p.getByText("Grade A cannot be easier").waitFor();
   await limit.fill("20"); await p.getByRole("button", { name: "Save limits" }).click(); await toast(p, "Grade limits saved"); await p.getByRole("button", { name: "Use the usual limits" }).click(); await toast(p, "Back to the usual limits");
   ok("grades: a price cut upgrades a home to A, one alert, radar, analysis, filters, save and limits");
