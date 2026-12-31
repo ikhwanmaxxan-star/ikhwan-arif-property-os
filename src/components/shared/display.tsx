@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, description, children }: { title: React.ReactNode; description?: React.ReactNode; children?: React.ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+    <header className="os-heading mb-6 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
       <div className="min-w-0">
         <h1 className="text-xl font-semibold tracking-tight text-balance break-words">{title}</h1>
         {description && <div className="mt-1 text-sm text-muted-foreground">{description}</div>}

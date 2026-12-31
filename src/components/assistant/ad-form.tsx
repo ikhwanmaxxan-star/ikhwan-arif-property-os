@@ -6,10 +6,25 @@ import { FormErrors, readForm, SubmitButton, TextField, useFormAction } from "@/
 import { Button } from "@/components/ui/button";
 import { sendAdLead } from "@/lib/actions/ad-page";
 import { startOwnerPixel } from "./owner-pixel";
+import { salePlans, sellerRoles } from "@/lib/assistant/seller-intent";
 import { whatsappUrl } from "@/lib/format";
 
 /** What someone sees after tapping the ad. The lead is saved first, then WhatsApp opens. */
-export function AdForm({ token, owner, phone, seller = false }: { seller?: boolean; token: string; owner: string; phone: string | null }) {
+function Choices({ name, question, choices, error }: { name: string; question: string; choices: readonly string[]; error?: string }) {
+  return (
+    <fieldset aria-describedby={error ? name + "-error" : undefined}>
+      <legend className="mb-2 text-sm font-semibold">{question}</legend>
+      <div className="grid grid-cols-2 gap-2">
+        {choices.map(value => <label key={value} className="flex min-h-12 cursor-pointer items-center gap-2 rounded-xl border border-white/20 bg-white/5 px-2.5 py-2 text-[13px] leading-tight has-checked:border-gold has-checked:bg-gold/10 has-checked:text-gold has-focus-visible:ring-2 has-focus-visible:ring-white">
+          <input required className="size-4! shrink-0 accent-gold" type="radio" name={name} value={value} />{value}
+        </label>)}
+      </div>
+      {error && <p role="alert" id={name + "-error"} className="mt-1 text-xs text-destructive">{error}</p>}
+    </fieldset>
+  );
+}
+
+export function AdForm({ token, owner, phone, seller = false, creative = "" }: { creative?: string; seller?: boolean; token: string; owner: string; phone: string | null }) {
   const { pending, errors, run } = useFormAction();
   const [chat, setChat] = useState<string | null>(null);
   const tracker = useRef<ReturnType<typeof startOwnerPixel> | null>(null);
@@ -31,14 +46,17 @@ export function AdForm({ token, owner, phone, seller = false }: { seller?: boole
         busy.current = true;
         run(async () => {
           try {
-            return await sendAdLead(token, v, seller);
+            return await sendAdLead(token, { ...v, creative }, seller);
           } finally {
             busy.current = false;
           }
         }, () => {
           const measure = seller && !v.website ? tracker.current : null;
           measure?.("Lead");
-          const url = phone ? whatsappUrl(phone, `Salam ${owner}, saya ${String(v.name).trim()} dari iklan Facebook.${seller ? ` Saya nak jual rumah di ${about}.` : about ? ` ${about}` : ""}`) : "";
+          const details = seller
+            ? ` Saya nak bincang tentang rumah di ${about}.\nPeranan saya: ${v.role}\nPerancangan jualan: ${v.plan}`
+            : about ? ` ${about}` : "";
+          const url = phone ? whatsappUrl(phone, `Salam ${owner}, saya ${String(v.name).trim()} dari iklan Facebook.${details}`) : "";
           setChat(url);
           if (url) {
             // A handoff request, not a confirmed sent WhatsApp message.
@@ -48,10 +66,14 @@ export function AdForm({ token, owner, phone, seller = false }: { seller?: boole
           }
         });
       }}>
-        {seller ? <div><h2 className="text-xl font-bold">Nak jual rumah di KL?</h2><p className="mt-1 text-sm text-muted-foreground">Isi maklumat untuk semakan harga jualan percuma.</p></div> : <div><h2 className="text-xl font-bold">Nak jual, beli atau sewa?</h2><p className="mt-1 text-sm text-muted-foreground">Isi nama dan nombor, kita terus sambung di WhatsApp.</p></div>}
+        {seller ? <div><h2 className="text-xl font-bold">{creative === "masa" ? "Bila anda nak jual rumah?" : "Berapa harga rumah anda?"}</h2><p className="mt-1 text-sm text-muted-foreground">Semakan harga percuma untuk pemilik rumah dan wakil yang diberi kuasa. Borang ini bukan untuk ejen.</p></div> : <div><h2 className="text-xl font-bold">Nak jual, beli atau sewa?</h2><p className="mt-1 text-sm text-muted-foreground">Isi nama dan nombor, kita terus sambung di WhatsApp.</p></div>}
         <TextField name="name" label="Nama" required autoComplete="name" maxLength={160} />
         <TextField name="phone" label="Nombor telefon" type="tel" required autoComplete="tel" maxLength={30} />
         <TextField name="about" required={seller} label={seller ? "Lokasi rumah yang nak dijual" : "Hartanah / kawasan (kalau ada)"} placeholder={seller ? "Contoh: Taman Maluri, Cheras" : undefined} hint={seller ? "Nama taman dan bandar sahaja. Tak perlu alamat penuh." : undefined} autoComplete="off" maxLength={300} />
+        {seller && <>
+          <Choices name="role" question="Anda pemilik atau wakil?" choices={sellerRoles} error={errors.role} />
+          <Choices name="plan" question="Bila anda bercadang nak jual?" choices={salePlans.map(p => p.label)} error={errors.plan} />
+        </>}
         <div className="hidden" aria-hidden><input name="website" tabIndex={-1} autoComplete="off" defaultValue="" /></div>
         {seller && !decided && <div className="rounded-xl border border-white/15 p-3 text-xs leading-relaxed">
           <p>Benarkan Meta Pixel menggunakan kuki dan berkongsi aktiviti lawatan, penghantaran borang dan permintaan membuka WhatsApp dengan Meta untuk mengukur iklan? Anda boleh teruskan tanpa membenarkan.</p>
@@ -64,7 +86,7 @@ export function AdForm({ token, owner, phone, seller = false }: { seller?: boole
           </div>
         </div>}
         <SubmitButton pending={pending} className="h-13 w-full rounded-xl bg-gold text-base font-bold text-gold-foreground hover:bg-gold/90"><MessageCircle />{seller ? (phone ? "Simpan & buka WhatsApp" : "Minta dihubungi") : "Terus ke WhatsApp"}</SubmitButton>
-        <p className="flex gap-2 text-xs text-muted-foreground"><Lock className="mt-px size-3.5 shrink-0" aria-hidden /><span>{seller ? `Dengan menghantar borang, anda membenarkan ${owner} menyimpan nama, nombor telefon dan lokasi rumah untuk menghubungi anda tentang jualan ini.` : `Nama dan nombor anda disimpan oleh ${owner} untuk hubungi anda tentang hartanah sahaja.`}</span></p>
+        <p className="flex gap-2 text-xs text-muted-foreground"><Lock className="mt-px size-3.5 shrink-0" aria-hidden /><span>{seller ? `Dengan menghantar borang, anda membenarkan ${owner} menyimpan nama, nombor telefon, lokasi rumah, pilihan jualan dan sumber pautan untuk menghubungi anda tentang jualan ini.` : `Nama dan nombor anda disimpan oleh ${owner} untuk hubungi anda tentang hartanah sahaja.`}</span></p>
       </form>
     </FormErrors>
   );
