@@ -24,7 +24,7 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
     <>
       <Head title="Finance"><NewEntry lenders={lenders} /></Head>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-        <nav aria-label="Finance views" className="-mx-1 flex gap-1 overflow-x-auto px-1">{tab("buku", "Cash book")}{tab("cukai", "Tax deductions")}{tab("pinjaman", "Financing")}</nav>
+        <nav aria-label="Finance views" className="-mx-1 flex gap-1 overflow-x-auto px-1"><Link href="/kewangan/tunai" className="chip">Cash flow</Link>{tab("buku", "Cash book")}{tab("cukai", "Tax deductions")}{tab("pinjaman", "Financing")}</nav>
         {view !== "pinjaman" && <div className="-ml-2 flex items-center"><Link href={to(year - 1)} scroll={false} aria-label="Previous year" className="btn btn-icon"><ChevronLeft className="size-5" /></Link><p className="text-center"><b className="block font-semibold">Year {year}</b><span className="block text-[13px] text-dim">{day(b.from)} to {day(b.to)}</span></p><Link href={to(year + 1)} scroll={false} aria-label="Next year" className="btn btn-icon"><ChevronRight className="size-5" /></Link></div>}
       </div>
 

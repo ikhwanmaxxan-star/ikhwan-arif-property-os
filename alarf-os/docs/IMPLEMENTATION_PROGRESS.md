@@ -6,7 +6,7 @@
 | 01 | Financial Calculation Engine | Complete and live, 30 December 2026. Migrations 15 and 16 are applied |
 | 02 | Property 360 View | Live since 31 December 2026. Migration 17 is applied in production |
 | 03 | Project Profitability | Not started |
-| 04 | Cash Flow Forecasting | Not started |
+| 04 | Cash Flow Forecasting | Complete and tested, not live yet (migration 19) |
 | 05 | Deal Analyzer | Not started |
 | 06 | Approval Centre | Not started |
 | 07 | Director Command Centre | Not started |
@@ -35,6 +35,10 @@
 - One page for each house: overview, warnings, things to do, quick actions and 11 tabs.
 - Tasks with a person and due date, a responsible person, a timeline and an automatic history.
 - Report: `PHASE_02_REPORT.md`.
+
+## Phase 04
+- Cash now, a forecast by day, week and month, planned payments, a what-if, and warnings.
+- Report: `PHASE_04_REPORT.md`.
 
 ## Decisions waiting for the owner
 1. Automatic backups: a paid database plan, or another arrangement.

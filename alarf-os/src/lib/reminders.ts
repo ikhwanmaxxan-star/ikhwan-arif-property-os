@@ -1,5 +1,6 @@
 /** Records still to be keyed in. The tests run it directly, so imports name the file in full. */
 import { day, rm } from "./calc.ts";
+import { isOpen, nextOn, plus } from "./cash.ts";
 import { calendar, dueText, expiring, nudge, type Company } from "./compliance.ts";
 import { loans, type Entry } from "./finance.ts";
 import { monthName, monthsBack } from "./payslip.ts";
@@ -14,6 +15,7 @@ export type ReminderData = {
   staff: { name: string; since: string; months: string[] }[];
   tasks?: { title: string; due_on: string; project_id: string; no: number }[];
   company?: Company | null;
+  plans?: Parameters<typeof isOpen>[0][];
 };
 /** `quiet` shows in the app but stays out of tonight's phone message. */
 export type Reminder = { title: string; note: string; href: string; quiet?: boolean; receipt?: { table: "expenses" | "entries"; id: string } };
@@ -29,6 +31,7 @@ export function reminders(d: ReminderData, now: string): Group[] {
       ...calendar(d.company, now).filter((i) => i.state === "late" || i.state === "soon").map((i) => ({ title: i.name, note: `${dueText(i.left)} · ${day(i.due)}`, href: "/syarikat", quiet: !nudge(i.left) })),
       ...expiring(d.company, now).map((f) => ({ title: `${f.kind}: ${f.name}`, note: `${f.left < 0 ? "Ran out" : "Runs out"} ${day(f.expires_on)}`, href: "/syarikat?lihat=fail", quiet: !nudge(f.left) })),
     ] },
+    { name: "Planned payments", one: "planned payment", many: "planned payments", items: (d.plans ?? []).filter((p) => isOpen(p) && nextOn(p) <= plus(now, 3)).sort((a, b) => nextOn(a).localeCompare(nextOn(b))).map((p) => ({ title: `${p.title}, ${rm(p.amount)}`, note: `${p.flow === "in" ? "Money in" : "Money out"} · ${nextOn(p) < now ? "Was due" : "Due"} ${day(nextOn(p))}`, href: "/kewangan/tunai?lihat=rancang" })) },
     { name: "Receipts to attach", one: "receipt", many: "receipts", items: [
       ...d.expenses.map((e) => ({ title: `${en(e.category)}, ${rm(e.amount)}`, note: `Project ${e.no} · ${day(e.spent_on)}`, href: `/projek/${e.project_id}?tab=belanja`, receipt: { table: "expenses" as const, id: e.id } })),
       ...d.entries.map((e) => ({ title: `${e.ledger}, ${rm(e.amount)}`, note: `Finance · ${day(e.on_date)}`, href: "/kewangan", receipt: { table: "entries" as const, id: e.id } })),

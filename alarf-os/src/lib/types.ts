@@ -1,4 +1,5 @@
 import type { Status } from "./calc";
+import type { Rules } from "./cash";
 import type { Line } from "./payslip";
 export type Project = {
   id: string; no: number; name: string; area: string | null; address: string | null; property_type: string | null; status: Status;
@@ -28,4 +29,4 @@ export type Payslip = {
   id: string; staff_id: string; no: number; month: string; paid_on: string; method: string; reference: string | null; name: string; ic: string | null; position: string | null; epf_no: string | null; socso_no: string | null; tax_no: string | null; bank: string | null; account: string | null;
   basic: number; earnings: Line[]; deductions: Line[]; employer: Line[]; gross: number; deducted: number; net: number; notes: string | null; voided_at: string | null; void_reason: string | null; created_at: string;
 };
-export type Settings = { company: string; phone: string | null; handle: string | null; ssm: string | null; address: string | null; bank_name: string | null; bank_account: string | null; logo_path: string | null; targets: Record<string, number>; fy_start: number; last_backup: string | null; logo?: string };
+export type Settings = { company: string; phone: string | null; handle: string | null; ssm: string | null; address: string | null; bank_name: string | null; bank_account: string | null; logo_path: string | null; targets: Record<string, number>; fy_start: number; last_backup: string | null; cash: Partial<Rules>; logo?: string };

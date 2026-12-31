@@ -3,6 +3,7 @@ import { budget, daysToSell, money, totals } from "./calc.ts";
 import { PROFIT_NAME, position } from "./returns.ts";
 import type { Activity, Task, Doc, Expense, Media, Owner, Payslip, Project, SaleMoney, Settings, Staff, Voucher } from "./types";
 import { monthName, ps, type Line } from "./payslip.ts";
+import { isOpen, nextOn, type Check, type Plan } from "./cash.ts";
 import { calendar, type Company, type CompanyFile } from "./compliance.ts";
 import { TAX, ledger, yearOf, type Entry } from "./finance.ts";
 import { en } from "./words.ts";
@@ -29,12 +30,12 @@ function table<T>(sheet: string, cols: Col<T>[], rows: T[]) {
   };
 }
 
-export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; sale: SaleMoney[]; tasks: Task[]; activity: Activity[]; company?: Company | null; papers?: CompanyFile[]; on: string };
+export type Records = { settings: Settings; projects: Project[]; expenses: Expense[]; owners: Owner[]; media: Media[]; docs: Doc[]; vouchers: Voucher[]; staff: Staff[]; payslips: Payslip[]; entries: Entry[]; sale: SaleMoney[]; tasks: Task[]; activity: Activity[]; company?: Company | null; papers?: CompanyFile[]; checks?: Check[]; plans?: Plan[]; on: string };
 const STATE = { late: "Late", soon: "Due soon", later: "Coming up", before: "To check", done: "Done", skipped: "Not needed" };
 const lines = (list: Line[]) => list.map((l) => `${en(l.label)}: ${l.amount.toFixed(2)}`).join("; ");
 
 /** Every record in the app, one sheet for each kind. Photos and files themselves are not in it. */
-export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, company, papers = [], on }: Records) {
+export function workbook({ settings: s, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, company, papers = [], checks = [], plans = [], on }: Records) {
   const at = new Map(projects.map((p) => [p.id, position(p, on)])), x = (p: Project) => at.get(p.id)!, t = totals(projects), list = [...projects].sort((a, b) => a.no - b.no), of = new Map(projects.map((p) => [p.id, p]));
   const no = (x: { project_id: string }) => of.get(x.project_id)?.no, name = (x: { project_id: string }) => of.get(x.project_id)?.name;
   const facts: [string, string | number | null, Kind][] = [
@@ -79,5 +80,7 @@ export function workbook({ settings: s, projects, expenses, owners, media, docs,
     table<Activity>("Activity", [["Date", 12, "date", (a) => when(a.at).on], ["Time", 8, "text", (a) => when(a.at).time], ["Project no.", 9, "count", no], ["Project", 34, "text", name], ["What happened", 28, "text", (a) => history([a])[0].title], ["Details", 70, "text", (a) => history([a])[0].notes.join("; ")]], activity),
     table<ReturnType<typeof calendar>[number]>("Company dates", [["Due", 12, "date", (i) => i.due], ["What", 50, "text", (i) => i.name], ["To", 24, "text", (i) => i.to], ["Status", 12, "text", (i) => STATE[i.state]], ["Done on", 12, "date", (i) => i.filing?.done_on], ["Reference no.", 20, "text", (i) => i.filing?.reference], ["Has proof", 10, "text", (i) => (i.state === "done" ? (i.filing?.receipt_path ? "Yes" : "No") : null)], ["Notes", 40, "text", (i) => i.filing?.notes]], company ? calendar(company, on) : []),
     table<CompanyFile>("Company papers", [["Type", 24, "text", (f) => f.kind], ["Name", 40, "text", (f) => f.name], ["Number", 20, "text", (f) => f.number], ["Runs out on", 12, "date", (f) => f.expires_on], ["Older version", 12, "text", (f) => (f.replaced ? "Yes" : null)], ["Notes", 40, "text", (f) => f.notes]], papers),
+    table<Check>("Cash balances", [["Date", 12, "date", (c) => c.on_date], ["Bank and cash (RM)", 18, "rm", (c) => c.amount], ["Notes", 40, "text", (c) => c.notes]], checks),
+    table<Plan>("Planned payments", [["Next date", 12, "date", (p) => nextOn(p)], ["What", 40, "text", (p) => p.title], ["Money in (RM)", 14, "rm", (p) => (p.flow === "in" ? p.amount : null)], ["Money out (RM)", 14, "rm", (p) => (p.flow === "out" ? p.amount : null)], ["Every month", 12, "text", (p) => (p.monthly ? "Yes" : null)], ["Until", 12, "date", (p) => p.until], ["How sure", 12, "text", (p) => p.certainty], ["Status", 12, "text", (p) => (p.cancelled_at ? "Cancelled" : isOpen(p) ? "To come" : "Done")], ["Notes", 40, "text", (p) => p.notes]], plans),
   ];
 }

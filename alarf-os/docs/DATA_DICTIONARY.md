@@ -24,6 +24,8 @@ Postgres on Supabase. Every table in `public` has row level security with the po
 | `company_files` | a company paper | kind, name, number, `expires_on`, `replaced` | |
 | `push_devices` | a phone that gets reminders | `endpoint`, keys | |
 
+**Cash flow (migration 19).** `cash_checks`: one real balance a day, with the balances expected for the 365 days after it, to compare later. `cash_plans`: payments the owner expects; `times_done` moves a monthly one on, and a cancelled one stays. `settings.cash`: reserve, warnings, usual lengths of time and chosen dates (`Rules` in `src/lib/cash.ts`). None of these is a record of money moved.
+
 **Stored values.** `status`: `Deal`, `Reno`, `Untuk Dijual` (for sale), `Terjual` (sold). Older categories are in Malay and are translated on screen.
 
 **View.** `project_summary` adds to each project: `spent`, `advance`, `reno_spent`, `agent_spent`, `legal_spent`, `finance_spent`, `holding_spent`, `marketing_spent`, `first_spent`, `received`, `receipts` (number of payments), `owner_settled`, owner name and phone, and the cover photo.

@@ -100,6 +100,17 @@ Vouchers of one expense cannot add up to more than the expense. Numbers are neve
 - **Activity history** starts on the day migration 17 is applied. The database writes it and the app cannot edit it. It goes only when a mistaken project without records is deleted.
 - A task due today or earlier is in the reminders until it is done.
 
+## Cash flow (`src/lib/cash.ts`)
+- **Cash now** = the last bank balance the owner entered + everything recorded after it. A record dated earlier is taken as already inside that balance. One of the same day counts only if it was keyed in later. Costs the director paid personally never count.
+- **Cash you can use** = cash now − sale money that belongs to house owners.
+- **Nothing is counted twice.** A plan linked to a house takes the place of the same amount in that house's estimate. A loan plan replaces that lender's estimated instalments. A monthly company plan is taken off the average running costs. A plan that matches a recorded payment (same direction and amount, within 14 days, keyed in after the plan) is left out, and the owner is told.
+- **Unsold house**: the budget left is spread until the work ends. The target price arrives after the renovation, selling and payment days in Settings, or on the date the owner chose. The owner's net price, agent and lawyer fees go out the same day. With no target price the sale is not counted.
+- **Late money** is moved to 30 days from today, never to tomorrow. **Late payments** are counted today.
+- **Room to spend** = the lowest balance ahead − the reserve. It is shown for sales as planned (12 months) and with no unsold house sold (6 months).
+- **If no money comes in** counts every payment except those that wait for a buyer's money.
+- The **what-if** works on a copy in the browser. Nothing is saved.
+- **Company tax is not forecast.** The owner adds it as a planned payment.
+
 ## Open decisions
 1. **Income date for tax.** Today it is the booking date. The accountant should confirm.
 2. **Deposit kept when a buyer pulls out.** Record it in Finance as other income. There is no special record for it yet.

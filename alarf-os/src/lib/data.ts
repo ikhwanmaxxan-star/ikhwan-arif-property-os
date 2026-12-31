@@ -1,6 +1,7 @@
 import "server-only";
 import { cache } from "react";
 import { requireUser } from "./supabase/server";
+import { readRules, type Check, type Facts, type Plan } from "./cash";
 import type { Company, CompanyFile, Filing } from "./compliance";
 import type { Entry } from "./finance";
 import type { ReminderData } from "./reminders";
@@ -63,8 +64,8 @@ export async function getProject(id: string) {
 export async function getRecords() {
   const { supabase } = await requireUser();
   const table = <T,>(name: string) => all<T>((a, b) => supabase.from(name).select("*").order("id").range(a, b));
-  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, filings, papers, reminder] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips"), table<Entry>("entries"), table<SaleMoney>("sale_money"), table<Task>("tasks"), table<Activity>("activity"), table<Filing>("filings"), table<CompanyFile>("company_files"), getReminderData()]);
-  return { company: reminder.company ? { ...reminder.company, filings } : null, papers, tasks, activity: activity.sort((a, b) => a.at.localeCompare(b.at)), sale, entries, settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
+  const [settings, projects, expenses, owners, media, docs, vouchers, staff, payslips, entries, sale, tasks, activity, filings, papers, reminder, checks, plans] = await Promise.all([getSettings(), table<Project>("project_summary"), table<Expense>("expenses"), table<Owner>("owners"), table<Media>("media"), table<Doc>("documents"), table<Voucher>("vouchers"), table<Staff>("staff"), table<Payslip>("payslips"), table<Entry>("entries"), table<SaleMoney>("sale_money"), table<Task>("tasks"), table<Activity>("activity"), table<Filing>("filings"), table<CompanyFile>("company_files"), getReminderData(), table<Check>("cash_checks"), table<Plan>("cash_plans")]);
+  return { checks, plans, company: reminder.company ? { ...reminder.company, filings } : null, papers, tasks, activity: activity.sort((a, b) => a.at.localeCompare(b.at)), sale, entries, settings, projects, expenses, owners: owners.sort((a, b) => a.name.localeCompare(b.name)), media, docs, vouchers, staff, payslips };
 }
 
 export async function getStaff() {
@@ -111,6 +112,17 @@ export async function getCompany() {
   return { company: { ...base, filings: filings.map((f) => ({ ...f, receipt: l.get(f.receipt_path ?? "") })) }, files: files.map((f) => ({ ...f, src: l.get(f.path) })) };
 }
 
+/** Everything the cash forecast is worked out from. */
+export async function getCash(): Promise<Facts> {
+  const { supabase } = await requireUser();
+  const table = <T,>(name: string, columns: string) => all<T>((a, b) => supabase.from(name).select(columns).order("id").range(a, b));
+  const [s, projects, expenses, entries, sale, slips, staff, plans, checks] = await Promise.all([
+    getSettings(), table<Project>("project_summary", "*"), all<Facts["expenses"][number]>((a, b) => supabase.from("expenses").select("amount,spent_on,refund,category,project_id,created_at").is("voided_at", null).order("id").range(a, b)),
+    table<Facts["entries"][number]>("entries", "*"), table<SaleMoney & { created_at: string }>("sale_money", "project_id,kind,on_date,amount,voided_at,created_at"), table<Payslip>("payslips", "staff_id,name,month,paid_on,net,deductions,employer,voided_at,created_at"), table<Staff>("staff", "id,name,basic,active"), table<Plan>("cash_plans", "*"), table<Check>("cash_checks", "*"),
+  ]);
+  return { projects, expenses, entries, sale, slips, staff, plans, checks, rules: readRules(s.cash) };
+}
+
 export async function getOwners() {
   const { supabase } = await requireUser();
   return must<Owner[]>(await supabase.from("owners").select("id,name,phone,email,notes").order("name"));
@@ -118,6 +130,6 @@ export async function getOwners() {
 
 export const getSettings = cache(async (): Promise<Settings> => {
   const { supabase } = await requireUser();
-  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path,targets,fy_start,last_backup").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null, targets: {}, fy_start: 1, last_backup: null };
+  const s = must<Settings | null>(await supabase.from("settings").select("company,phone,handle,ssm,address,bank_name,bank_account,logo_path,targets,fy_start,last_backup,cash").maybeSingle()) ?? { company: "Al-Arf Sdn. Bhd.", phone: null, handle: null, ssm: null, address: null, bank_name: null, bank_account: null, logo_path: null, targets: {}, fy_start: 1, last_backup: null, cash: {} };
   return { ...s, logo: (await links([s.logo_path])).get(s.logo_path ?? "") };
 });
