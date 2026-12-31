@@ -47,8 +47,8 @@ body:has(.os-workspace, .os-access, .os-reset) {
 
 /* Surfaces stay opaque enough for tables, calendar grids and long forms. */
 body:has(.os-workspace, .os-access, .os-reset) {
-  --os-panel: color-mix(in srgb, var(--og-glass), var(--card) 34%);
-  --os-solid: color-mix(in srgb, var(--card) 88%, transparent);
+  --os-panel: color-mix(in srgb, var(--og-glass), var(--popover) 34%);
+  --os-solid: color-mix(in srgb, var(--popover) 88%, transparent);
   --os-navy: radial-gradient(ellipse 115% 55% at 0 0,#2466a794,transparent),
     radial-gradient(ellipse 100% 75% at 90% 95%,#215e8485,transparent),
     linear-gradient(163deg,#142f60f7,#0a1d40fa 64%,#102c56f7);
@@ -125,7 +125,7 @@ body:has(.os-workspace, .os-access, .os-reset) {
 }
 @media (max-width: 1023px) {
   .os-bar { background: var(--os-navy); border-color: #ffffff17; }
-  .os-bar :is(a.bg-card, input) { background-color: var(--card); }
+  .os-bar :is(a.bg-card, input) { background-color: var(--popover); }
   .os-workspace > main { padding-bottom: calc(6rem + env(safe-area-inset-bottom)); }
 }
 
@@ -294,7 +294,7 @@ body:has(.os-workspace, .os-access, .os-reset) :where([data-slot="dialog-overlay
 }
 
 /* Account screens share the same palette and KL artwork. */
-.os-access > .bg-sidebar {
+.os-access > .glass-navy {
   background: url("/owner-kl.svg") center bottom / auto min(27dvh,20vw) no-repeat,
     var(--os-navy);
 }
@@ -309,7 +309,7 @@ body:has(.os-workspace, .os-access, .os-reset) :where([data-slot="dialog-overlay
 .os-reset { width: min(28rem,100% - 2rem); margin-top: 10dvh; }
 @media (max-width: 1023px) {
   .os-access { grid-template-rows: auto 1fr; }
-  .os-access > .bg-sidebar {
+  .os-access > .glass-navy {
     background-size: auto 94%,cover,cover,cover;
     background-position: right -2.2rem bottom,center,center,center;
     min-height: 8.75rem;
@@ -318,14 +318,14 @@ body:has(.os-workspace, .os-access, .os-reset) :where([data-slot="dialog-overlay
 }
 @media (prefers-reduced-transparency: reduce), print {
   :is(html,.dark) body:has(.os-workspace, .os-access, .os-reset) {
-    --og-glass: var(--card);
-    --og-control: var(--card);
-    --os-panel: var(--card);
-    --os-solid: var(--card);
+    --og-glass: var(--popover);
+    --og-control: var(--popover);
+    --os-panel: var(--popover);
+    --os-solid: var(--popover);
     --os-frost: none;
     --og-shadow: none;
     --og-line: var(--border);
-    --os-sky: var(--card);
+    --os-sky: var(--popover);
     background: var(--background);
   }
   .os-workspace .os-heading::before, .os-welcome::before { display: none; }

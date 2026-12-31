@@ -1,5 +1,11 @@
 import { Shell } from "@/components/shell";
-import { getSettings } from "@/lib/data";
+import { today } from "@/lib/calc";
+import { getReminderData, getSettings } from "@/lib/data";
+import { reminders } from "@/lib/reminders";
 import { requireUser } from "@/lib/supabase/server";
 
-export default async function Layout({ children }: { children: React.ReactNode }) { await requireUser(); return <Shell company={(await getSettings()).company}>{children}</Shell>; }
+export default async function Layout({ children }: { children: React.ReactNode }) {
+  await requireUser();
+  const [s, d] = await Promise.all([getSettings(), getReminderData()]);
+  return <Shell company={s.company} waiting={reminders(d, today()).reduce((n, g) => n + g.items.length, 0)}>{children}</Shell>;
+}

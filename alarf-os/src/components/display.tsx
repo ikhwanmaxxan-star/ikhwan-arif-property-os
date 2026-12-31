@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { CalendarClock, HardHat, Hourglass } from "lucide-react";
-import { RENO, STATUSES, budget, day, daysText, daysToSell, expiries, leftText, money, pct, rm, saleStep, waiting, type Status } from "@/lib/calc";
+import { RENO, STATUSES, budget, day, daysText, daysToSell, expiries, leftText, pct, rm, saleStep, waiting, type Status } from "@/lib/calc";
+import { PROFIT_NAME, position } from "@/lib/returns";
 import type { Project } from "@/lib/types";
 import { count, en } from "@/lib/words";
 
@@ -14,7 +15,7 @@ export function Amount({ n, className = "" }: { n: number | null; className?: st
 
 /** The company mark, half before and half after. Stands in for a house that has no photo yet. */
 export function Mark({ className = "" }: { className?: string }) {
-  return <svg viewBox="0 0 64 64" className={className} aria-hidden><path d="M8 30 32 9v46H8z" fill="#3a4240" /><path d="m32 9 24 21v25H32z" fill="#f4b94a" /></svg>;
+  return <svg viewBox="0 0 64 64" className={className} aria-hidden><path d="M8 30 32 9v46H8z" fill="#7c8985" /><path d="m32 9 24 21v25H32z" fill="#f4b94a" /></svg>;
 }
 
 /** Four steps from deal to sold; the ones already passed are lit. */
@@ -44,22 +45,22 @@ export function Waiting({ p }: { p: Project }) {
 }
 
 export function ProjectCard({ p }: { p: Project }) {
-  const m = money(p), d = daysToSell(p), w = waiting(p), sale = saleStep(p);
+  const m = position(p), d = daysToSell(p), w = waiting(p), sale = saleStep(p);
   return (
     <Link href={`/projek/${p.id}`} className="panel zoom flex flex-col overflow-hidden">
       <span className="relative block aspect-[4/3] overflow-hidden bg-raised">
         {/* eslint-disable-next-line @next/next/no-img-element */}
         {p.cover ? <img src={p.cover} alt="" loading="lazy" className="size-full object-cover" /> : <span className="flex size-full items-center justify-center"><Mark className="w-20 opacity-60" /></span>}
-        <span className="absolute top-4 left-4 rounded-full bg-bg px-3 py-1.5 text-[13px] leading-none font-medium">Project {p.no}</span>
-        {w && <span className={`num absolute right-4 bottom-4 left-4 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-tight ${WAIT[w.level]}`}><Hourglass className="size-4 shrink-0" /><span><b>{count(w.days, "day")}</b> unsold<span className="block">Signed {day(w.since)}</span></span></span>}
+        <span className="absolute top-4 left-4 rounded-full bg-bg px-3 py-1.5 text-[13px] leading-none font-medium">Project {p.no}{p.archived_at && " · Archived"}</span>
+        {w && !p.archived_at && <span className={`num absolute right-4 bottom-4 left-4 flex items-center gap-2 rounded-xl px-3 py-2.5 text-[13px] leading-tight ${WAIT[w.level]}`}><Hourglass className="size-4 shrink-0" /><span><b>{count(w.days, "day")}</b> unsold<span className="block">Signed {day(w.since)}</span></span></span>}
       </span>
       <span className="flex flex-1 flex-col p-5">
         <span className="wide text-lg leading-snug font-semibold break-words">{p.name}</span>
         <span className="mt-0.5 mb-4 text-sm text-dim">{[p.area, d !== null && `sold ${d ? `in ${daysText(d)}` : "the same day"}`].filter(Boolean).join(" · ") || " "}</span>
         <Progress status={p.status} />
-        {sale && <span className={`mt-3 text-[13px] ${sale.received ? "text-good" : "text-lamp"}`}>{sale.received ? "Paid in full" : `${sale.label}, payment pending`}</span>}
+        {sale && <span className={`mt-3 text-[13px] ${sale.received ? "text-good" : "text-lamp"}`}>{p.closed_on ? "Closed" : sale.received ? "Paid in full" : m.received > 0 ? `${rm(m.received)} received, ${rm(m.toCome)} to come` : `${sale.label}, payment pending`}</span>}
         <span className="mt-auto flex items-end justify-between gap-3 pt-6">
-          <span className="min-w-0"><span className="mb-2 block text-[13px] text-dim">{m.estimate ? "Estimated profit" : "Profit"}</span><Amount n={m.profit} className="text-[28px]" /></span>
+          <span className="min-w-0"><span className="mb-2 block text-[13px] text-dim">{PROFIT_NAME[m.stage]}</span><Amount n={m.profit} className="text-[28px]" /></span>
           <span className="num text-right text-sm"><span className={`block font-semibold ${tone(m.roi)}`}>{m.roi === null ? "" : `ROI ${pct(m.roi)}`}</span><span className="text-dim">Capital {rm(m.capital)}</span></span>
         </span>
       </span>
@@ -87,7 +88,7 @@ const budgetText = (b: NonNullable<ReturnType<typeof budget>>) => (b.level === "
 
 /** Unsold projects whose renovation spending has reached 80% of its budget. Nothing is drawn when there are none. */
 export function BudgetAlerts({ list }: { list: Project[] }) {
-  const items = list.flatMap((p) => { const b = budget(p); return p.status !== "Terjual" && b && b.level !== "ok" ? [{ p, b }] : []; }).sort((a, z) => z.b.used - a.b.used);
+  const items = list.flatMap((p) => { const b = budget(p); return p.status !== "Terjual" && !p.archived_at && b && b.level !== "ok" ? [{ p, b }] : []; }).sort((a, z) => z.b.used - a.b.used);
   if (!items.length) return null;
   return (
     <section aria-label="Renovation budgets to check" className="panel mb-5 divide-y divide-line px-5 sm:px-7">

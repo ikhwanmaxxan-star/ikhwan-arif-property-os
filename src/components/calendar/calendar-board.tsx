@@ -93,8 +93,8 @@ function TimeGrid({ days, today, items, onOpen, onCreate }: { days: string[]; to
   return (
     <div ref={box} className="h-[70dvh] overflow-auto rounded-xl border bg-card">
       <div className="min-w-fit">
-        <div className="sticky top-0 z-10 grid border-b bg-card" style={cols}>
-          <span className="sticky left-0 bg-card" />
+        <div className="sticky top-0 z-10 grid border-b bg-popover" style={cols}>
+          <span className="sticky left-0 bg-popover" />
           {days.map((d) => (
             <Link key={d} href={url("day", d)} className="border-l py-2 text-center text-xs text-muted-foreground hover:bg-accent">
               {fmtDay(d, { weekday: "short" })} <span className={cn("ml-0.5 inline-flex size-6 items-center justify-center rounded-full text-sm font-medium text-foreground", d === today && "bg-primary text-white")}>{Number(d.slice(8))}</span>
@@ -102,7 +102,7 @@ function TimeGrid({ days, today, items, onOpen, onCreate }: { days: string[]; to
           ))}
         </div>
         <div className="grid" style={cols}>
-          <div className="sticky left-0 z-[5] bg-card">{Array.from({ length: 24 }, (_, h) => <div key={h} style={{ height: HOUR }} className="relative"><span className="absolute -top-2 right-2 text-[11px] text-muted-foreground">{h ? `${h % 12 || 12} ${h < 12 ? "am" : "pm"}` : ""}</span></div>)}</div>
+          <div className="sticky left-0 z-[5] bg-popover">{Array.from({ length: 24 }, (_, h) => <div key={h} style={{ height: HOUR }} className="relative"><span className="absolute -top-2 right-2 text-[11px] text-muted-foreground">{h ? `${h % 12 || 12} ${h < 12 ? "am" : "pm"}` : ""}</span></div>)}</div>
           {days.map((d) => (
             <div key={d} className="relative border-l">
               {Array.from({ length: 24 }, (_, h) => (

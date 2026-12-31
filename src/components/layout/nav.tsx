@@ -48,7 +48,7 @@ function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due:
   const active = useActive();
   const hide = mini && "in-data-[nav=mini]:hidden";
   return (
-    <div className="os-rail flex h-full flex-col bg-sidebar text-sidebar-foreground">
+    <div className="os-rail flex h-full flex-col glass-navy text-sidebar-foreground">
       <Link href="/dashboard" onClick={onNavigate} className="px-4.5 py-4 text-white"><Logo mini={mini} /></Link>
       <nav aria-label="Main" className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
         {GROUPS.map((g) => (
@@ -56,7 +56,7 @@ function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due:
             <p className={cn("px-3 pb-1 text-xs opacity-70", hide)}>{g.title}</p>
             {g.items.filter((i) => owner || !OWNER.includes(i.href)).map(({ href, label, icon: Icon }) => (
               <Link key={href} href={href} onClick={onNavigate} aria-current={active === href ? "page" : undefined} title={label}
-                className={cn("flex h-9 items-center gap-3 rounded-lg px-3.5 text-sm transition-colors hover:bg-sidebar-active hover:text-white", active === href && "bg-sidebar-active font-semibold text-white [&>svg]:text-gold")}>
+                className={cn("flex h-9 items-center gap-3 rounded-lg px-3.5 text-sm transition-colors hover:bg-white/10 hover:text-white", active === href && "bg-white/15 shadow-[inset_0_1px_0_rgb(255_255_255/0.18)] font-semibold text-white [&>svg]:text-gold")}>
                 <Icon className="size-4.5 shrink-0" />
                 <span className={cn("flex-1", hide)}>{label}</span>
                 {href === "/tasks" && due > 0 && <span className={cn("rounded-full bg-gold px-1.5 text-xs font-semibold text-gold-foreground tabular-nums", hide)} title="Due today or overdue">{due}</span>}
@@ -68,11 +68,11 @@ function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due:
       <div className={cn("flex items-center gap-1 border-t border-white/10 p-3", mini && "in-data-[nav=mini]:flex-col")}>
         <p className={cn("min-w-0 flex-1 truncate px-2 text-sm text-white", hide)}>{name}</p>
         {mini && (
-          <button type="button" aria-label="Collapse or expand menu" title="Collapse or expand menu" className="rounded-lg p-2 hover:bg-sidebar-active hover:text-white"
+          <button type="button" aria-label="Collapse or expand menu" title="Collapse or expand menu" className="rounded-lg p-2 hover:bg-white/10 hover:text-white"
             onClick={() => { const d = document.documentElement.dataset; if (d.nav) { delete d.nav; keep("nav", ""); } else { d.nav = "mini"; keep("nav", "mini"); } }}><PanelLeft className="size-4" /></button>
         )}
         <form action={signOut}>
-          <button className="rounded-lg p-2 hover:bg-sidebar-active hover:text-white" aria-label="Sign out" title="Sign out"><LogOut className="size-4" /></button>
+          <button className="rounded-lg p-2 hover:bg-white/10 hover:text-white" aria-label="Sign out" title="Sign out"><LogOut className="size-4" /></button>
         </form>
       </div>
     </div>
@@ -100,7 +100,7 @@ const BOTTOM = [["/dashboard", "Home", LayoutDashboard], ["/master", "Search", S
 export function BottomNav() {
   const active = useActive();
   return (
-    <nav aria-label="Quick links" className="os-dock fixed inset-x-0 bottom-0 z-30 grid h-15 grid-cols-6 border-t bg-card lg:hidden print:hidden">
+    <nav aria-label="Quick links" className="os-dock fixed inset-x-0 bottom-0 z-30 grid h-15 grid-cols-6 border-t glass-bar lg:hidden print:hidden">
       {BOTTOM.map(([href, label, Icon]) => (
         <Link key={href} href={href} aria-current={active === href ? "page" : undefined} className={cn("flex flex-col items-center justify-center gap-0.5 text-xs text-muted-foreground", active === href && "font-semibold text-brand")}>
           <span className={cn("rounded-full px-3.5 py-0.5", active === href && "bg-brand-soft")}><Icon className="size-5" /></span>{label}

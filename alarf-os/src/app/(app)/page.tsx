@@ -1,17 +1,20 @@
 import Link from "next/link";
 import { Plus } from "lucide-react";
 import { Amount, BudgetAlerts, Empty, Expiries, Head, Mark, Progress, ProjectCard } from "@/components/display";
+import { GoalPanel } from "@/components/goal-panel";
 import { Masthead } from "@/components/masthead";
-import { money, pct, rm, totals, waiting } from "@/lib/calc";
+import { money, pct, rm, today, totals, waiting } from "@/lib/calc";
+import { goal } from "@/lib/goal";
 import { getProjects, getSettings } from "@/lib/data";
 import { count } from "@/lib/words";
 
-export default async function Page() {
-  const [list, settings] = await Promise.all([getProjects(), getSettings()]), t = totals(list);
+export default async function Page({ searchParams }: { searchParams: Promise<{ tahun?: string }> }) {
+  const [list, settings, { tahun }] = await Promise.all([getProjects(), getSettings(), searchParams]), t = totals(list);
+  const now = today(), year = /^20\d\d$/.test(tahun ?? "") ? Number(tahun) : Number(now.slice(0, 4)), g = goal(list, year, settings.targets[year] ?? null, now);
   const add = <Link href="/projek/baru" className="btn btn-main"><Plus className="size-4" />New project</Link>;
   if (!list.length) return <><Masthead s={settings} /><Head title="Dashboard" /><Empty title="Start with your first project" text="Enter the owner's net price, then record each expense. Profit and ROI are worked out for you.">{add}</Empty></>;
-  const open = list.filter((p) => p.status !== "Terjual").sort((a, b) => (waiting(b)?.days ?? -1) - (waiting(a)?.days ?? -1)), sold = list.filter((p) => p.status === "Terjual").sort((a, b) => b.sold_date!.localeCompare(a.sold_date!));
-  const top = Math.max(1, ...sold.map((p) => Math.abs(money(p).profit ?? 0))), hero = list.find((p) => p.cover);
+  const open = list.filter((p) => p.status !== "Terjual" && !p.archived_at).sort((a, b) => (waiting(b)?.days ?? -1) - (waiting(a)?.days ?? -1)), sold = list.filter((p) => p.status === "Terjual").sort((a, b) => b.sold_date!.localeCompare(a.sold_date!));
+  const top = Math.max(1, ...sold.map((p) => Math.abs(money(p).profit ?? 0))), hero = list.find((p) => p.cover && !p.archived_at);
   const stat = (k: string, v: React.ReactNode, note: string) => <div className="px-5 py-5 sm:px-7 sm:py-6"><p className="text-sm text-dim">{k}</p><p className="figure mt-3 text-3xl">{v}</p><p className="mt-3 text-[13px] text-dim">{note}</p></div>;
   return (
     <>
@@ -32,11 +35,12 @@ export default async function Page() {
           </Link>
         )}
       </section>
-      <section className="panel mb-14 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+      <section className="panel mb-5 grid divide-y divide-line sm:grid-cols-3 sm:divide-x sm:divide-y-0">
         {stat("Capital in use", <Amount n={t.active} />, `${count(t.open, "unsold project")}${t.due ? ` and ${t.due} awaiting payment` : ""}. Owners' net prices not included`)}
-        {stat("Average ROI", pct(t.roi), "All sold projects, profit ÷ capital")}
+        {stat("Average ROI", pct(t.roi), "All sold projects, profit ÷ Al-Arf capital")}
         {stat("Average time to sell", t.days === null ? "–" : count(t.days, "day"), `From the house being finished or advertised to the booking${t.signedDays === null || t.signedDays === t.days ? "" : `. From signing the agreement: ${count(t.signedDays, "day")}`}`)}
       </section>
+      <GoalPanel g={g} s={settings} />
       {open.length > 0 && <section className="mb-14"><h2 className="mb-5 text-2xl font-semibold">In progress</h2><div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{open.map((p) => <ProjectCard key={p.id} p={p} />)}</div></section>}
       {sold.length > 0 && (
         <section><h2 className="mb-5 text-2xl font-semibold">Profit from each sold project</h2>
@@ -47,7 +51,7 @@ export default async function Page() {
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   {p.cover ? <img src={p.cover} alt="" className="size-full object-cover" /> : <Mark className="w-6 opacity-60" />}
                 </span>
-                <span className="min-w-0"><span className="block truncate font-medium group-hover:underline group-hover:underline-offset-4">{p.name}</span><span className="text-sm text-dim">Project {p.no}{!p.paid_date && <span className="text-lamp"> · not received yet</span>}</span></span>
+                <span className="min-w-0"><span className="block truncate font-medium group-hover:underline group-hover:underline-offset-4">{p.name}</span><span className="text-sm text-dim">Project {p.no}{p.archived_at && " · archived"}{!p.paid_date && <span className="text-lamp"> · not received yet</span>}</span></span>
                 <span className="order-last col-span-3 h-1.5 sm:order-none sm:col-span-1" aria-hidden><span className={`grow block h-full rounded-r ${(m.profit ?? 0) < 0 ? "bg-bad" : "bg-lamp"}`} style={{ width: `${Math.max(0.5, (Math.abs(m.profit ?? 0) * 100) / top)}%` }} /></span>
                 <span className="num text-right font-semibold">{rm(m.profit)}</span><span className="num hidden text-right text-sm text-dim sm:block">{pct(m.roi)}</span>
               </Link>

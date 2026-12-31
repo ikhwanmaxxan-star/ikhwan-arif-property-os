@@ -8,15 +8,20 @@ import { backupFiles, clean } from "../src/lib/backup.ts";
 import { CLIP_LENGTH, MOST, arrange, photoShots, plan } from "../src/lib/reel-plan.ts";
 import { en } from "../src/lib/words.ts";
 import { CATEGORIES, DOCS, costs, STATUSES, TYPES, budget, saleStep, waiting, expiries, leftText, money, totals, daysToSell, daysText, readRM, videoEmbed, waLink, caption, day } from "../src/lib/calc.ts";
+import { deal, draftLink, readDraft } from "../src/lib/deal.ts";
+import { axis, goal, short } from "../src/lib/goal.ts";
+import { INTEREST, LEDGERS, LOAN, REPAY, book, ledger, loans, range, yearOf } from "../src/lib/finance.ts";
+import { message, reminders } from "../src/lib/reminders.ts";
+import { askLink, makeSlug } from "../src/lib/listing.ts";
 
-const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, ...o });
+const p = (o = {}) => ({ no: 1, name: "Teres Bangi", area: "Bangi", status: "Reno", deal_price: 200000, target_price: null, sale_price: null, spent: 50000, advance: 0, reno_budget: null, reno_spent: 0, agent_fee: null, agent_spent: 0, snp_fee: null, mutual_fee: null, legal_spent: 0, agreement_end: null, poa_end: null, agreement_signed: null, poa_signed: null, spa_date: null, loan_date: null, paid_date: null, ready_date: null, deal_date: "2026-01-01", listed_date: null, sold_date: null, first_spent: null, closed_on: null, archived_at: null, done_costs: [], received: 0, receipts: 0, owner_settled: 0, finance_spent: 0, holding_spent: 0, marketing_spent: 0, ...o });
 const sold = (o = {}) => p({ status: "Terjual", sale_price: 320000, listed_date: "2026-04-01", sold_date: "2026-04-24", ...o });
 
 test("a sold project uses its sale price", () => {
-  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 50000, cost: 50000, toPay: 0, floor: 250000, ownerDue: 200000, price: 320000, profit: 70000, roi: 140, estimate: false });
+  assert.deepEqual(money(sold({ target_price: 999999 })), { capital: 50000, cost: 50000, outstanding: 0, floor: 250000, ownerDue: 200000, price: 320000, profit: 70000, roi: 140, estimate: false });
 });
 test("an unsold project uses the target price and is an estimate", () => {
-  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 50000, cost: 50000, toPay: 0, floor: 250000, ownerDue: 200000, price: 300000, profit: 50000, roi: 100, estimate: true });
+  assert.deepEqual(money(p({ target_price: 300000 })), { capital: 50000, cost: 50000, outstanding: 0, floor: 250000, ownerDue: 200000, price: 300000, profit: 50000, roi: 100, estimate: true });
 });
 test("no price yet: no profit, not zero", () => {
   const m = money(p());
@@ -51,14 +56,52 @@ test("agreements are flagged from 60 days before they end, unless the house is s
 });
 test("expected costs lower the estimate until they are paid, and are never counted twice", () => {
   const plan = { target_price: 300000, spent: 0, reno_budget: 53000, agent_fee: 6000, snp_fee: 3000, mutual_fee: 1500 }, before = money(p({ deal_price: 100000, ...plan }));
-  assert.equal(before.toPay, 63500); assert.equal(before.profit, 136500); assert.equal(before.floor, 163500); assert.equal(before.capital, 0); assert.equal(before.roi.toFixed(1), "215.0");
+  assert.equal(before.outstanding, 63500); assert.equal(before.profit, 136500); assert.equal(before.floor, 163500); assert.equal(before.capital, 0); assert.equal(before.roi.toFixed(1), "215.0");
   // Paying what was expected moves money from expected to spent and leaves the estimate alone.
-  const some = money(p({ deal_price: 100000, ...plan, spent: 21500, reno_spent: 20000, legal_spent: 1500 })); assert.equal(some.toPay, 42000); assert.equal(some.profit, 136500);
+  const some = money(p({ deal_price: 100000, ...plan, spent: 21500, reno_spent: 20000, legal_spent: 1500 })); assert.equal(some.outstanding, 42000); assert.equal(some.profit, 136500);
   // Passing the plan lowers it, by the excess only.
   assert.equal(money(p({ deal_price: 100000, ...plan, spent: 60000, reno_spent: 60000 })).profit, 129500);
   assert.deepEqual(costs(p({ ...plan, legal_spent: 5000 })).at(-1), { label: "Lawyer fees", plan: 4500, paid: 5000, left: 0 }); assert.deepEqual(costs(p({ agent_fee: 0 })), []);
-  // Once sold, only money really paid counts.
-  const done = money(sold({ agent_fee: 6000 })); assert.equal(done.profit, 70000); assert.equal(done.toPay, 6000);
+  // Selling does not make a cost that is still to be paid disappear.
+  const done = money(sold({ agent_fee: 6000 })); assert.equal(done.profit, 64000); assert.equal(done.outstanding, 6000);
+});
+test("sale page links are readable and unique, and WhatsApp says which house", () => {
+  assert.equal(makeSlug("Teres 2 Tingkat, Bangi!", "ab12cd34"), "teres-2-tingkat-bangi-ab12cd34"); assert.equal(makeSlug("屋", "ab12cd34"), "house-ab12cd34"); assert.match(makeSlug("x".repeat(120)), /^[a-z0-9-]{6,70}$/);
+  const u = { phone: "012-000 0000", title: "Rumah A & B", sold: false, lang: "ms" }, a = askLink(u, "https://x.test/unit/a"); assert.ok(a.startsWith("https://wa.me/60120000000?text=")); assert.match(decodeURIComponent(a), /berminat dengan Rumah A & B[^]*x\.test\/unit\/a$/);
+  assert.equal(askLink({ ...u, phone: null }, ""), null);
+});
+test("finance: a year adds up, and only what may be deducted lowers the profit", () => {
+  assert.deepEqual(range(2027, 1), { from: "2027-01-01", to: "2027-12-31" }); assert.deepEqual(range(2027, 10), { from: "2026-10-01", to: "2027-09-30" }); assert.deepEqual(range(2028, 3), { from: "2027-03-01", to: "2028-02-29" });
+  assert.equal(yearOf("2026-10-01", 10), 2027); assert.equal(yearOf("2026-09-30", 10), 2026); assert.equal(yearOf("2026-12-31", 1), 2026);
+  const names = LEDGERS.flatMap(([, l]) => l.map((x) => x.name)); assert.equal(new Set(names).size, names.length); assert.ok(names.every((n) => n.length <= 60));
+  const e = (name, amount, o = {}) => ({ on_date: "2026-05-01", ledger: name, amount, tax: ledger(name).tax, account: "Bank", party: null, ...o });
+  const list = [e("Commission income", 5000), e("Rental for premises", 1200.1), e("Entertainment", 301), e("Zakat", 500), e("Vehicle", 60000), e("Fine or penalty", 100), e(LOAN, 100000, { party: "Bank A" }), e(REPAY, 2000, { party: " bank  a" }), e(INTEREST, 400, { party: "Bank A" }), e("Other expense", 50, { tax: "full" }), e("Bank charges", 9, { on_date: "2027-01-01" })];
+  const slips = [{ month: "2026-05-01", gross: 3000, employer: [{ amount: 390 }], voided_at: null }, { month: "2026-05-01", gross: 9999, employer: [], voided_at: "x" }], b = book(list, [sold(), sold({ sold_date: "2027-02-01" }), p({ spent: 777 })], slips, 2026, 1);
+  assert.equal(b.in, 105000); assert.equal(b.out, 64551.1); assert.equal(b.profit, 70000); assert.equal(b.salaries, 3390); assert.equal(b.deduct, 1800.6); assert.equal(b.taxable, 69809.4); assert.equal(b.waiting, 777); assert.equal(b.list.length, 10);
+  const capped = book([e("Secretary & tax filing fees", 18000), e("Accounting & audit", 4000)], [], [], 2026, 1); assert.equal(capped.deduct, 19000); assert.equal(capped.out, 22000);
+  const [l, ...rest] = loans(list); assert.equal(rest.length, 0); assert.deepEqual([l.name, l.borrowed, l.repaid, l.interest, l.left], ["Bank A", 100000, 2000, 400, 98000]);
+});
+test("reminders list what is missing and stay quiet when nothing is", () => {
+  const none = { phone: "01", today: true, projects: [], expenses: [], entries: [], loans: [], staff: [] }; assert.deepEqual(reminders(none, "2026-12-29"), []); assert.equal(message(none, "2026-12-29"), null); assert.match(message({ ...none, today: false }, "2026-12-29").title, /Nothing recorded/);
+  const names = (d, now) => reminders({ ...none, ...d }, now).flatMap((g) => g.items.map((x) => `${x.title}|${x.note}`));
+  const staff = [{ name: "Ali", since: "2026-11-20", months: ["2026-11-01"] }]; assert.deepEqual(names({ staff }, "2026-12-24"), []); assert.deepEqual(names({ staff }, "2026-12-25"), ["Ali|December 2026"]); assert.deepEqual(names({ staff }, "2027-01-02"), ["Ali|December 2026"]);
+  const loan = (l, on_date, amount, party = "Bank A") => ({ ledger: l, on_date, amount, party }), lent = [loan(LOAN, "2026-01-01", 1000), loan(REPAY, "2026-11-28", 100, "bank  a")]; assert.deepEqual(names({ loans: lent }, "2026-12-29"), []); assert.equal(names({ loans: lent }, "2026-12-30").length, 1); assert.deepEqual(names({ loans: [...lent, loan(REPAY, "2026-11-29", 900)] }, "2027-05-01"), []);
+  const m = message({ ...none, phone: null, entries: [{ id: "e", ledger: "Zakat", on_date: "2026-05-01", amount: 5 }] }, "2026-12-29"); assert.equal(m.body, "Still to key in: 1 receipt, 1 detail."); assert.equal(m.count, 2);
+});
+test("the yearly target counts sales in the month they were booked", () => {
+  const list = [sold({ sold_date: "2026-12-31", listed_date: null }), sold({ sold_date: "2027-01-01", paid_date: "2027-02-01" }), sold({ sold_date: "2027-03-02", sale_price: 240000 }), sold({ sold_date: "2027-03-09" }), p({ target_price: 300000 })], g = goal(list, 2027, 200000, "2027-04-01");
+  assert.equal(g.total, 130000); assert.deepEqual(g.months.slice(0, 4).map((m) => [m.profit, m.homes.length]), [[70000, 1], [0, 0], [60000, 2], [0, 0]]); assert.equal(g.pending, 60000); assert.equal(g.percent, 65); assert.equal(g.left, 70000); assert.equal(g.average, 50000); assert.equal(g.need, 2); assert.equal(g.ahead, 50000); assert.deepEqual([g.first, g.last, g.over], [2026, 2028, false]);
+  const none = goal(list, 2026, null, "2027-04-01"); assert.equal(none.total, 70000); assert.equal(none.percent, null); assert.equal(none.need, null); assert.equal(none.over, true);
+  assert.equal(goal([], 2027, 500000, "2027-01-01").need, null); assert.equal(goal(list, 2027, 100000, "2027-04-01").left, 0);
+  assert.deepEqual(axis([0, 288000]), [0, 100000, 200000, 300000]); assert.deepEqual(axis([-6000, 90100]), [-50000, 0, 50000, 100000]); assert.deepEqual(axis([0]), [0]); assert.equal(short(-50000), "−50K"); assert.equal(short(1500000), "1.5M");
+});
+test("the deal calculator finds the highest net price that keeps the profit", () => {
+  const base = { sale: 300000, reno: 50000, buffer: 10, agent: 6000, snp: 3000, mutual: 1500, want: 60000, mode: "rm" }, a = deal(base);
+  assert.equal(a.spend, 65500); assert.equal(a.max, 174500); assert.equal(a.at(a.max).profit, 60000); assert.equal(a.at(190000).profit, 44500); assert.equal(a.at(a.max, 270000).profit, 30000); assert.equal(a.at(a.max).floor, 240000);
+  const b = deal({ ...base, want: 100, mode: "roi" }); assert.equal(b.want, 65500); assert.equal(b.at(b.max).roi, 100);
+  assert.ok(deal({ ...base, sale: 100000 }).max < 0); const c = deal({ ...base, reno: 333.33 }); assert.ok(c.at(c.max).profit >= 60000);
+  const d = { deal_price: 174500, target_price: 300000, reno_budget: 55000.5 }, back = readDraft(Object.fromEntries(new URL(draftLink({ ...d, agent_fee: 0 }), "http://x").searchParams)); assert.deepEqual(back, d);
+  assert.deepEqual(readDraft({ bersih: "-5", sasaran: "abc", reno: ["1", "2"], ejen: "1e9" }), {});
 });
 test("renovation budget: near from 80%, over only when passed", () => {
   const b = (reno_spent, reno_budget = 40000) => budget({ reno_spent, reno_budget });
@@ -67,8 +110,9 @@ test("renovation budget: near from 80%, over only when passed", () => {
 });
 test("the Excel file keeps text as text and leaves estimates out of real profit", async () => {
   const row = (o) => ({ ...sold(o), id: "a", reno_budget: null, reno_spent: 0, owner_id: "o" });
-  const book = workbook({ settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], staff: [], payslips: [], on: "2026-12-23" }), [, projects, , , owners] = book;
+  const book = workbook({ entries: [{ on_date: "2026-05-01", ledger: "Zakat", amount: 5, tax: "check", account: "Bank", party: "=1+1", reference: null, notes: null, receipt_path: null }], settings: { company: "X" }, projects: [row(), { ...row({ status: "Reno", target_price: 300000 }), id: "b", no: 2 }], expenses: [], owners: [{ id: "o", name: "=1+1", phone: "0120000001" }], media: [], docs: [], vouchers: [], sale: [], staff: [], payslips: [], tasks: [{ project_id: "b", title: "=1+1", staff_id: null, due_on: "2026-12-30", done_at: null }], activity: [{ id: "x", project_id: "a", at: "2026-12-23T17:00:00Z", subject: "projects", action: "changed", detail: { changes: { status: ["Deal", "Reno"] } } }], on: "2026-12-23" }), [, projects, , , owners] = book;
   assert.ok((await writeExcelFile(book).toArrayBuffer()).byteLength > 5000);
+  const [tasks, log] = book.slice(-2); assert.equal(tasks.data[1][2].type, String); assert.deepEqual(log.data[1].slice(1, 2).concat(log.data[1].slice(4)).map((c) => c.value), ["01:00", "Project changed", "Status: Deal → Reno"]);
   const col = (t) => projects.data[0].findIndex((c) => c.value === t);
   assert.equal(projects.data[1][col("Actual profit (RM)")].value, 70000); assert.equal(projects.data[2][col("Actual profit (RM)")], null); assert.equal(projects.data[2][col("Estimated profit (RM)")].value, 50000);
   assert.equal(owners.data[1][0].type, String); assert.equal(owners.data[1][1].value, "0120000001");

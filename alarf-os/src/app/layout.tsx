@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Toaster } from "sonner";
 import "./globals.css";
 
-export const metadata: Metadata = { title: { default: "Al-Arf OS", template: "%s · Al-Arf OS" }, description: "Records of the houses Al-Arf flips.", icons: { icon: "/icon.svg" }, robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: { default: "Al-Arf OS", template: "%s · Al-Arf OS" }, description: "Records of the houses Al-Arf flips.", icons: { icon: "/icon.svg", apple: "/app-180.png" }, appleWebApp: { title: "Al-Arf OS", statusBarStyle: "black" }, robots: { index: false, follow: false } };
 export const viewport: Viewport = { themeColor: "#101211" };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

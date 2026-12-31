@@ -45,7 +45,7 @@ function DealCard({ d, criteria: c, me, waListing, waBuyer }: { d: Deal; criteri
         {d.status !== "New" && <StatusBadge value={d.status} className="ml-auto" />}
       </div>
       <div className="grid gap-px bg-border md:grid-cols-2">
-        <section className="min-w-0 bg-card p-5">
+        <section className="min-w-0 bg-popover/85 p-5">
           <h2 className="font-semibold break-words"><Link href={l.property_id ? `/properties/${l.property_id}` : `/master/${l.id}`} className="hover:underline">{l.title}</Link></h2>
           <p className="mt-0.5 text-sm text-muted-foreground">{place || "Location unknown"}</p>
           <p className="mt-2 text-lg font-bold tabular-nums">{priceLabel(l) === "–" ? "Price unknown" : priceLabel(l)}</p>
@@ -55,7 +55,7 @@ function DealCard({ d, criteria: c, me, waListing, waBuyer }: { d: Deal; criteri
           {l.offer && <StatusBadge value={l.offer} className="mt-2" />}
           <Source name={l.property_id ? "Your own listing" : l.source_channel} url={l.source_url} day={l.posted_on} />
         </section>
-        <section className="min-w-0 bg-card p-5">
+        <section className="min-w-0 bg-popover/85 p-5">
           <h2 className="font-semibold break-words">{d.lead ? <Link href={`/leads/${d.lead.id}`} className="hover:underline">{d.lead.name}</Link> : "Buyer's requirements"}</h2>
           <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">{c.reqs.filter((r) => r.level !== "ignore").map((r) => <div key={r.key} className="contents"><dt className="text-muted-foreground">{REQ_LABEL[r.key]}</dt><dd className="min-w-0 break-words">{reqText(r)}{r.level === "prefer" && <span className="text-muted-foreground"> (preferred)</span>}</dd></div>)}</dl>
           {d.wanted && <details className="mt-3 text-sm"><summary className="cursor-pointer font-medium text-brand">Read the whole post</summary><p className="mt-2 max-h-60 overflow-y-auto rounded-lg bg-muted/60 p-3 break-words whitespace-pre-line">{d.wanted.message}</p></details>}

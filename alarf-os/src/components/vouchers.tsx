@@ -83,21 +83,23 @@ function Row({ v }: { v: Voucher }) {
 }
 
 /** Every expense with the payments that make it up. */
-export function Vouchers({ projectId, expenses, list }: { projectId: string; expenses: Expense[]; list: Voucher[] }) {
+export function Vouchers({ projectId, expenses: all, list }: { projectId: string; expenses: Expense[]; list: Voucher[] }) {
+  // A cancelled expense stays here only while it has vouchers to show for audit. A refund is not a payment.
+  const expenses = all.filter((e) => !e.refund && (!e.voided_at || list.some((v) => v.expense_id === e.id)));
   if (!expenses.length) return <p className="panel px-5 py-10 text-center text-dim">Record an expense in the Expenses tab first. Then create a voucher here for each payment.</p>;
   const live = list.filter((v) => !v.voided_at);
   return (
     <section>
-      <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Expenses covered by vouchers</p><p data-testid="vouchered" className="figure mt-2 text-4xl">{rm(sum(live))}</p><p className="num mt-2 text-sm text-dim">of {rm(sum(expenses))}</p></div>
+      <div className="mb-5 flex flex-wrap items-end justify-between gap-3"><div><p className="text-sm text-dim">Expenses covered by vouchers</p><p data-testid="vouchered" className="figure mt-2 text-4xl">{rm(sum(live))}</p><p className="num mt-2 text-sm text-dim">of {rm(sum(expenses.filter((e) => !e.voided_at)))}</p></div>
         {list.length > 0 && <a href={`/voucher?projek=${projectId}`} target="_blank" rel="noreferrer" className="btn"><FileDown className="size-4" />All vouchers in one PDF</a>}</div>
       <div className="grid gap-5">{expenses.map((e) => {
         const mine = list.filter((v) => v.expense_id === e.id), paid = sum(mine.filter((v) => !v.voided_at)), left = Math.round((e.amount - paid) * 100) / 100;
         return (
           <article key={e.id} aria-label={`Voucher ${en(e.category)} ${rm(e.amount)}`} className="panel p-5 sm:p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">{en(e.category)} · <span className="num">{rm(e.amount)}</span></h3><p className="text-sm break-words text-dim">{[day(e.spent_on), e.paid_to].filter(Boolean).join(" · ")}</p></div>
-              {left > 0 && <Dialog title={`Voucher for ${en(e.category)}`} className="btn btn-main" button={<><Plus className="size-4" />Create voucher</>}>{(close) => <VoucherForm e={e} left={left} last={mine.at(-1)} close={close} />}</Dialog>}</div>
+            <div className="flex flex-wrap items-center justify-between gap-3"><div className="min-w-0"><h3 className="font-semibold">{en(e.category)} · <span className="num">{rm(e.amount)}</span></h3><p className="text-sm break-words text-dim">{[e.voided_at && "Expense cancelled", day(e.spent_on), e.paid_to].filter(Boolean).join(" · ")}</p></div>
+              {left > 0 && !e.voided_at && <Dialog title={`Voucher for ${en(e.category)}`} className="btn btn-main" button={<><Plus className="size-4" />Create voucher</>}>{(close) => <VoucherForm e={e} left={left} last={mine.at(-1)} close={close} />}</Dialog>}</div>
             <div className="mt-4 h-1.5 overflow-hidden rounded-full bg-raised" aria-hidden><span className={`grow block h-full rounded-full ${left > 0 ? "bg-lamp" : "bg-good"}`} style={{ width: `${(paid * 100) / e.amount}%` }} /></div>
-            <p className="num mt-2 text-sm text-dim">{left > 0 ? `${rm(paid)} covered by vouchers, ${rm(left)} left` : "Every payment has a voucher"}</p>
+            <p className="num mt-2 text-sm text-dim">{e.voided_at ? "Kept for audit" : left > 0 ? `${rm(paid)} covered by vouchers, ${rm(left)} left` : "Every payment has a voucher"}</p>
             {mine.length > 0 && <ul className="mt-3 divide-y divide-line border-t border-line">{mine.map((v) => <Row key={v.id} v={v} />)}</ul>}
           </article>);
       })}</div>

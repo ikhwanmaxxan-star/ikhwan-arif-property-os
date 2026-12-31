@@ -46,3 +46,9 @@ supabase/.temp
 supabase/.branches
 
 !.env.production
+
+# backups hold private company data and must never be committed
+/backups/
+al-arf-*.zip
+al-arf-*.xlsx
+*.dump

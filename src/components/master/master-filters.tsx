@@ -53,7 +53,7 @@ export function MasterFilters({ options }: { options: MasterOptions }) {
   const onCls = "bg-secondary text-foreground";
   return (
     // Stays in reach on a computer; on a phone it would cover the results
-    <div className="z-10 -mx-2 mb-4 space-y-2 bg-background/95 px-2 py-2 backdrop-blur lg:sticky lg:top-14">
+    <div className="z-10 -mx-2 mb-4 space-y-2 rounded-xl px-2 py-2 lg:glass-bar lg:sticky lg:top-14">
       {/* On a phone the results come first; the filters open with the button */}
       <div className={cn("grid grid-cols-2 gap-2 md:grid-cols-4 xl:grid-cols-8", !more && "max-md:hidden")}>
         <MultiSelect k="area" label="Area" options={options.areas} />

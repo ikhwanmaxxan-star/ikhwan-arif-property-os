@@ -1,8 +1,12 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { Copy, ExternalLink, Loader2, Search, SearchX, Unplug } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Copy, ExternalLink, Loader2, RefreshCw, Search, SearchX, Unplug } from "lucide-react";
 import { toast } from "sonner";
+import { DealCards } from "@/components/grades/deal-cards";
+import { GradeFilters } from "@/components/grades/grade-filters";
+import { GradedListings } from "@/components/grades/graded-listings";
+import { useGrading } from "@/components/grades/use-grading";
 import { LiveFilters } from "@/components/master/live-filters";
 import { copyText } from "@/components/properties/controls";
 import { ConfirmDelete } from "@/components/shared/confirm-delete";
@@ -10,6 +14,9 @@ import { EmptyState, Panel } from "@/components/shared/display";
 import { TextField } from "@/components/shared/form";
 import { StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
+import { staleDeals } from "@/lib/actions/grades";
+import { type Deal, gradable } from "@/lib/deal";
+import { GRADE_ALL, pickGrades, type Rules, type Sort, sortGrades } from "@/lib/grading";
 import { ALL, narrow } from "@/lib/live-filter";
 import { askCode, changeKeys, type Cursor, disconnect, enterCode, enterPassword, forAccount, readKeys, search, whoAmI } from "@/lib/telegram-client";
 import { type Hit, type LiveMessage, type LiveResults, planSearch, priceText, readHits } from "@/lib/telegram-live";
@@ -19,7 +26,7 @@ type Lane = { q: string; where: "channels" | "groups"; next: Cursor };
 const say = (e: unknown) => (e instanceof Error ? e.message : "Telegram did not accept this. Try again.");
 const AGES = [["30", "Last 30 days"], ["90", "Last 3 months"], ["365", "Last 12 months"]] as const;
 
-export function LiveSearch({ initial, scope }: { initial: string; scope: string }) {
+export function LiveSearch({ initial, scope, rules, kept, open }: { initial: string; scope: string; rules: Rules; kept: Deal[]; open?: string }) {
   const [step, setStep] = useState<Step>("checking");
   const [name, setName] = useState("");
   const [problem, setProblem] = useState("");
@@ -38,14 +45,16 @@ export function LiveSearch({ initial, scope }: { initial: string; scope: string 
   const recheck = () => { setStep("checking"); setRound((n) => n + 1); };
 
   if (step === "checking") return <Panel><p className="flex items-center gap-3 text-sm" role="status"><Loader2 className="size-4 animate-spin" />Connecting to Telegram</p></Panel>;
+  // What was graded before can be read without Telegram, for example from an alert opened on another phone
+  const before = <GradedListings deals={kept} rules={rules} open={open} />;
   if (step === "failed") return (
-    <Panel title="Not connected">
+    <div className="space-y-6"><Panel title="Not connected">
       <p className="mb-4 text-sm" role="alert">{problem}</p>
       <div className="flex flex-wrap gap-2"><Button onClick={recheck}>Try again</Button><Button variant="outline" className="bg-card" onClick={() => setStep("keys")}>Change App ID</Button></div>
-    </Panel>
+    </Panel>{before}</div>
   );
-  if (step !== "ready") return <SignIn step={step} go={setStep} done={recheck} />;
-  return <Finder initial={initial} name={name} signedOut={() => setStep("phone")} left={() => setStep("keys")} />;
+  if (step !== "ready") return <div className="space-y-6"><SignIn step={step} go={setStep} done={recheck} />{before}</div>;
+  return <Finder {...{ initial, name, rules, kept, open }} signedOut={() => setStep("phone")} left={() => setStep("keys")} />;
 }
 
 function SignIn({ step, go, done }: { step: Step; go: (s: Step) => void; done: () => void }) {
@@ -131,7 +140,8 @@ function SignIn({ step, go, done }: { step: Step; go: (s: Step) => void; done: (
   );
 }
 
-function Finder({ initial, name, signedOut, left }: { initial: string; name: string; signedOut: () => void; left: () => void }) {
+const REFRESHED = "hartaos-grades-day";
+function Finder({ initial, name, rules, kept: graded, open, signedOut, left }: { initial: string; name: string; rules: Rules; kept: Deal[]; open?: string; signedOut: () => void; left: () => void }) {
   const [text, setText] = useState(initial);
   const [age, setAge] = useState("90");
   const [busy, setBusy] = useState(false);
@@ -139,6 +149,21 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
   const [results, setResults] = useState<(LiveResults & { understood: string[]; more: boolean; read: number }) | null>(null);
   const [picked, setPicked] = useState(ALL);
   const kept = useRef<{ messages: LiveMessage[]; lanes: Lane[]; plan: ReturnType<typeof planSearch>; since: number } | null>(null);
+
+  const market = useGrading(rules), [grade, setGrade] = useState(GRADE_ALL), [sort, setSort] = useState<Sort>("best");
+  const refresh = useRef(market.again), searched = useRef(false);
+  useEffect(() => { refresh.current = market.again; });
+  // Once a day, the kept grades are compared again while this page is open. A search always goes first.
+  useEffect(() => {
+    const day = new Date(Date.now() + 8 * 3600e3).toISOString().slice(0, 10);
+    try { if (localStorage.getItem(REFRESHED) === day) return; } catch { return; }
+    const wait = setTimeout(() => void staleDeals().then((r) => {
+      if (searched.current || !r.ok) return;
+      try { localStorage.setItem(REFRESHED, day); } catch {}
+      if (r.data.length) void refresh.current(r.data, false);
+    }).catch(() => {}), 1500);
+    return () => clearTimeout(wait);
+  }, []);
 
   const load = async () => {
     const k = kept.current!;
@@ -155,18 +180,36 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
       if (/signed out/.test(say(e))) { signedOut(); return; }
       setError(say(e));
     } finally { setBusy(false); }
-    setResults({ ...readHits(k.messages, k.plan), understood: k.plan.intent.understood, more: k.lanes.length > 0, read: k.messages.length });
+    const read = readHits(k.messages, k.plan);
+    void market.run([...read.good, ...read.check], k.messages);
+    setResults({ ...read, understood: k.plan.intent.understood, more: k.lanes.length > 0, read: k.messages.length });
   };
   const start = (q: string) => {
     const plan = planSearch(q);
     if (!plan.queries.length) { setError("Add a place, for example Setiawangsa bawah 1 juta."); return; }
     kept.current = { messages: [], plan, since: Math.floor(Date.now() / 1000) - Number(age) * 86400, lanes: plan.queries.flatMap((x) => (["channels", "groups"] as const).map((where) => ({ q: x, where, next: null }))) };
+    searched.current = true; market.reset(); setGrade(GRADE_ALL);
     setResults(null); setPicked(ALL);
     void load();
   };
 
-  const every = results ? [...results.good, ...results.check] : [], good = narrow(results?.good ?? [], picked), check = narrow(results?.check ?? [], picked);
+  const { results: marked, older, settled } = market;
+  const deals = useMemo(() => {
+    const as = (hits: Hit[]): Deal[] => hits.filter((h) => !older.has(h.key)).map((h) => { const r = marked.get(h.key); return { hit: h, a: r?.a ?? null, track: r?.track ?? null, own: r?.track?.own_grade ?? null }; });
+    return { good: as(narrow(results?.good ?? [], picked)), check: as(narrow(results?.check ?? [], picked)) };
+  }, [results, picked, marked, older]);
+  // Cards keep their place while grades come in, and are put in order when a round is complete
+  const placed = useRef<{ settled: number; marks: typeof marked }>({ settled: -1, marks: new Map() });
+  const [order, setOrder] = useState<Map<string, number>>(new Map());
+  useEffect(() => {
+    if (placed.current.settled === settled && marked.size && order.size) return;
+    placed.current = { settled, marks: marked };
+    setOrder(new Map(sortGrades([...deals.good, ...deals.check], sort, rules).map((d, i) => [d.hit.key, i])));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when a round ends or the person asks
+  }, [settled, results, sort, picked]);
+  const every = results ? [...results.good, ...results.check].filter((h) => !older.has(h.key)) : [], all = [...deals.good, ...deals.check], line = (x: Deal[]) => pickGrades(x, grade, rules).sort((a, b) => (order.get(a.hit.key) ?? 0) - (order.get(b.hit.key) ?? 0)), good = line(deals.good), check = line(deals.check), sales = all.filter((d) => gradable(d.hit)).length;
 
+  const cards = { rules, busy: Boolean(market.step), step: market.step, again: (d: Deal) => void market.again([d], true, 1), onTrack: (key: string, change: object) => { const r = marked.get(key); if (r?.track) market.put([[key, { ...r, track: { ...r.track, ...change } }]]); } };
   return (
     <div className="space-y-5">
       <form role="search" className="space-y-3" onSubmit={(e) => { e.preventDefault(); if (!busy) start(text); }}>
@@ -197,12 +240,19 @@ function Finder({ initial, name, signedOut, left }: { initial: string; name: str
           </div>
           {!results.good.length && !results.check.length && <EmptyState icon={SearchX} title="Nothing fits in Telegram" description="Try a wider budget, a nearby area or a longer time." />}
           {every.length > 0 && <LiveFilters hits={every} picked={picked} pick={setPicked} />}
-          {every.length > 0 && !good.length && !check.length && <EmptyState icon={SearchX} title="None of the results match these filters"><Button variant="outline" className="mt-3 bg-card" onClick={() => setPicked(ALL)}>Clear filters</Button></EmptyState>}
-          <Cards hits={good} />
-          {check.length > 0 && <><h2 className="pt-2 text-base font-bold tracking-tight">Check these yourself</h2><Cards hits={check} /></>}
+          {sales > 0 && <GradeFilters rules={rules} deals={all} pick={grade} set={setGrade} sort={sort} setSort={setSort} />}
+          {sales > 0 && <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-[13px] text-muted-foreground">
+            <span role="status" className="flex items-center gap-2">{market.step ? <><Loader2 className="size-4 animate-spin" />{market.step}</> : market.updated ? `Prices compared at ${new Date(market.updated).toLocaleTimeString("en-MY", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Kuala_Lumpur" })}` : ""}</span>
+            {!market.step && !busy && <Button size="sm" variant="ghost" onClick={() => void market.run([...results.good, ...results.check], kept.current!.messages, true)}><RefreshCw />Reanalyse</Button>}
+          </div>}
+          {market.problem && <p role="alert" className="rounded-lg bg-warn-soft px-4 py-3 text-sm text-warn">Some listings may not be graded. {market.problem}</p>}
+          {every.length > 0 && !good.length && !check.length && <EmptyState icon={SearchX} title="None of the results match these filters"><Button variant="outline" className="mt-3 bg-card" onClick={() => { setPicked(ALL); setGrade(GRADE_ALL); }}>Clear filters</Button></EmptyState>}
+          <DealCards deals={good} {...cards} />
+          {check.length > 0 && <><h2 className="pt-2 text-base font-bold tracking-tight">Check these yourself</h2><DealCards deals={check} {...cards} /></>}
           {results.more && <Button variant="outline" className="bg-card" disabled={busy} onClick={() => void load()}>{busy && <Loader2 className="animate-spin" />}Search older posts</Button>}
         </>
       )}
+      {!results && !busy && <GradedListings deals={graded} rules={rules} open={open} market={market} />}
     </div>
   );
 }

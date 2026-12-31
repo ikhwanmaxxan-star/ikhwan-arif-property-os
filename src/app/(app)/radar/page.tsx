@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Database, Radar, Users } from "lucide-react";
 import { OfficialSales } from "@/components/radar/official-sales";
 import { RadarRefresher } from "@/components/radar/refresher";
+import { GradeA } from "@/components/grades/grade-a";
 import { TelegramRadar } from "@/components/radar/telegram-radar";
 import { EmptyState, PageHeader, StatusBadge } from "@/components/shared/display";
 import { Button } from "@/components/ui/button";
@@ -11,6 +12,7 @@ import { NativeSelect } from "@/components/ui/native-select";
 import { buyersFor, openBuyers } from "@/lib/buyers-for";
 import { flip, readCosts, type FlipCosts } from "@/lib/flip";
 import { formatNumber, formatRM } from "@/lib/format";
+import { readRules } from "@/lib/grading";
 import { MARKET_GROUPS, RADAR_STATES } from "@/lib/market";
 import { param, type Params } from "@/lib/queries";
 import { gapText, missing, type RadarPage, type RadarRow, type Valuation } from "@/lib/radar";
@@ -79,6 +81,7 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
         {due && <OfficialSales auto label="" />}
         <RadarRefresher />
         {!profile.demo_mode && records.transactions > 0 && <TelegramRadar key={max} scope={profile.is_owner ? "" : profile.id} band={{ min: 15, most: 70, max }} />}
+        {!profile.demo_mode && <GradeA rules={readRules(profile.grade_rules)} state={state} group={group || undefined} max={param(params, "max") ? max : undefined} min={param(params, "min") ? min : undefined} />}
         <h2 className="font-semibold">Saved listings</h2>
         <p className="mt-0.5 mb-3 text-sm text-muted-foreground">Priced {most < 100 ? `${min}% to ${most}%` : `at least ${min}%`} below completed sales, up to {formatRM(max)}.</p>
         <form action="/radar" className="mb-5 grid grid-cols-2 items-end gap-3 rounded-xl border bg-card p-4 lg:grid-cols-[1fr_1fr_1fr_1.2fr_1.4fr_auto] [&_label]:text-[13px] [&_label]:font-medium [&_label>div]:mt-1.5 [&_label>div]:w-full">

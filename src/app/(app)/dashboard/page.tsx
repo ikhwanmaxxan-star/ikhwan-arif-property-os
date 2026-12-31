@@ -51,7 +51,7 @@ function StatGroup({ title, href, items }: { title: string; href: string; items:
     <Panel title={title} action={<PanelLink href={href}>View all</PanelLink>} bodyClass="p-0">
       <div className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-border sm:grid-cols-3">
         {items.map((s) => (
-          <Link key={s.label} href={s.href} className="bg-card px-5 py-4 hover:bg-accent">
+          <Link key={s.label} href={s.href} className="bg-popover/85 px-5 py-4 hover:bg-accent">
             <span className="block text-[13px] text-muted-foreground">{s.label}</span>
             <span className={cn("mt-1 block text-2xl font-semibold", s.alert && s.value > 0 && "text-destructive")}>{s.value.toLocaleString()}</span>
           </Link>

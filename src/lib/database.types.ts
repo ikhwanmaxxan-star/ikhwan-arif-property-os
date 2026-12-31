@@ -353,6 +353,78 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"deal_alerts": {
+                  Row: {
+                    "created_at": string,"deal_id": string,"id": string,"kind": string,"price": number,"read_at": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"deal_id": string,"id"?: string,"kind": string,"price": number,"read_at"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"deal_id"?: string,"id"?: string,"kind"?: string,"price"?: number,"read_at"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_alerts_deal_id_user_id_fkey"
+      columns: ["deal_id","user_id"]
+isOneToOne: false
+      referencedRelation: "deal_grades"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "deal_alerts_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"deal_grades": {
+                  Row: {
+                    "analysed_at": string,"analysis": NonNullable<Json>,"ask_discount": number | null,"ask_median": number | null,"cheapest": boolean,"confidence": string,"created_at": string,"drops": number,"facts": NonNullable<Json>,"first_posted": string,"first_price": number,"gone_at": string | null,"grade": string,"id": string,"last_grade": string | null,"last_price": number | null,"market_type": string | null,"own_grade": string | null,"posted_at": string,"prev_grade": string | null,"price": number,"project_key": string,"sale_discount": number | null,"sale_value": number | null,"saved": boolean,"state": string | null,"title": string,"unit_key": string,"url": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "analysed_at"?: string,"analysis": NonNullable<Json>,"ask_discount"?: number | null,"ask_median"?: number | null,"cheapest"?: boolean,"confidence": string,"created_at"?: string,"drops"?: number,"facts": NonNullable<Json>,"first_posted": string,"first_price": number,"gone_at"?: string | null,"grade": string,"id"?: string,"last_grade"?: string | null,"last_price"?: number | null,"market_type"?: string | null,"own_grade"?: string | null,"posted_at": string,"prev_grade"?: string | null,"price": number,"project_key"?: string,"sale_discount"?: number | null,"sale_value"?: number | null,"saved"?: boolean,"state"?: string | null,"title": string,"unit_key": string,"url"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "analysed_at"?: string,"analysis"?: NonNullable<Json>,"ask_discount"?: number | null,"ask_median"?: number | null,"cheapest"?: boolean,"confidence"?: string,"created_at"?: string,"drops"?: number,"facts"?: NonNullable<Json>,"first_posted"?: string,"first_price"?: number,"gone_at"?: string | null,"grade"?: string,"id"?: string,"last_grade"?: string | null,"last_price"?: number | null,"market_type"?: string | null,"own_grade"?: string | null,"posted_at"?: string,"prev_grade"?: string | null,"price"?: number,"project_key"?: string,"sale_discount"?: number | null,"sale_value"?: number | null,"saved"?: boolean,"state"?: string | null,"title"?: string,"unit_key"?: string,"url"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_grades_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
+                },"deal_history": {
+                  Row: {
+                    "ask_median": number | null,"confidence": string | null,"created_at": string,"dated": string,"deal_id": string,"grade": string | null,"id": string,"price": number,"sale_value": number | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ask_median"?: number | null,"confidence"?: string | null,"created_at"?: string,"dated": string,"deal_id": string,"grade"?: string | null,"id"?: string,"price": number,"sale_value"?: number | null,"user_id"?: string
+                  }
+                  Update: {
+                    "ask_median"?: number | null,"confidence"?: string | null,"created_at"?: string,"dated"?: string,"deal_id"?: string,"grade"?: string | null,"id"?: string,"price"?: number,"sale_value"?: number | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "deal_history_deal_id_user_id_fkey"
+      columns: ["deal_id","user_id"]
+isOneToOne: false
+      referencedRelation: "deal_grades"
+      referencedColumns: ["id","user_id"]
+    },{
+      foreignKeyName: "deal_history_user_id_fkey"
+      columns: ["user_id"]
+isOneToOne: false
+      referencedRelation: "users"
+      referencedColumns: ["id"]
+    }
+                  ]
                 },"deals": {
                   Row: {
                     "created_at": string,"demo": boolean,"grp": string,"id": string,"lead_id": string | null,"listing_id": string,"score": number,"status": string,"updated_at": string,"user_id": string,"wanted_id": string | null
@@ -1139,14 +1211,14 @@ isOneToOne: false
                   ]
                 },"users": {
                   Row: {
-                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"id": string,"is_owner": boolean,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
+                    "agency_name": string | null,"created_at": string,"demo_mode": boolean,"email": string | null,"flip_costs": Json | null,"full_name": string,"grade_rules": Json | null,"id": string,"is_owner": boolean,"loan_interest_rate": number,"loan_margin": number,"loan_tenure_years": number,"phone": string | null,"ren_number": string | null,"updated_at": string,"wa_buyer": string | null,"wa_listing": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id": string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"grade_rules"?: Json | null,"id": string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Update: {
-                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"id"?: string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
+                    "agency_name"?: string | null,"created_at"?: string,"demo_mode"?: boolean,"email"?: string | null,"flip_costs"?: Json | null,"full_name"?: string,"grade_rules"?: Json | null,"id"?: string,"is_owner"?: boolean,"loan_interest_rate"?: number,"loan_margin"?: number,"loan_tenure_years"?: number,"phone"?: string | null,"ren_number"?: string | null,"updated_at"?: string,"wa_buyer"?: string | null,"wa_listing"?: string | null
                   }
                   Relationships: [
                     
@@ -1458,11 +1530,22 @@ isOneToOne: false
               "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
             }[]
                            },
+"comparables_within":
+{ Args: { "l": Omit<Database["public"]['Tables']["master_listings"]['Row'], Database["public"]['Tables']["master_listings"]['ComputedFields']>,"p_area_most": number,"p_area_tol": number,"p_days": number,"p_most": number,"p_source": string,"p_tol": number }; Returns: {
+              "adjusted": number,"area": string,"basis": string,"built_up_sqft": number,"category": string,"dated": string,"floor_level": string,"id": string,"land_sqft": number,"price": number,"project": string,"road": string,"scheme": string,"scope": string,"source_name": string,"source_url": string,"tenure": string
+            }[]
+                           },
 "correct_terms":
 { Args: { "terms": Json,"uid": string }; Returns: Json
                            },
 "dashboard_stats":
 { Args: Record<PropertyKey, never>; Returns: Json
+                           },
+"deal_alert_count":
+{ Args: Record<PropertyKey, never>; Returns: number
+                           },
+"deal_market":
+{ Args: { "p_ads_days": number,"p_rows": Json,"p_tol": number }; Returns: Json
                            },
 "deal_page":
 { Args: { "p_limit": number,"p_offset": number,"p_tab": string }; Returns: Json
@@ -1543,6 +1626,9 @@ isOneToOne: false
 "normalize_text":
 { Args: { "p": string }; Returns: string
                            },
+"note_deal":
+{ Args: { "p_deal": string,"p_kind": string,"p_price": number }; Returns: undefined
+                           },
 "own_prefix":
 { Args: { "p_username": string }; Returns: string
                            },
@@ -1572,6 +1658,8 @@ isOneToOne: false
                            },
 "save_deals":
 { Args: { "p_at": string,"p_deals": Json,"p_items": Json }; Returns: undefined
+                           } |
+{ Args: { "p_drop": number,"p_max": number,"p_rows": Json }; Returns: Json
                            },
 "search_master":
 { Args: { "p": Json }; Returns: Json

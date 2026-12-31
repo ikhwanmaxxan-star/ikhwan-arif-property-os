@@ -2,13 +2,13 @@
 
 import Link from "next/link";
 import { Check, Pencil } from "lucide-react";
-import { SALE_STEPS, day, saleStep, today } from "@/lib/calc";
+import { day, saleStep, today } from "@/lib/calc";
 import { createClient } from "@/lib/supabase/client";
+import { STEPS } from "@/lib/property";
 import type { Project } from "@/lib/types";
 import { count } from "@/lib/words";
 import { Dialog, Field, ok, useSave } from "./ui";
 
-const STEPS = [["agreement_signed", "Agreement signed"], ["ready_date", "Renovation finished"], ...SALE_STEPS] as const;
 type Key = Exclude<(typeof STEPS)[number][0], "sold_date">;
 const HINT: Partial<Record<Key, string>> = { agreement_signed: "The day the mutual agreement was signed", ready_date: "Time to sell is counted from here to the booking" };
 

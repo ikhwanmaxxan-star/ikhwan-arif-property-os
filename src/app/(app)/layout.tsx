@@ -8,11 +8,12 @@ import { getBuyerAlerts } from "@/lib/matching";
 import { getProfile, requireUser } from "@/lib/supabase/server";
 
 async function AlertBell() {
-  const n = (await getBuyerAlerts()).length;
+  const { supabase } = await requireUser(), [buyers, deals] = await Promise.all([getBuyerAlerts(), supabase.rpc("deal_alert_count")]);
+  const n = buyers.length + (deals.data ?? 0);
   return <BellLink n={n} />;
 }
 const BellLink = ({ n }: { n: number }) => (
-  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} buyers with new matches` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground max-lg:text-white/85 max-lg:hover:bg-white/15 max-lg:hover:text-white">
+  <Link href="/alerts" title="Alerts" aria-label={n ? `Alerts, ${n} new` : "Alerts"} className="relative rounded-full p-2 text-muted-foreground hover:bg-accent hover:text-foreground max-lg:text-white/85 max-lg:hover:bg-white/15 max-lg:hover:text-white">
     <Bell className="size-4.5" />{n > 0 && <span className="absolute top-0.5 right-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-gold px-1 text-[10px] font-bold text-gold-foreground">{n}</span>}
   </Link>
 );
@@ -25,7 +26,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   return (
     <div className="os-workspace min-h-dvh transition-[padding] lg:pl-(--nav) print:pl-0">
       <Sidebar {...nav} />
-      <div className="os-bar sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b bg-background/90 px-4 backdrop-blur max-lg:border-transparent max-lg:bg-sidebar max-lg:text-white sm:gap-2 sm:px-6 lg:px-8 print:hidden">
+      <div className="os-bar sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b px-4 max-lg:border-transparent max-lg:glass-navy lg:glass-bar max-lg:text-white sm:gap-2 sm:px-6 lg:px-8 print:hidden">
         <MobileNav {...nav} />
         <Link href="/dashboard" className="text-base font-bold tracking-tight lg:hidden">Harta<span className="text-gold">OS</span></Link>
         <QuickSearch />
