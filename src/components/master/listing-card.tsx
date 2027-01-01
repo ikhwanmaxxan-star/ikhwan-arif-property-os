@@ -50,7 +50,7 @@ export function ListingRow({ r }: { r: CardRow }) {
       <span className="min-w-0 flex-1">
         <span className="block text-lg leading-tight font-bold tabular-nums">{priceLabel(r) === "–" ? "Price unknown" : priceLabel(r)}</span>
         <span className="mt-0.5 block truncate text-sm">{r.title}</span>
-        <span className="mt-1.5 flex flex-wrap items-center gap-2"><StatusBadge value={r.availability === "Reserved" ? "Booked" : r.availability} />{down > 0 && <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ok"><TrendingDown className="size-3.5" />{formatRM(down)} lower</span>}</span>
+        <span className="mt-1.5 flex flex-wrap items-center gap-2"><StatusBadge value={r.availability} />{down > 0 && <span className="inline-flex items-center gap-1 text-[13px] font-medium text-ok"><TrendingDown className="size-3.5" />{formatRM(down)} lower</span>}</span>
       </span>
     </Link>
   );

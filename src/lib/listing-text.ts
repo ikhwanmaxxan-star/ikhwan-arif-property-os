@@ -306,7 +306,6 @@ export function lowestOfRevised(l: string) {
   return `${before}RM ${low.value}${l.slice(last.index + last[0].length)}`;
 }
 
-/** What a message says about the unit on top, whether or not the rest of it can be read as a listing. */
 export const topStatus = (text: string) => text.normalize("NFKC").split("\n").map((l) => l.trim()).filter((l) => /[\p{L}\p{N}]/u.test(l)).slice(0, 8).map(readStatus).find(Boolean);
 
 // Words that praise or describe any unit. A line made only of these is not a property's name.

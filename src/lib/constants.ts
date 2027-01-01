@@ -58,6 +58,8 @@ export const MASTER_CATEGORIES = [
   "Shoplot", "Office", "Commercial Property", "Factory", "Warehouse", "Industrial Property",
   "Land", "Residential Land", "Commercial Land", "Industrial Land", "Agricultural Land", "Other",
 ] as const;
+/** The word shown for a status. It is stored as "Reserved"; the owner says "Booked". */
+export const shown = (v: string) => (v === "Reserved" ? "Booked" : v);
 export const AVAILABILITIES = ["Unverified", "Available", "Reserved", "Sold", "Rented", "Withdrawn", "Recheck Required"] as const;
 export const COA_STATUSES = ["Unknown", "COA Allowed", "No COA", "Subject to Discussion"] as const;
 export const AD_PERMISSIONS = ["Unknown", "Allowed", "Not Allowed", "Pending Approval"] as const;

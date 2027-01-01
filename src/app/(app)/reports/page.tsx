@@ -6,6 +6,7 @@ import { FilterProvider, FilterResults } from "@/components/shared/filters";
 import { formatDate } from "@/lib/format";
 import { param, type Params } from "@/lib/queries";
 import { requireUser } from "@/lib/supabase/server";
+import { shown } from "@/lib/constants";
 
 export const metadata: Metadata = { title: "Reports" };
 type Key = "by_state" | "by_area" | "by_category" | "by_transaction" | "by_status" | "by_sale_price" | "by_rental_price" | "leads_by_source" | "leads_by_category" | "leads_by_status";
@@ -41,7 +42,7 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           <BarChart title="Listings by state" rows={r.by_state} />
           <BarChart title="Listings by area" rows={r.by_area} note={r.by_area.length === 10 ? "Top 10 areas" : undefined} />
           <BarChart title="Listings by category" rows={r.by_category} />
-          <BarChart title="Listing status" rows={r.by_status} />
+          <BarChart title="Listing status" rows={r.by_status.map((x) => ({ ...x, label: shown(x.label) }))} />
           <BarChart title="Sale listings by asking price" rows={r.by_sale_price} />
           <BarChart title="Rental listings by monthly rent" rows={r.by_rental_price} />
           <BarChart title="Listings by transaction type" rows={r.by_transaction} />

@@ -469,7 +469,7 @@ async function telegramFlow() {
   await p.goto("/master?q=saluran");
   await p.getByText("1 listing found").waitFor();
   await p.getByText("RM 370,000").locator("visible=true").first().waitFor();
-  await p.getByText("Reserved", { exact: true }).locator("visible=true").first().waitFor();
+  await p.getByText("Booked", { exact: true }).locator("visible=true").first().waitFor();
   await p.goto("/master/telegram", { waitUntil: "networkidle" });
   await p.getByText("Allowed by Ali, WhatsApp").waitFor();
   await shot(p, "telegram");

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { NativeSelect } from "@/components/ui/native-select";
 import { deleteProperty, setFavourite, setPropertyStatus } from "@/lib/actions/properties";
-import { PROPERTY_STATUSES } from "@/lib/constants";
+import { PROPERTY_STATUSES, shown } from "@/lib/constants";
 import type { SignedImage } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -31,7 +31,7 @@ export function StatusSelect({ id, value }: { id: string; value: string }) {
   return (
     <NativeSelect aria-label="Property status" className="bg-card" value={value} disabled={pending}
       onChange={(e) => { const v = e.target.value; run(() => setPropertyStatus(id, v), () => { toast.success(`Marked as ${v}`); }); }}>
-      {PROPERTY_STATUSES.map((s) => <option key={s}>{s}</option>)}
+      {PROPERTY_STATUSES.map((s) => <option key={s} value={s}>{shown(s)}</option>)}
     </NativeSelect>
   );
 }

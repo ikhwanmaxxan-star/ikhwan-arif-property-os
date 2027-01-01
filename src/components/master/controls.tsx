@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
 import { addAlias, addListingNote, deleteAlias, deleteListing, deleteListingNote, setListingFavourite, updateListing } from "@/lib/actions/master";
+import { shown } from "@/lib/constants";
 import { formatDateTime } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -30,8 +31,8 @@ export function QuickSelect({ id, field, label, value, options }: { id: string; 
   return (
     <label className="block min-w-0 [&>div]:w-full">
       <span className="mb-1.5 block text-xs text-muted-foreground">{label}</span>
-      <NativeSelect aria-label={label} className="bg-card" value={value} disabled={pending} onChange={(e) => { const v = e.target.value; run(() => updateListing(id, field, v), () => { toast.success(`${label}: ${v}`); }); }}>
-        {options.map((o) => <option key={o}>{o}</option>)}
+      <NativeSelect aria-label={label} className="bg-card" value={value} disabled={pending} onChange={(e) => { const v = e.target.value; run(() => updateListing(id, field, v), () => { toast.success(`${label}: ${shown(v)}`); }); }}>
+        {options.map((o) => <option key={o} value={o}>{shown(o)}</option>)}
       </NativeSelect>
     </label>
   );

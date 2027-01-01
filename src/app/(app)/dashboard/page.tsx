@@ -108,7 +108,7 @@ export default async function DashboardPage() {
       <Suspense><BuyerMatches /></Suspense>
       {fresh.length ? (
         <section className="mb-8"><SectionTitle title="Latest listings" href="/master?view=cards" />
-          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} badge={<StatusBadge value={x.availability === "Reserved" ? "Booked" : x.availability} className="shadow-sm" />} /></li>)}</ul></section>
+          <ul className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">{fresh.map((x) => <li key={x.id}><ListingCard r={x} badge={<StatusBadge value={x.availability} className="shadow-sm" />} /></li>)}</ul></section>
       ) : (
         <div className="mb-8"><EmptyState icon={Building2} title="Your database is ready for its first listings" description="Import a Telegram export or a file, paste a copied message, or look around with fictional examples first.">
           <Button asChild><Link href="/master/telegram#export"><Upload />Import from Telegram</Link></Button><Button asChild variant="outline"><Link href="/master/import">Import a file</Link></Button>{!profile.demo_mode && <DemoButton on label="Try Demo Mode" />}
@@ -136,7 +136,7 @@ export default async function DashboardPage() {
         <StatGroup title="My listings" href="/properties" items={[
           { label: "Active listings", value: p.active, href: "/properties?listing=Active" },
           { label: "Available", value: p.available, href: "/properties?status=Available" },
-          { label: "Reserved", value: p.reserved, href: "/properties?status=Reserved" },
+          { label: "Booked", value: p.reserved, href: "/properties?status=Reserved" },
           { label: "Sold", value: p.sold, href: "/properties?status=Sold" },
           { label: "Rented", value: p.rented, href: "/properties?status=Rented" },
           { label: "Expired", value: p.expired, href: "/properties?status=Expired", alert: true },

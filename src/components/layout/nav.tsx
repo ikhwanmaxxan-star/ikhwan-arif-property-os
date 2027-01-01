@@ -50,7 +50,7 @@ function NavContent({ name, due, owner, mini, onNavigate }: { name: string; due:
   return (
     <div className="flex h-full flex-col glass-navy text-sidebar-foreground">
       <Link href="/dashboard" onClick={onNavigate} className="px-4.5 py-4 text-white"><Logo mini={mini} /></Link>
-      <nav aria-label="Main" className="flex-1 space-y-4 overflow-y-auto px-3 pb-3">
+      <nav aria-label="Main" className="flex-1 scheme-dark space-y-4 overflow-y-auto [scrollbar-color:rgb(255_255_255/0.35)_transparent] [scrollbar-width:thin] px-3 pb-3">
         {GROUPS.map((g) => (
           <div key={g.title} className="space-y-0.5">
             <p className={cn("px-3 pb-1 text-xs opacity-70", hide)}>{g.title}</p>

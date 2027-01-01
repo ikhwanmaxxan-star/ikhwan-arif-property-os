@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Textarea } from "@/components/ui/textarea";
+import { shown } from "@/lib/constants";
 import type { Result } from "@/lib/types";
 import { cn } from "@/lib/utils";
 
@@ -107,7 +108,7 @@ export function SelectField({ options, placeholder, className, hint, label, name
         <div className="[&>div]:w-full">
           <NativeSelect {...a} {...props} className="bg-card">
             {placeholder !== undefined && <option value="">{placeholder}</option>}
-            {options.map((o) => <option key={o} value={o}>{o}</option>)}
+            {options.map((o) => <option key={o} value={o}>{shown(o)}</option>)}
           </NativeSelect>
         </div>
       )}

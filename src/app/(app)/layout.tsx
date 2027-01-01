@@ -2,6 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Bell, Send } from "lucide-react";
 import { BottomNav, MobileNav, Sidebar } from "@/components/layout/nav";
+import { ChannelWatch } from "@/components/master/own-channel";
 import { QuickAdd } from "@/components/layout/quick-add";
 import { DemoButton, QuickSearch, ThemeToggle } from "@/components/layout/top-bar";
 import { getBuyerAlerts } from "@/lib/matching";
@@ -20,7 +21,7 @@ const BellLink = ({ n }: { n: number }) => (
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
   const { supabase } = await requireUser();
-  const [profile, counts, bot] = await Promise.all([getProfile(), supabase.rpc("task_counts"), supabase.from("telegram_bots").select("last_received_at").maybeSingle()]);
+  const [profile, counts, bot, channel] = await Promise.all([getProfile(), supabase.rpc("task_counts"), supabase.from("telegram_bots").select("last_received_at").maybeSingle(), supabase.from("telegram_channels").select("id, read_at").eq("own", true).eq("status", "Allowed").maybeSingle()]);
   const c = counts.data as { today: number; overdue: number } | null;
   const nav = { name: profile.full_name || profile.email || "Account", owner: profile.is_owner, due: (c?.today ?? 0) + (c?.overdue ?? 0) };
   return (
@@ -44,6 +45,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
         </div>
       )}
       <main className="mx-auto max-w-7xl px-4 pt-6 pb-24 sm:px-6 lg:px-8 lg:pb-10">{children}</main>
+      {channel.data && !profile.demo_mode && <ChannelWatch id={channel.data.id} readAt={channel.data.read_at} scope={profile.is_owner ? "" : profile.id} />}
       <BottomNav />
     </div>
   );

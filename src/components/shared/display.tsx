@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { shown } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 export function PageHeader({ title, description, children }: { title: React.ReactNode; description?: React.ReactNode; children?: React.ReactNode }) {
@@ -63,7 +64,7 @@ const TONE_OF: Record<string, keyof typeof TONES> = {
 export function StatusBadge({ value, className }: { value: string; className?: string }) {
   return (
     <span className={cn("inline-flex h-5.5 shrink-0 items-center rounded-md px-2 text-xs font-medium whitespace-nowrap", TONES[TONE_OF[value] ?? "grey"], className)}>
-      {value}
+      {shown(value)}
     </span>
   );
 }
