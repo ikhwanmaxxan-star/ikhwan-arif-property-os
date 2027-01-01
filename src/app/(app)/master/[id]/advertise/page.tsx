@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { shortName } from "@/lib/short-name";
 import { notFound } from "next/navigation";
 import { CircleCheck, CircleX } from "lucide-react";
 import { AdDialog, AdNote, CaptionEditor, type AdRecord } from "@/components/advertising/ads";
@@ -47,7 +48,7 @@ export default async function AdvertisePage({ params }: { params: Promise<{ id: 
   const back = own ? `/properties/${own}` : `/master/${id}`;
   return (
     <>
-      <PageHeader title="Advertise" description={<><Link href={back} className="font-medium text-foreground hover:underline">{l.title}</Link> · {priceLabel(l)}</>}>
+      <PageHeader title="Advertise" description={<><Link href={back} className="font-medium text-foreground hover:underline">{l.property_id ? l.title : shortName(l, l.description)}</Link> · {priceLabel(l)}</>}>
         <Button asChild variant="outline" className="bg-card"><Link href={back}>Back to listing</Link></Button>
       </PageHeader>
       <div className="grid gap-5 lg:grid-cols-3">

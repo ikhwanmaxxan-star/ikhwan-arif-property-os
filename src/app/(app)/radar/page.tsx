@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { shortName } from "@/lib/short-name";
 import { Database, Radar, Users } from "lucide-react";
 import { OfficialSales } from "@/components/radar/official-sales";
 import { RadarRefresher } from "@/components/radar/refresher";
@@ -71,6 +72,9 @@ export default async function RadarPageView({ searchParams }: { searchParams: Pr
   const [buyers, full] = rows.length ? await Promise.all([openBuyers(), supabase.from("master_listings").select("*").in("id", rows.map((r) => r.id))]) : [[], { data: [], error: null }];
   if (full.error) throw new Error(full.error.message);
   const fits = new Map(full.data.map((l) => [l.id, buyersFor({ ...l, bmv: rows.find((r) => r.id === l.id)!.sale?.discount }, buyers).map((b) => b.name)]));
+  // Each home under the name of its condo or housing area
+  const posts = new Map(full.data.map((l) => [l.id, l.description]));
+  for (const r of rows) if (!r.property_id) r.title = shortName(r, posts.get(r.id));
   const href = (t: string) => { const q = new URLSearchParams(Object.entries(params).flatMap(([k, v]) => (typeof v === "string" && k !== "tab" ? [[k, v]] : []))); if (t !== "shortlist") q.set("tab", t); return `/radar${q.size ? `?${q}` : ""}`; };
   return (
     <>

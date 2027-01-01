@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { withNames } from "@/lib/short-name";
 import { headers } from "next/headers";
 import { Suspense } from "react";
 import { Building2, CheckSquare, History, List, Plus, Sparkles, Upload, UserPlus, Users } from "lucide-react";
@@ -86,7 +87,7 @@ export default async function DashboardPage() {
   const recent = await signThumbs((properties.data ?? []) as unknown as Property[]);
   const d = deals.data as unknown as { wanted: number; sources: number; new: number; excellent: number };
   const m = master.data as unknown as Record<string, number>, hits = (d: unknown) => (d as { rows: (Omit<CardRow, "thumb"> & { main_image_path: string | null })[] }).rows;
-  const [fresh, drops] = await Promise.all([signThumbs(hits(latest.data)), signThumbs(hits(reduced.data))]);
+  const [fresh, drops] = await Promise.all([latest, reduced].map(async (x) => signThumbs(await withNames(supabase, hits(x.data)))));
   const due = [t.today && `${t.today} due today`, t.overdue && `${t.overdue} overdue`].filter(Boolean).join(", ");
   const first = callName(profile.full_name);
   return (

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { shortName } from "@/lib/short-name";
 import { ExternalLink, MessageCircle, SearchX } from "lucide-react";
 import { BoardFilters } from "@/components/board/filters";
 import { Logo } from "@/components/layout/nav";
@@ -39,13 +40,13 @@ export default async function BoardPage({ params, searchParams }: { params: Prom
             {found.rows.length ? <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">{found.rows.slice((page - 1) * SIZE, page * SIZE).map((r) => (
               <li key={r.code} className="flex flex-col rounded-xl border bg-card p-4">
                 <div className="flex flex-wrap items-center gap-2"><p className="mr-auto text-lg font-semibold tabular-nums">{money(r)}</p>{r.offer && <StatusBadge value={r.offer} />}<StatusBadge value={statusOf(r)} /></div>
-                <h2 className="mt-1 font-medium break-words">{r.title}</h2>
+                <h2 className="mt-1 font-medium break-words">{shortName(r)}</h2>
                 <p className="mt-1 text-[13px] text-muted-foreground">{[r.area ?? r.city, r.state].filter(Boolean).join(", ")}</p>
                 <p className="mt-1 text-[13px] text-muted-foreground">{facts(r)}</p>
                 <p className="mt-2 mb-4 text-[13px] text-muted-foreground">{r.code}{r.posted_on && ` · posted ${formatDate(r.posted_on)}`}</p>
                 <div className="mt-auto flex flex-wrap gap-2">
                   {r.source_url && <Button asChild size="sm" variant="outline" className="flex-1"><a href={r.source_url} target="_blank" rel="noopener noreferrer"><ExternalLink />Photos and details</a></Button>}
-                  {board.phone && <Button asChild size="sm" className="flex-1"><a href={whatsappUrl(board.phone, `Hi, listing ni masih available?\n${r.title}\n${money(r)}${r.source_url ? `\n${r.source_url}` : ""}`)} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp</a></Button>}
+                  {board.phone && <Button asChild size="sm" className="flex-1"><a href={whatsappUrl(board.phone, `Hi, listing ni masih available?\n${shortName(r)}\n${money(r)}${r.source_url ? `\n${r.source_url}` : ""}`)} target="_blank" rel="noopener noreferrer"><MessageCircle />WhatsApp</a></Button>}
                 </div>
               </li>))}</ul> : <EmptyState icon={SearchX} title="No listings match" description="Try another type, a wider price or all areas." />}
             <Pagination page={page} count={found.rows.length} size={SIZE} params={sp} base={`/listings/${token}`} />

@@ -1,6 +1,7 @@
 import "server-only";
 import { parseSearch } from "./listing-text";
 import { PAGE_SIZE, pageOf, param, signThumbs, type Params } from "./queries";
+import { withNames } from "./short-name";
 import { requireUser } from "./supabase/server";
 import type { MasterHit, SavedSearch } from "./types";
 
@@ -57,7 +58,7 @@ export async function searchMaster(p: Params) {
   const { data, error } = await supabase.rpc("search_master", { p: f as never });
   if (error) throw new Error(`Search failed: ${error.message}`);
   const r = data as unknown as { total: number; fuzzy: boolean; rows: MasterHit[] };
-  return { rows: await signThumbs(r.rows), count: r.total, fuzzy: r.fuzzy, page, understood: intent.understood };
+  return { rows: await signThumbs(await withNames(supabase, r.rows)), count: r.total, fuzzy: r.fuzzy, page, understood: intent.understood };
 }
 
 export async function getSearches() {

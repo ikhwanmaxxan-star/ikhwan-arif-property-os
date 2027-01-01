@@ -267,7 +267,7 @@ async function masterFlow() {
   ok("pasted listings fill the form, unknowns stay blank, unclear points are flagged");
 
   // The other flows add records at the same time, so only this flow's listings are compared
-  const T = "DS Terrace Taman Contoh, Kajang", W = "Seri Contoh Condo Wangsa Maju", F = "Factory Shah Alam";
+  const T = "DS Terrace Taman Contoh, Kajang", W = "Seri Contoh, Wangsa Maju", F = "Factory Shah Alam";
   const find = async (q, extra = "") => {
     await p.goto(`/master?view=compact&q=${encodeURIComponent(q)}${extra}`);
     await p.getByText(/listings? found/).waitFor();

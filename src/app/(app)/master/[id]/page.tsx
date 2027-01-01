@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { shortName } from "@/lib/short-name";
 import { notFound, redirect } from "next/navigation";
 import { ExternalLink, Megaphone, MessageCircle, Pencil, Phone, Radar } from "lucide-react";
 import { ArchiveButton, CopyButton, DeleteListing, ListingNotes, MarkChecked, MasterFavourite, QuickSelect } from "@/components/master/controls";
@@ -52,7 +53,7 @@ export default async function ListingPage({ params }: { params: Promise<{ id: st
   const wa = (ask: "availability" | "advertising") => whatsappUrl(l.agent_phone, agentMessage(l, me, ask));
   return (
     <>
-      <PageHeader title={l.title} description={
+      <PageHeader title={l.property_id ? l.title : shortName(l, l.description)} description={
         <span className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-xs">{l.code}</span><span>{[l.project_name, l.area, l.state].filter(Boolean).join(", ") || "Location unknown"}</span>
           <StatusBadge value={l.availability} />{l.archived && <StatusBadge value="Archived" />}
