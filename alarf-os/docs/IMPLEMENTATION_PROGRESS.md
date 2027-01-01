@@ -6,7 +6,7 @@
 | 01 | Financial Calculation Engine | Complete and live, 30 December 2026. Migrations 15 and 16 are applied |
 | 02 | Property 360 View | Live since 31 December 2026. Migration 17 is applied in production |
 | 03 | Project Profitability | Not started |
-| 04 | Cash Flow Forecasting | Complete and tested, not live yet (migration 19) |
+| 04 | Cash Flow Forecasting | Live since 1 January 2027, migration 19 applied |
 | 05 | Deal Analyzer | Not started |
 | 06 | Approval Centre | Not started |
 | 07 | Director Command Centre | Not started |
