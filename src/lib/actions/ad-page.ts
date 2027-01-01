@@ -6,6 +6,7 @@ import { normalizePhone } from "@/lib/format";
 import { createClient, requireOwner } from "@/lib/supabase/server";
 import type { Result } from "@/lib/types";
 import { dbFail, fail } from "./helpers";
+import { sellerNote, sellerSource, type Answers } from "@/lib/assistant/btp-seller";
 
 const form = z.object({
   name: z.string().trim().min(2, "Sila isi nama anda").max(160, "Nama terlalu panjang"),
@@ -14,7 +15,8 @@ const form = z.object({
 });
 
 /** Public: filled in by someone who tapped the ad. The database checks the link and the daily limit. */
-export async function sendAdLead(token: string, input: unknown, seller = false): Promise<Result> {
+export async function sendAdLead(token: string, input: unknown, seller = false,
+  campaign: (Answers & { code: string; adId: string }) | null = null): Promise<Result> {
   const p = form.safeParse(input);
   if (!p.success) return fail("Sila semak semula.", Object.fromEntries(p.error.issues.map((i) => [String(i.path[0]), i.message])));
   if (typeof token !== "string") return fail("Halaman ini sudah ditutup.");
@@ -22,7 +24,15 @@ export async function sendAdLead(token: string, input: unknown, seller = false):
   if (seller && p.data.about.length < 3) {
     return fail("Sila isi kawasan rumah.", { about: "Sila isi nama taman dan bandar" });
   }
-  const { error } = await (await createClient()).rpc("ad_lead", { p_token: token, p_name: p.data.name, p_phone: p.data.phone, p_about: p.data.about });
+  let about = p.data.about;
+  if (campaign !== null) {
+    const source = seller && sellerSource(campaign?.code, campaign?.adId);
+    if (!source) return fail("Sumber iklan tidak sah.");
+    const note = sellerNote(source, campaign, about);
+    if (!note.about) return fail(note.error ?? "Sila semak semula.");
+    about = note.about;
+  }
+  const { error } = await (await createClient()).rpc("ad_lead", { p_token: token, p_name: p.data.name, p_phone: p.data.phone, p_about: about });
   if (!error) return { ok: true, data: undefined };
   if (error.code === "P0002") return fail("Halaman ini sudah ditutup.");
   console.error("[sendAdLead]", error.code);
